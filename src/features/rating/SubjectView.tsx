@@ -19,7 +19,6 @@ import {
 	Modal,
 	PageHeader,
 	Stars,
-	rankStyle,
 } from "./ui";
 import { Comments, Composer, type ComposeTarget } from "./Comments";
 
@@ -97,10 +96,7 @@ export function SubjectView({
 			</PageHeader>
 			{!replyRoot && (
 				<>
-					<section
-						className="rate-detail-hero"
-						style={rankStyle(subject.rankListId)}
-					>
+					<section className="rate-detail-hero">
 						<button
 							className="rate-cover-button"
 							onClick={() => setCover(true)}
@@ -311,23 +307,12 @@ export function SubjectView({
 			{!replyRoot && !readOnly && (
 				<div className="rate-actionbar rate-detail-actionbar">
 					<button
-						className="rate-comment-entry"
-						onClick={() =>
-							setCompose(
-								subject.myComment ? { editing: subject.myComment } : {},
-							)
-						}
-					>
-						<FiEdit3 />
-						{subject.myComment ? "修改我的评价…" : "我来评两句…"}
-					</button>
-					<button
 						className="rate-discussion-entry"
 						onClick={commentsSection}
 						aria-label="查看同学评价"
 					>
 						<FiMessageCircle aria-hidden="true" />
-						<span>评价</span>
+						<span>查看评价</span>
 					</button>
 					<button
 						className="rate-submit-entry"
@@ -337,7 +322,8 @@ export function SubjectView({
 							)
 						}
 					>
-						{subject.myComment ? "修改评分" : "我要评分"}
+						<FiEdit3 aria-hidden="true" />
+						{subject.myComment ? "修改我的评分" : "写评价 · 打个分"}
 					</button>
 				</div>
 			)}

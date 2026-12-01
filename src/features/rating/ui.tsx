@@ -111,18 +111,15 @@ export function SubjectRow({
 	return (
 		<a
 			href={`#/subjects/${subject.id}`}
-			className={`rate-subject-row ${preview ? "is-preview" : ""}`}
+			className={`rate-subject-row ${preview ? "is-preview" : ""} ${index != null ? "has-position" : ""}`}
 		>
+			{index != null && (
+				<span className="rate-position" aria-label={`第${index + 1}名`}>
+					{String(index + 1).padStart(2, "0")}
+				</span>
+			)}
 			<span className="rate-subject-thumb">
 				<Cover src={subject.coverUrl} title={subject.title} />
-				{index != null && (
-					<em
-						className={`rate-position ${index < 3 ? `is-top-${index + 1}` : ""}`}
-						aria-label={`第${index + 1}名`}
-					>
-						{String(index + 1).padStart(2, "0")}
-					</em>
-				)}
 			</span>
 			<span className="rate-subject-copy">
 				<strong>{subject.title}</strong>
@@ -145,10 +142,7 @@ export function SubjectRow({
 				</small>
 			</span>
 			{!preview && subject.description && (
-				<span className="rate-summary">
-					<span className="rate-summary-label">简介</span>
-					{subject.description}
-				</span>
+				<span className="rate-summary">{subject.description}</span>
 			)}
 		</a>
 	);
@@ -307,6 +301,7 @@ export function Stars({ score }: { score: number }) {
 	);
 }
 
+// 与原 App 保持一致，同一榜单 ID 的颜色固定。
 export function rankStyle(id: number): CSSProperties {
 	return {
 		"--rank-hue": [200, 258, 318, 22, 70, 155][Math.abs(id) % 6],

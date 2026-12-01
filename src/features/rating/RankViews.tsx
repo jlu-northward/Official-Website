@@ -18,7 +18,6 @@ import { ratingCopy, ratingImages } from "./content";
 import {
 	navigate,
 	typeTags,
-	typeLabels,
 	type Rank,
 	type Subject,
 	type Page,
@@ -102,9 +101,6 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 					/>
 				)}
 				<div className="rate-rank-copy">
-					<span className="rate-rank-kicker">
-						{typeLabels[rank.subjectType || "general"]} · 同学口碑
-					</span>
 					<h2>{rank.title}</h2>
 					<p>{rank.description || ratingCopy.rankFallback}</p>
 				</div>
@@ -153,13 +149,10 @@ export function Overview({
 		<>
 			<header className="rate-overview-heading">
 				<div>
-					<span className="rate-overview-kicker">校园生活 · 一起打分</span>
-					<h1>
-						向北评分榜<span aria-hidden="true">.</span>
-					</h1>
+					<span className="rate-overview-kicker">校园口碑 · 由你定义</span>
+					<h1>向北评分榜</h1>
 					<p>{ratingCopy.intro}</p>
 				</div>
-				<img src={ratingImages.rankMascot} width={72} height={72} alt="" />
 			</header>
 			<nav className="rate-directory" aria-label="全部榜单">
 				<div className="rate-directory-tabs">
@@ -170,12 +163,14 @@ export function Overview({
 								key={rank.id}
 								href={`#/ranks/${rank.id}`}
 								className="rate-directory-item"
-								style={rankStyle(rank.id)}
+								aria-label={rank.title}
 							>
 								<span className="rate-directory-icon">
 									<Icon aria-hidden="true" />
 								</span>
-								<span>{rank.title}</span>
+								<span>
+									{rank.title.replace(/^校园/, "").replace(/榜$/, "")}
+								</span>
 							</a>
 						);
 					})}
@@ -183,7 +178,7 @@ export function Overview({
 			</nav>
 			<div className="rate-overview-section">
 				<h2>{ratingCopy.overviewHeading}</h2>
-				<span>{ranks.length}个榜单 · 等你来评</span>
+				<span>{ranks.length}个榜单</span>
 			</div>
 			<div className="rate-ranks">
 				{ranks.slice(0, visible).map((rank) => (
@@ -350,13 +345,6 @@ export function RankView({
 					<h2>{rank.title}</h2>
 					<p>{rank.description || ratingCopy.rankFallback}</p>
 				</div>
-				<img
-					className="rate-rank-mascot"
-					src={ratingImages.rankMascot}
-					alt=""
-					width={56}
-					height={56}
-				/>
 			</section>
 			<div className="rate-filters">
 				<form
@@ -510,7 +498,6 @@ export function RankView({
 			</div>
 			<section
 				className="rate-full-list"
-				style={rankStyle(rank.id)}
 				aria-busy={loading}
 				inert={loading && page === 0 ? true : undefined}
 			>

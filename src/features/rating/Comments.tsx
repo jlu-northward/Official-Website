@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiHeart, FiMessageCircle } from "react-icons/fi";
+import { FiHeart, FiMessageCircle, FiStar } from "react-icons/fi";
 import { call, request } from "./api";
 import { ratingCopy, scoreOptions } from "./content";
 import { buildCommentBody } from "./comment-form";
@@ -126,7 +126,7 @@ export function Composer({
 								onClick={() => setScore(option.score)}
 								className={score >= option.score ? "lit" : ""}
 							>
-								<span aria-hidden="true">★</span>
+								<FiStar aria-hidden="true" />
 								<small>{option.label}</small>
 							</button>
 						))}

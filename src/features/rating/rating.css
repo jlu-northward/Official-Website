@@ -1,4 +1,4 @@
-/* Match the native rating palette; rank hues remain stable by rank ID. */
+/* 复用原 App 的 rate_decorations.dart 与 app_theme.dart 配色。 */
 .rating-app,
 .rate-dialog {
 	/* 显式优先中文字体，避免 WKWebView 的系统 UI 字体回退出现缺字。 */
@@ -11,7 +11,8 @@
 		"Microsoft YaHei",
 		sans-serif;
 }
-.rating-app {
+.rating-app,
+.rate-dialog {
 	--rate-bg: #f5f7fa;
 	--rate-card: #fff;
 	--rate-item: #fff;
@@ -21,19 +22,24 @@
 	--rate-border: #e7e9ed;
 	--rate-accent: #0092ff;
 	--rate-score: #0092ff;
+	--rate-star: #f5a623;
 	--rate-summary: #ff5a3d;
 	--rate-tint: #edf7ff;
+	--rate-score-tint: #edf7ff;
 	--rate-field: #f2f4f7;
-	--rate-glass: #ffffffeb;
+	--rate-glass: #ffffffef;
 	--rate-control-active: #fff;
 	--rate-control-edge: #e7edf4;
 	--rate-control-accent: #006ec8;
-	--rate-action: #0076d6;
+	--rate-action: #0092ff;
+	--rate-on-action: #fff;
 	--rank-hue: 200;
 	--rank-saturation: 42%;
 	--rank-lightness: 82%;
 	--rank-end-saturation: 48%;
 	--rank-end-lightness: 74%;
+}
+.rating-app {
 	color: var(--rate-text);
 	background: var(--rate-bg);
 	min-height: 100svh;
@@ -44,7 +50,8 @@
 	overflow-wrap: anywhere;
 	-webkit-font-smoothing: antialiased;
 }
-.dark .rating-app {
+.dark .rating-app,
+.dark .rate-dialog {
 	--rate-bg: #111214;
 	--rate-card: #1c1d20;
 	--rate-item: #30353d;
@@ -52,14 +59,19 @@
 	--rate-secondary: #b6bbc4;
 	--rate-muted: #a0a6b0;
 	--rate-border: #303238;
+	--rate-accent: #69baff;
 	--rate-score: #00a8c2;
+	--rate-star: #f5a623;
 	--rate-summary: #ff765d;
 	--rate-tint: #162b3a;
+	--rate-score-tint: #162b3a;
 	--rate-field: #24262a;
-	--rate-glass: #1c1d20eb;
+	--rate-glass: #1c1d20ef;
 	--rate-control-active: #393d44;
 	--rate-control-edge: #50565f;
 	--rate-control-accent: #69baff;
+	--rate-action: #0092ff;
+	--rate-on-action: #fff;
 	--rank-saturation: 38%;
 	--rank-lightness: 74%;
 	--rank-end-saturation: 44%;
@@ -158,29 +170,30 @@ body:has(.rating-app) {
 .rate-overview-heading {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 22px 4px 18px;
+	padding: 26px 8px 22px;
 }
 .rate-overview-heading h1 {
 	font-size: 30px;
-	font-weight: 850;
-	letter-spacing: -1px;
-	line-height: 1.5;
+	font-weight: 800;
+	letter-spacing: -0.8px;
+	line-height: 1.35;
+	margin-top: 8px;
 }
 .rate-overview-heading p {
 	color: var(--rate-secondary);
 	font-size: 13px;
-	margin-top: 3px;
+	margin-top: 8px;
 }
 .rate-directory {
-	margin: 0 -12px 20px;
-	padding: 0 12px;
+	margin: 0 0 24px;
+	padding: 15px 6px 14px;
+	border-radius: 12px;
+	background: var(--rate-card);
 }
 .rate-directory-tabs {
 	display: flex;
-	gap: 12px;
-	padding: 0 2px 4px;
+	gap: 6px;
+	padding: 0 2px;
 	overflow-x: auto;
 	scrollbar-width: none;
 }
@@ -188,24 +201,23 @@ body:has(.rating-app) {
 	display: none;
 }
 .rate-directory-item {
-	flex: 1 0 60px;
+	flex: 1 0 52px;
 	max-width: 112px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 7px;
-	font-size: 11px;
-	font-weight: 600;
+	gap: 8px;
+	font-size: 12px;
+	font-weight: 500;
 	text-align: center;
 }
 .rate-ranks {
 	display: grid;
-	gap: 18px;
+	gap: 16px;
 }
 .rate-rank-card {
 	background: var(--rate-card);
-	border: 1px solid var(--rate-border);
-	border-radius: 16px;
+	border-radius: 12px;
 	overflow: hidden;
 }
 .rate-rank-banner {
@@ -216,13 +228,11 @@ body:has(.rating-app) {
 	gap: 12px;
 	padding: 16px;
 	background: linear-gradient(
-		115deg,
-		hsl(var(--rank-hue) var(--rank-saturation) var(--rank-lightness) / 0.6),
-		hsl(
-			var(--rank-hue) var(--rank-end-saturation) var(--rank-end-lightness) / 0.2
-		)
+		to bottom,
+		hsl(var(--rank-hue) var(--rank-saturation) var(--rank-lightness)),
+		hsl(var(--rank-hue) var(--rank-end-saturation) var(--rank-end-lightness))
 	);
-	color: var(--rate-text) !important;
+	color: hsl(var(--rank-hue) 50% 22%) !important;
 }
 .rate-rank-cover {
 	position: absolute;
@@ -244,56 +254,54 @@ body:has(.rating-app) {
 	z-index: -1;
 	background: linear-gradient(#00000040, #00000099);
 }
-.has-cover .rate-preview-list {
-	background: var(--rate-card);
+.has-cover .rate-rank-banner p {
+	color: #ffffffe6;
 }
 .rate-rank-copy {
 	min-width: 0;
 	flex: 1;
 }
 .rate-rank-banner h2 {
-	font-size: 21px;
-	font-weight: 800;
-	line-height: 1.3;
-	margin-top: 4px;
+	font-size: 18px;
+	font-weight: 750;
+	line-height: 1.4;
 }
 .rate-rank-banner p {
-	font-size: 12px;
-	line-height: 1.6;
-	opacity: 0.75;
+	font-size: 11px;
+	line-height: 1.7;
+	color: inherit;
+	opacity: 0.8;
 	margin-top: 5px;
 }
 .rate-preview-list {
-	padding: 0 12px;
+	padding: 0 16px;
 	background: var(--rate-card);
 }
 .rate-subject-row {
 	display: grid;
-	grid-template-columns: 68px minmax(0, 1fr) 72px;
+	grid-template-columns: 64px minmax(0, 1fr) 58px;
 	align-items: center;
 	gap: 10px;
-	padding: 16px 12px 12px;
-	margin-bottom: 10px;
-	border: 1px solid var(--rate-border);
-	border-radius: 12px;
+	padding: 18px 14px;
+	border-bottom: 1px solid var(--rate-border);
 	background: var(--rate-card);
 }
+.rate-subject-row.has-position {
+	grid-template-columns: minmax(20px, max-content) 64px minmax(0, 1fr) 58px;
+}
 .rate-subject-row:last-child {
-	margin-bottom: 0;
+	border-bottom: 0;
 }
 .rate-subject-row:active {
 	opacity: 0.75;
 }
 .rate-subject-row.is-preview {
-	grid-template-columns: 56px minmax(0, 1fr) 62px;
-	align-items: center;
-	gap: 10px;
-	border: 0;
-	border-bottom: 1px solid var(--rate-border);
-	border-radius: 0;
-	padding: 14px 0;
-	margin-bottom: 0;
+	grid-template-columns: 52px minmax(0, 1fr) 56px;
+	padding: 16px 0;
 	background: transparent;
+}
+.rate-subject-row.is-preview.has-position {
+	grid-template-columns: 18px 52px minmax(0, 1fr) 56px;
 }
 .rate-subject-row.is-preview:last-child {
 	border-bottom: 0;
@@ -326,8 +334,8 @@ body:has(.rating-app) {
 	gap: 4px;
 }
 .rate-subject-copy strong {
-	font-size: 16px;
-	font-weight: 700;
+	font-size: 15px;
+	font-weight: 650;
 	line-height: 1.5;
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
@@ -350,30 +358,26 @@ body:has(.rating-app) {
 	text-overflow: ellipsis;
 }
 .rate-subject-row > .rate-summary {
-	grid-column: 1 / -1;
-	padding: 8px 9px;
-	background: var(--rate-field);
-	border-radius: 6px;
+	grid-column: 2 / -1;
+	margin-top: -2px;
+}
+.rate-subject-row.has-position > .rate-summary {
+	grid-column: 3 / -1;
 }
 .rate-subject-row.is-preview .rate-summary {
 	font-size: 11px;
 	color: var(--rate-secondary);
 }
 .rate-position {
-	position: absolute;
-	left: -4px;
-	top: -4px;
-	min-width: 23px;
-	height: 22px;
-	padding: 1px 5px;
-	border-radius: 5px 1px 5px 1px;
-	background: var(--rate-secondary);
-	color: var(--rate-card);
-	font-size: 12px;
-	font-weight: 800;
-	font-style: italic;
+	align-self: center;
+	color: var(--rate-muted);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	font-size: 16px;
+	font-weight: 650;
 	font-variant-numeric: tabular-nums;
-	text-align: center;
+	letter-spacing: -0.5px;
+	text-align: left;
+	white-space: nowrap;
 }
 .rate-score {
 	display: flex;
@@ -384,11 +388,12 @@ body:has(.rating-app) {
 }
 .rate-score b {
 	color: var(--rate-score);
-	font-size: 28px;
-	font-weight: 800;
-	font-style: italic;
+	font-size: 27px;
+	font-weight: 750;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 	font-variant-numeric: tabular-nums;
-	line-height: 1.1;
+	letter-spacing: -0.7px;
+	line-height: 1.15;
 }
 .rate-score small {
 	color: var(--rate-muted);
@@ -396,15 +401,15 @@ body:has(.rating-app) {
 	white-space: nowrap;
 }
 .rate-score .rate-stars {
-	font-size: 10px;
-	letter-spacing: 0.6px;
+	font-size: 9px;
+	letter-spacing: 0;
 }
 .rate-rank-intro {
 	display: flex;
 	align-items: center;
 	gap: 14px;
 	margin: 0 -12px;
-	padding: 20px 16px 24px;
+	padding: 24px 20px;
 	background: linear-gradient(
 		to bottom,
 		hsl(var(--rank-hue) var(--rank-saturation) var(--rank-lightness)),
@@ -415,13 +420,6 @@ body:has(.rating-app) {
 .rate-rank-intro > div {
 	min-width: 0;
 	flex: 1;
-}
-.rate-rank-mascot {
-	width: 56px;
-	height: 56px;
-	flex-shrink: 0;
-	object-fit: contain;
-	align-self: center;
 }
 .rate-empty-image {
 	display: block;
@@ -452,9 +450,8 @@ body:has(.rating-app) {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
-	margin: -10px -12px 0;
-	padding: 16px 16px 0;
-	border-radius: 18px 18px 0 0;
+	margin: 0 -12px;
+	padding: 16px 16px 12px;
 	background: var(--rate-card);
 }
 .rate-search {
@@ -465,7 +462,7 @@ body:has(.rating-app) {
 	min-height: 48px;
 	padding: 0 3px 0 14px;
 	border: 1px solid transparent;
-	border-radius: 16px;
+	border-radius: 12px;
 	background: var(--rate-field);
 	color: var(--rate-muted);
 	transition:
@@ -734,6 +731,10 @@ body:has(.rating-app) {
 	background: var(--rate-control-active);
 	box-shadow: 0 1px 4px #00000014;
 }
+.rate-full-list {
+	border-radius: 12px;
+	overflow: hidden;
+}
 .rate-full-list:empty {
 	display: none;
 }
@@ -793,33 +794,12 @@ body:has(.rating-app) {
 	min-height: 40px;
 	width: 100%;
 	background: var(--rate-action);
-	color: #fff;
+	color: var(--rate-on-action);
 	border: 0;
 	border-radius: 6px;
 	padding: 9px 18px;
 	font-size: 14px;
 	font-weight: 600;
-}
-.rate-comment-entry {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex: 1;
-	min-width: 0;
-	min-height: 44px;
-	padding: 0 14px;
-	background: var(--rate-field);
-	border: 1px solid var(--rate-border);
-	border-radius: 14px;
-	color: var(--rate-secondary);
-	text-align: left;
-	font-size: 14px;
-}
-.rate-detail-actionbar > .rate-icon {
-	width: 44px;
-	height: 44px;
-	border-radius: 14px;
-	background: var(--rate-field);
 }
 .rate-detail-actionbar {
 	gap: 8px;
@@ -829,7 +809,7 @@ body:has(.rating-app) {
 	display: flex;
 	align-items: center;
 	gap: 16px;
-	padding: 20px 4px 18px;
+	padding: 24px 4px;
 }
 .rate-cover-button {
 	flex-shrink: 0;
@@ -838,11 +818,9 @@ body:has(.rating-app) {
 	padding: 0;
 }
 .rate-detail-hero .rate-cover {
-	width: 88px;
-	height: 88px;
-	border-radius: 18px;
-	border: 1px solid var(--rate-border);
-	box-shadow: 0 3px 10px #00000008;
+	width: 80px;
+	height: 80px;
+	border-radius: 12px;
 	font-size: 24px;
 }
 .rate-detail-hero > div {
@@ -857,9 +835,9 @@ body:has(.rating-app) {
 .rate-eyebrow {
 	display: inline-block;
 	font-size: 11px;
-	font-weight: 600;
-	color: var(--rate-control-accent);
-	margin-bottom: 5px;
+	font-weight: 500;
+	color: var(--rate-secondary);
+	margin-bottom: 6px;
 }
 .rate-location {
 	display: flex;
@@ -895,7 +873,7 @@ body:has(.rating-app) {
 	margin-top: 14px;
 	padding: 6px 6px 6px 12px;
 	border: 1px solid var(--rate-border);
-	border-radius: 14px;
+	border-radius: 10px;
 	background: var(--rate-card);
 	font-size: 12px;
 }
@@ -925,17 +903,16 @@ body:has(.rating-app) {
 }
 .rate-rating-panel {
 	margin: 0 0 12px;
-	padding: 14px 16px 4px;
-	border: 1px solid var(--rate-border);
-	border-radius: 16px;
-	background: linear-gradient(125deg, var(--rate-tint), var(--rate-card) 85%);
+	padding: 16px 18px 8px;
+	border-radius: 12px;
+	background: var(--rate-score-tint);
 }
 .rate-rating-overview {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
 	gap: 16px;
-	padding: 16px 0;
+	padding: 18px 0;
 }
 .rate-detail-score {
 	display: flex;
@@ -944,8 +921,8 @@ body:has(.rating-app) {
 }
 .rate-score-label {
 	font-size: 12px;
-	font-weight: 650;
-	color: var(--rate-score);
+	font-weight: 600;
+	color: var(--rate-secondary);
 }
 .rate-score-value {
 	display: flex;
@@ -955,10 +932,10 @@ body:has(.rating-app) {
 }
 .rate-score-value > b {
 	color: var(--rate-score);
-	font-size: 52px;
-	font-weight: 850;
-	font-style: italic;
-	letter-spacing: -2px;
+	font-size: 48px;
+	font-weight: 750;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	letter-spacing: -1.8px;
 	line-height: 1.1;
 	font-variant-numeric: tabular-nums;
 }
@@ -991,7 +968,7 @@ body:has(.rating-app) {
 	position: absolute;
 	top: 0;
 	left: 0;
-	color: #f5a623;
+	color: var(--rate-star);
 	overflow: hidden;
 	white-space: nowrap;
 }
@@ -1044,7 +1021,7 @@ body:has(.rating-app) {
 	background: var(--rate-field);
 }
 .rate-quick-rating button.lit {
-	color: #f5a623;
+	color: var(--rate-star);
 }
 .rate-quick-rating button.lit svg {
 	fill: currentColor;
@@ -1053,7 +1030,7 @@ body:has(.rating-app) {
 	margin: 0 0 12px;
 	padding: 16px;
 	border: 1px solid var(--rate-border);
-	border-radius: 18px;
+	border-radius: 12px;
 	background: var(--rate-card);
 }
 .rate-products > header {
@@ -1103,7 +1080,7 @@ body:has(.rating-app) {
 	padding: 12px 16px 0;
 	background: var(--rate-card);
 	border: 1px solid var(--rate-border);
-	border-radius: 16px;
+	border-radius: 12px;
 	scroll-margin-top: 64px;
 }
 .rate-section-heading {
@@ -1250,14 +1227,6 @@ body:has(.rating-app) {
 	margin-top: 5px;
 }
 .rate-dialog {
-	--rate-card: #fff;
-	--rate-field: #f7f8fa;
-	--rate-text: #252b35;
-	--rate-border: #e8ebef;
-	--rate-accent: #0092ff;
-	--rate-action: #0076d6;
-	--rate-muted: #78818e;
-	--rate-tint: #edf5fe;
 	width: min(560px, calc(100vw - 24px));
 	max-height: calc(100dvh - 32px);
 	padding: 20px;
@@ -1267,14 +1236,6 @@ body:has(.rating-app) {
 	color: var(--rate-text);
 	overflow-y: auto;
 	overscroll-behavior: contain;
-}
-.dark .rate-dialog {
-	--rate-card: #242932;
-	--rate-field: #30353d;
-	--rate-text: #eef0f4;
-	--rate-border: #353c48;
-	--rate-muted: #9ba4b4;
-	--rate-tint: #23384e;
 }
 .rate-dialog::backdrop {
 	background: #11151d80;
@@ -1318,12 +1279,12 @@ body:has(.rating-app) {
 	font-size: 32px;
 	line-height: 1;
 	padding: 4px;
-	color: #bec3cc;
+	color: var(--rate-muted);
 	background: transparent;
 	border: 0;
 }
 .rate-star-picker button.lit {
-	color: #f5a623;
+	color: var(--rate-star);
 }
 .rate-star-picker span {
 	color: var(--rate-muted);
@@ -1392,7 +1353,7 @@ body:has(.rating-app) {
 	min-height: 48px;
 	padding: 13px 24px;
 	width: 100%;
-	color: white;
+	color: var(--rate-on-action);
 	font-size: 14px;
 	font-weight: 600;
 }
@@ -1536,20 +1497,6 @@ body:has(.rating-app) {
 	min-height: 24px;
 	color: var(--rate-accent);
 }
-.rate-dialog {
-	--rate-text: #17191d;
-	--rate-field: #f2f4f7;
-	--rate-border: #e7e9ed;
-	--rate-muted: #6b7380;
-}
-.dark .rate-dialog {
-	--rate-card: #1c1d20;
-	--rate-field: #24262a;
-	--rate-text: #f5f5f7;
-	--rate-border: #303238;
-	--rate-muted: #a0a6b0;
-	--rate-tint: #162b3a;
-}
 .rate-dialog .rate-icon {
 	font-size: 20px;
 }
@@ -1580,52 +1527,7 @@ body:has(.rating-app) {
 		border-bottom: 0;
 	}
 }
-@media (max-width: 360px) {
-	.rate-overview-heading {
-		align-items: flex-start;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.rate-overview-heading h1 {
-		font-size: 21px;
-	}
-	.rate-subject-row,
-	.rate-subject-row.is-preview {
-		grid-template-columns: 50px minmax(0, 1fr) 60px;
-		gap: 8px;
-		padding-left: 8px;
-		padding-right: 8px;
-	}
-	.rate-cover {
-		width: 50px;
-		height: 54px;
-	}
-	.rate-subject-copy strong {
-		font-size: 15px;
-	}
-	.rate-score b {
-		font-size: 24px;
-	}
-	.rate-score .rate-stars {
-		font-size: 10px;
-		letter-spacing: 0;
-	}
-	.rate-subject-copy .rate-small {
-		font-size: 10px;
-	}
-	.rate-subject-row.is-preview .rate-summary {
-		font-size: 12px;
-	}
-	.rate-fields {
-		grid-template-columns: 1fr;
-	}
-	.rate-sort-options {
-		gap: 0;
-	}
-	.rate-rank-intro h2 {
-		font-size: 22px;
-	}
-}
+
 @media (max-width: 380px) {
 	.rate-quick-rating {
 		flex-direction: column;
@@ -1646,8 +1548,8 @@ body:has(.rating-app) {
 }
 .rate-cover-button:active,
 .rate-map-row > button:active,
-.rate-comment-entry:active,
-.rate-detail-actionbar > .rate-icon:active {
+.rate-discussion-entry:active,
+.rate-submit-entry:active {
 	opacity: 0.65;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -1672,27 +1574,25 @@ body:has(.rating-app) {
 
 /* 社区评分：先读分数和同学体验，再按需展开对象资料。 */
 .rate-overview-kicker {
-	font-size: 10px;
-	letter-spacing: 1px;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 11px;
+	letter-spacing: 0.6px;
 	color: var(--rate-secondary);
 }
-.rate-overview-heading h1 > span {
-	color: var(--rate-accent);
-}
-.rate-overview-heading > img {
-	flex-shrink: 0;
-	object-fit: contain;
+.rate-overview-kicker::before {
+	content: "";
+	width: 14px;
+	height: 3px;
+	background: var(--rate-accent);
 }
 .rate-directory-icon {
 	display: grid;
 	place-items: center;
-	width: 48px;
-	height: 48px;
-	font-size: 22px;
-	border-radius: 15px;
-	background: hsl(
-		var(--rank-hue) var(--rank-saturation) var(--rank-lightness) / 0.38
-	);
+	width: 36px;
+	height: 32px;
+	font-size: 23px;
 	color: var(--rate-text);
 }
 .rate-directory-item:active .rate-directory-icon {
@@ -1714,11 +1614,6 @@ body:has(.rating-app) {
 	font-size: 11px;
 	color: var(--rate-secondary);
 }
-.rate-rank-kicker {
-	font-size: 10px;
-	opacity: 0.7;
-	letter-spacing: 0.5px;
-}
 .rate-rank-arrow {
 	flex-shrink: 0;
 	font-size: 22px;
@@ -1729,38 +1624,21 @@ body:has(.rating-app) {
 	align-items: center;
 	justify-content: center;
 	gap: 4px;
-	min-height: 44px;
+	min-height: 48px;
 	border-top: 1px solid var(--rate-border);
-	color: var(--rate-control-accent) !important;
+	color: var(--rate-secondary) !important;
 	font-size: 12px;
-	font-weight: 600;
+	font-weight: 500;
 }
 .rate-subject-thumb > .rate-cover {
-	width: 68px;
-	height: 68px;
-	border-radius: 10px;
+	width: 64px;
+	height: 64px;
+	border-radius: 8px;
 }
 .is-preview .rate-subject-thumb > .rate-cover {
-	width: 56px;
-	height: 56px;
-	border-radius: 9px;
-}
-.rate-position.is-top-1 {
-	color: #fff;
-	background: #df623e;
-}
-.rate-position.is-top-2 {
-	color: #fff;
-	background: #a77a48;
-}
-.rate-position.is-top-3 {
-	color: #fff;
-	background: #75869a;
-}
-.rate-summary-label {
-	color: var(--rate-muted);
-	margin-right: 8px;
-	font-size: 10px;
+	width: 52px;
+	height: 52px;
+	border-radius: 8px;
 }
 .rate-rating-caption {
 	display: flex;
@@ -1772,7 +1650,7 @@ body:has(.rating-app) {
 .rate-subject-info {
 	margin-bottom: 12px;
 	border: 1px solid var(--rate-border);
-	border-radius: 14px;
+	border-radius: 10px;
 	background: var(--rate-card);
 }
 .rate-subject-info > summary {
@@ -1832,27 +1710,35 @@ body:has(.rating-app) {
 }
 .rate-discussion-entry {
 	display: flex;
-	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	min-width: 44px;
-	min-height: 44px;
-	gap: 2px;
-	font-size: 10px;
-	color: var(--rate-secondary);
+	min-width: 100px;
+	min-height: 46px;
+	gap: 7px;
+	padding: 0 8px;
+	font-size: 13px;
+	color: var(--rate-text);
 }
 .rate-discussion-entry svg {
 	font-size: 19px;
 }
 .rate-submit-entry {
-	flex-shrink: 0;
-	min-height: 44px;
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 46px;
 	padding: 0 16px;
-	border-radius: 12px;
+	border-radius: 8px;
 	background: var(--rate-action);
-	color: #fff;
+	color: var(--rate-on-action);
 	font-weight: 650;
-	font-size: 13px;
+	font-size: 14px;
+}
+.rate-submit-entry svg {
+	font-size: 17px;
 }
 .rate-empty-discussion {
 	margin: 0 auto 10px;
@@ -1904,10 +1790,13 @@ body:has(.rating-app) {
 	overflow-y: auto;
 	white-space: pre-wrap;
 }
-.rate-composer .rate-star-picker button > span {
-	margin: 0;
-	color: inherit;
-	font-size: 36px;
+.rate-composer .rate-star-picker button > svg {
+	width: 32px;
+	height: 32px;
+	stroke-width: 1.4;
+}
+.rate-composer .rate-star-picker button.lit > svg {
+	fill: currentColor;
 }
 .rate-composer .rate-star-picker button > small {
 	font-size: 11px;
@@ -1940,52 +1829,69 @@ body:has(.rating-app) {
 	outline: 2px solid var(--rate-accent);
 	outline-offset: 2px;
 }
-@media (max-width: 360px) {
-	.rate-overview-heading {
-		flex-direction: row;
-		align-items: center;
-	}
-	.rate-overview-heading h1 {
-		font-size: 27px;
-	}
-	.rate-overview-heading > img {
-		width: 60px;
-		height: 60px;
-	}
-	.rate-subject-thumb > .rate-cover {
-		width: 50px;
-		height: 54px;
-	}
-	.is-preview .rate-subject-thumb > .rate-cover {
-		width: 50px;
-		height: 50px;
-	}
-	.rate-detail-actionbar {
-		padding-inline: 12px;
-		gap: 4px;
-	}
-	.rate-detail-actionbar .rate-comment-entry {
-		font-size: 12px;
-		padding-inline: 10px;
-	}
-	.rate-submit-entry {
-		padding-inline: 12px;
-	}
-}
 
 .rate-highlight-badge {
-	color: #b84326;
-	background: #fff0e9;
+	color: var(--rate-secondary);
+	background: var(--rate-field);
 	font-size: 10px;
-	font-weight: 600;
-	padding: 2px 6px;
-	border-radius: 4px;
-}
-.dark .rate-highlight-badge {
-	color: #ffae8e;
-	background: #482d27;
+	font-weight: 500;
+	padding: 2px 5px;
+	border-radius: 3px;
 }
 
 .rate-full-list[inert] {
 	opacity: 0.45;
+}
+
+@media (max-width: 360px) {
+	.rate-overview-heading h1 {
+		font-size: 28px;
+	}
+	.rate-directory-tabs {
+		gap: 2px;
+	}
+	.rate-directory-item {
+		flex-basis: 48px;
+	}
+	.rate-preview-list {
+		padding-inline: 12px;
+	}
+	.rate-subject-row,
+	.rate-subject-row.is-preview {
+		grid-template-columns: 44px minmax(0, 1fr) 50px;
+		gap: 8px;
+	}
+	.rate-subject-row.has-position {
+		grid-template-columns: minmax(16px, max-content) 44px minmax(0, 1fr) 50px;
+	}
+	.rate-subject-row.is-preview.has-position {
+		grid-template-columns: 16px 44px minmax(0, 1fr) 50px;
+	}
+	.rate-subject-row:not(.is-preview) {
+		padding-inline: 12px;
+	}
+	.rate-subject-thumb > .rate-cover,
+	.is-preview .rate-subject-thumb > .rate-cover {
+		width: 44px;
+		height: 48px;
+	}
+	.rate-subject-copy strong {
+		font-size: 14px;
+	}
+	.rate-score b {
+		font-size: 24px;
+	}
+	.rate-position {
+		font-size: 14px;
+	}
+	.rate-fields {
+		grid-template-columns: 1fr;
+	}
+	.rate-detail-actionbar {
+		padding-inline: 12px;
+		gap: 8px;
+	}
+	.rate-discussion-entry {
+		min-width: 94px;
+	}
 }
