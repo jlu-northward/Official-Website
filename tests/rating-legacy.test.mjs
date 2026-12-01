@@ -191,3 +191,16 @@ test("评分标记以 user_score 为准，旧响应缺该字段时保留原 scor
 		/rate-comment-stars/,
 	);
 });
+
+// 回复标题同样遵守匿名契约，不能使用 DTO 中残留的实名。
+test("匿名评价的回复弹层不暴露作者名，且不显示根评分选择器", () => {
+	const html = render(Composer, {
+		subjectId: 60,
+		target: { reply: { ...legacyComment, authorName: "不应展示的实名" } },
+		onClose() {},
+		onSaved() {},
+	});
+	assert.match(html, /回复 匿名同学/);
+	assert.match(html, /旧评价第一行/);
+	assert.doesNotMatch(html, /不应展示的实名|选择评分/);
+});

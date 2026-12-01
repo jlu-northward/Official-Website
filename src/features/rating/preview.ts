@@ -210,6 +210,8 @@ export function createPreviewTransport() {
 			);
 			if (params.sortType === 1)
 				records = records.sort((a, b) => b.avgScore - a.avgScore);
+			else if (params.sortType === 2)
+				records = records.sort((a, b) => b.totalCount - a.totalCount);
 			data = {
 				records:
 					Number(params.page) > 1
@@ -259,12 +261,18 @@ export function createPreviewTransport() {
 				...comments.filter((comment) => comment.rateId !== item.rateId),
 			];
 			data = item;
-		} else if (/\/like$/.test(path))
-			data = {
-				liked: method === "POST",
-				likeCount: method === "POST" ? 13 : 12,
-			};
-		else if (method === "PUT") {
+		} else if (/\/like$/.test(path)) {
+			const id = Number(path.split("/")[3]);
+			const item = comments
+				.flatMap((comment) => [comment, ...(comment.replies || [])])
+				.find((comment) => comment.rateId === id);
+			if (!item) throw new Error("评价不存在");
+			const liked = method === "POST";
+			if (liked !== item.liked)
+				item.likeCount = Math.max(0, item.likeCount + (liked ? 1 : -1));
+			item.liked = liked;
+			data = { liked, likeCount: item.likeCount };
+		} else if (method === "PUT") {
 			const id = Number(path.split("/").pop());
 			comments = comments.map((comment) =>
 				comment.rateId === id
@@ -285,11 +293,20 @@ export function createPreviewTransport() {
 			/^rate\/comments\/\d+\/replies$/.test(path) &&
 			method === "POST"
 		) {
+			const parentId = Number(path.split("/")[2]);
+			const parent = comments
+				.flatMap((comment) => [comment, ...(comment.replies || [])])
+				.find((comment) => comment.rateId === parentId);
+			if (!parent) throw new Error("评价不存在");
+			const rootId = parent.rootId || parent.rateId;
+			const root = comments.find((comment) => comment.rateId === rootId)!;
 			data = {
 				rateId: nextId++,
-				subjectId: 10,
-				parentId: Number(path.split("/")[2]),
+				subjectId: parent.subjectId,
+				parentId,
+				rootId,
 				authorName: "我",
+				userId: 42,
 				is_owner: true,
 				liked: false,
 				likeCount: 0,
@@ -297,6 +314,7 @@ export function createPreviewTransport() {
 				createTime: "2026-11-10T14:00:00",
 				...params,
 			};
+			root.replyCount++;
 			comments.push(data as Comment);
 		} else if (/^rate\/comments\/\d+/.test(path)) {
 			const id = Number(path.split("/")[2]);
@@ -305,11 +323,22 @@ export function createPreviewTransport() {
 				? [
 						...(comments.find((comment) => comment.rateId === id)?.replies ||
 							[]),
-						...comments.filter((comment) => comment.parentId === id),
+						...comments.filter(
+							(comment) =>
+								comment.parentId && (comment.rootId || comment.parentId) === id,
+						),
 					]
 				: comments.filter(
 						(comment) => comment.subjectId === id && !comment.parentId,
 					);
+			items.sort((a, b) => {
+				if (params.sortBy === "likeCount" && a.likeCount !== b.likeCount)
+					return b.likeCount - a.likeCount;
+				return (
+					(b.createTime || "").localeCompare(a.createTime || "") ||
+					b.rateId - a.rateId
+				);
+			});
 			data = {
 				items,
 				nextCursor: null,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiHeart, FiMessageCircle } from "react-icons/fi";
 import { call, request } from "./api";
-import { ratingCopy } from "./content";
+import { ratingCopy, scoreOptions } from "./content";
 import { buildCommentBody } from "./comment-form";
 import { type Comment, type CursorPage, type Upload } from "./types";
 import {
@@ -21,11 +21,15 @@ export interface ComposeTarget {
 }
 export function Composer({
 	subjectId,
+	subjectTitle,
+	subjectCover,
 	target,
 	onClose,
 	onSaved,
 }: {
 	subjectId: number;
+	subjectTitle?: string;
+	subjectCover?: string | null;
 	target: ComposeTarget;
 	onClose(): void;
 	onSaved(): void;
@@ -89,29 +93,52 @@ export function Composer({
 				editing
 					? "编辑评价"
 					: reply
-						? `回复 ${reply.authorName || "同学"}`
+						? `回复 ${reply.is_anonymous ? "匿名同学" : reply.authorName || "同学"}`
 						: "写下你的评价"
 			}
 			onClose={onClose}
 			busy={busy || uploading}
 		>
 			<form className="rate-composer" onSubmit={submit}>
+				{subjectTitle && !isReply && (
+					<div className="rate-composer-subject">
+						<Cover src={subjectCover} title={subjectTitle} />
+						<div>
+							<small>正在评价</small>
+							<strong>{subjectTitle}</strong>
+						</div>
+					</div>
+				)}
+				{reply && (
+					<blockquote className="rate-composer-quote">
+						{reply.content || "[图片]"}
+					</blockquote>
+				)}
 				{!isReply && (
 					<div className="rate-star-picker" aria-label="选择评分">
-						{[1, 2, 3, 4, 5].map((star) => (
+						{scoreOptions.map((option) => (
 							<button
-								key={star}
+								key={option.score}
 								type="button"
 								disabled={busy}
-								aria-label={`${star * 2}分`}
-								aria-pressed={score === star * 2}
-								onClick={() => setScore(star * 2)}
-								className={score >= star * 2 ? "lit" : ""}
+								aria-label={`${option.score}分`}
+								aria-pressed={score === option.score}
+								onClick={() => setScore(option.score)}
+								className={score >= option.score ? "lit" : ""}
 							>
-								★
+								<span aria-hidden="true">★</span>
+								<small>{option.label}</small>
 							</button>
 						))}
-						<span>{score ? `${score}分` : "轻点星星评分"}</span>
+						<div className="rate-score-feedback" role="status">
+							<span>{score ? `${score}分` : "轻点星星评分"}</span>
+							{score > 0 && (
+								<small>
+									{scoreOptions.find((option) => option.score === score)
+										?.label || "保留原评分"}
+								</small>
+							)}
+						</div>
 					</div>
 				)}
 				<textarea
@@ -162,6 +189,7 @@ export function CommentCard({
 	readOnly = false,
 	compact = false,
 	hidePreview = false,
+	highlighted = false,
 }: {
 	comment: Comment;
 	onReply(comment: Comment): void;
@@ -170,6 +198,7 @@ export function CommentCard({
 	readOnly?: boolean;
 	compact?: boolean;
 	hidePreview?: boolean;
+	highlighted?: boolean;
 }) {
 	const [liked, setLiked] = useState(comment.liked);
 	const [count, setCount] = useState(comment.likeCount || 0);
@@ -248,6 +277,9 @@ export function CommentCard({
 				<div className="rate-comment-meta">
 					<b>{name}</b>
 					{comment.is_owner && <small>我</small>}
+					{highlighted && count > 0 && (
+						<span className="rate-highlight-badge">高赞评价</span>
+					)}
 				</div>
 				<div className="rate-comment-rating">
 					{displayScore ? (
@@ -257,6 +289,7 @@ export function CommentCard({
 							aria-label={`${displayScore}分`}
 						>
 							<Stars score={displayScore} />
+							<b aria-hidden="true">{displayScore}分</b>
 						</span>
 					) : null}
 					<small>
@@ -374,7 +407,7 @@ export function Comments({
 	revision: number;
 	readOnly?: boolean;
 }) {
-	const [sort, setSort] = useState("createTime");
+	const [sort, setSort] = useState(replyRoot ? "createTime" : "likeCount");
 	const [items, setItems] = useState<Comment[]>([]);
 	const [cursor, setCursor] = useState<string | null>(null);
 	const [hasMore, setHasMore] = useState(false);
@@ -441,10 +474,14 @@ export function Comments({
 	}, [hasMore, cursor, load]);
 	const sentinel = useInfiniteLoad(more, !loading && !error && hasMore);
 	return (
-		<section className="rate-comments">
+		<section
+			className="rate-comments"
+			id="rating-discussion"
+			aria-label={replyRoot ? "全部回复" : "同学评价"}
+		>
 			<div className="rate-section-heading">
 				<h2>
-					{replyRoot ? "全部回复" : "全部评价"}
+					{replyRoot ? "全部回复" : "同学评价"}
 					{total > 0 && <span className="rate-comment-count">{total}</span>}
 				</h2>
 				<div className="rate-sort-options" role="group" aria-label="评论排序">
@@ -461,7 +498,12 @@ export function Comments({
 					))}
 				</div>
 			</div>
-			{items.map((comment) => (
+			{!replyRoot && (
+				<p className="rate-discussion-hint">
+					{sort === "likeCount" ? "先看看大家赞同的体验" : "看看同学们的新体验"}
+				</p>
+			)}
+			{items.map((comment, index) => (
 				<CommentCard
 					key={comment.rateId}
 					comment={comment}
@@ -470,6 +512,7 @@ export function Comments({
 					onChanged={onMutated}
 					readOnly={readOnly}
 					hidePreview={Boolean(replyRoot)}
+					highlighted={!replyRoot && sort === "likeCount" && index === 0}
 				/>
 			))}
 			{error && (
@@ -480,9 +523,18 @@ export function Comments({
 			)}
 			{loading && <Loading />}
 			{!loading && !error && !items.length && (
-				<p className="rate-empty">
-					{replyRoot ? "还没有回复" : "还没有评价，来分享你的体验"}
-				</p>
+				<div className="rate-empty">
+					<FiMessageCircle
+						className="rate-empty-discussion"
+						aria-hidden="true"
+					/>
+					<p>{replyRoot ? "还没有回复" : "这里还缺你的真实体验"}</p>
+					{!replyRoot && !readOnly && (
+						<button className="rate-empty-cta" onClick={() => onCompose({})}>
+							写下第一条评价
+						</button>
+					)}
+				</div>
 			)}
 			<div ref={sentinel} className="rate-footer">
 				{!loading &&

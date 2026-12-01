@@ -115,14 +115,17 @@ export function SubjectRow({
 		>
 			<span className="rate-subject-thumb">
 				<Cover src={subject.coverUrl} title={subject.title} />
+				{index != null && (
+					<em
+						className={`rate-position ${index < 3 ? `is-top-${index + 1}` : ""}`}
+						aria-label={`第${index + 1}名`}
+					>
+						{String(index + 1).padStart(2, "0")}
+					</em>
+				)}
 			</span>
 			<span className="rate-subject-copy">
-				<strong>
-					{!preview && index != null && (
-						<em className="rate-position">{index + 1}</em>
-					)}
-					{subject.title}
-				</strong>
+				<strong>{subject.title}</strong>
 				{locationText(subject, campuses) && (
 					<span className="rate-muted rate-small">
 						{locationText(subject, campuses)}
@@ -135,16 +138,17 @@ export function SubjectRow({
 				)}
 			</span>
 			<span className="rate-score">
-				{!preview && (
-					<Stars score={subject.totalCount > 0 ? subject.avgScore : 0} />
-				)}
 				<b>{subject.totalCount > 0 ? scoreText(subject.avgScore) : "—"}</b>
+				{subject.totalCount > 0 && <Stars score={subject.avgScore} />}
 				<small>
 					{subject.totalCount > 0 ? `${subject.totalCount}人评分` : "暂无评分"}
 				</small>
 			</span>
 			{!preview && subject.description && (
-				<span className="rate-summary">{subject.description}</span>
+				<span className="rate-summary">
+					<span className="rate-summary-label">简介</span>
+					{subject.description}
+				</span>
 			)}
 		</a>
 	);

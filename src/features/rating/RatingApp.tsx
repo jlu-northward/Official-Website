@@ -17,6 +17,7 @@ export default function RatingApp() {
 	const [campuses, setCampuses] = useState<string[]>([]);
 	useEffect(() => {
 		let depth = Number(window.history.state?.ratingDepth) || 0;
+		let previousPath = readRoute().split("?")[0];
 		window.history.replaceState(
 			{ ...window.history.state, ratingDepth: depth },
 			"",
@@ -29,8 +30,13 @@ export default function RatingApp() {
 				{ ...window.history.state, ratingDepth: depth },
 				"",
 			);
-			setRoute(readRoute());
-			window.scrollTo({ top: 0, behavior: "instant" });
+			const nextRoute = readRoute();
+			const nextPath = nextRoute.split("?")[0];
+			setRoute(nextRoute);
+			// 同一榜单内切换校区、排序或搜索时保留视线位置。
+			if (nextPath !== previousPath)
+				window.scrollTo({ top: 0, behavior: "instant" });
+			previousPath = nextPath;
 		};
 		window.addEventListener("hashchange", change);
 		return () => window.removeEventListener("hashchange", change);

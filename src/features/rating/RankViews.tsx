@@ -6,12 +6,19 @@ import {
 	FiSearch,
 	FiChevronRight,
 	FiX,
+	FiCoffee,
+	FiCamera,
+	FiActivity,
+	FiBookOpen,
+	FiAward,
+	FiGrid,
 } from "react-icons/fi";
 import { request } from "./api";
 import { ratingCopy, ratingImages } from "./content";
 import {
 	navigate,
 	typeTags,
+	typeLabels,
 	type Rank,
 	type Subject,
 	type Page,
@@ -28,6 +35,15 @@ import {
 	useInfiniteLoad,
 } from "./ui";
 
+const rankIcons = {
+	general: FiGrid,
+	food: FiCoffee,
+	photography: FiCamera,
+	sports: FiActivity,
+	study: FiBookOpen,
+	course: FiAward,
+};
+
 function FilterIndicator({ id }: { id: string }) {
 	const reduceMotion = useReducedMotion();
 	return (
@@ -43,6 +59,7 @@ function FilterIndicator({ id }: { id: string }) {
 
 function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 	const [items, setItems] = useState<Subject[] | null>(null);
+	const [total, setTotal] = useState<number | null>(null);
 	const [error, setError] = useState("");
 	const [retry, setRetry] = useState(0);
 	const [failedCover, setFailedCover] = useState("");
@@ -59,6 +76,7 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 			.then((data) => {
 				if (active) {
 					setItems(data.records);
+					setTotal(data.total);
 				}
 			})
 			.catch((e) => {
@@ -84,14 +102,13 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 					/>
 				)}
 				<div className="rate-rank-copy">
+					<span className="rate-rank-kicker">
+						{typeLabels[rank.subjectType || "general"]} · 同学口碑
+					</span>
 					<h2>{rank.title}</h2>
 					<p>{rank.description || ratingCopy.rankFallback}</p>
 				</div>
-				<span className="rate-rank-chevrons" aria-hidden="true">
-					<FiChevronRight />
-					<FiChevronRight />
-					<FiChevronRight />
-				</span>
+				<FiChevronRight className="rate-rank-arrow" aria-hidden="true" />
 			</a>
 			<div className="rate-preview-list">
 				{error ? (
@@ -99,11 +116,12 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 				) : items === null ? (
 					<Loading />
 				) : items.length ? (
-					items.map((subject) => (
+					items.map((subject, index) => (
 						<SubjectRow
 							key={subject.id}
 							subject={subject}
 							campuses={campuses}
+							index={index}
 							preview
 						/>
 					))
@@ -111,6 +129,10 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 					<p className="rate-empty">还没有评分对象，来推荐第一个吧</p>
 				)}
 			</div>
+			<a className="rate-rank-more" href={`#/ranks/${rank.id}`}>
+				查看完整榜单{total != null && total > 0 ? ` · ${total}个对象` : ""}
+				<FiChevronRight aria-hidden="true" />
+			</a>
 		</section>
 	);
 }
@@ -130,22 +152,39 @@ export function Overview({
 	return (
 		<>
 			<header className="rate-overview-heading">
-				<h1>向北评分榜</h1>
-				<p>{ratingCopy.intro}</p>
+				<div>
+					<span className="rate-overview-kicker">校园生活 · 一起打分</span>
+					<h1>
+						向北评分榜<span aria-hidden="true">.</span>
+					</h1>
+					<p>{ratingCopy.intro}</p>
+				</div>
+				<img src={ratingImages.rankMascot} width={72} height={72} alt="" />
 			</header>
 			<nav className="rate-directory" aria-label="全部榜单">
 				<div className="rate-directory-tabs">
-					{ranks.map((rank) => (
-						<a
-							key={rank.id}
-							href={`#/ranks/${rank.id}`}
-							className="rate-directory-item"
-						>
-							<span>{rank.title}</span>
-						</a>
-					))}
+					{ranks.map((rank) => {
+						const Icon = rankIcons[rank.subjectType || "general"] || FiGrid;
+						return (
+							<a
+								key={rank.id}
+								href={`#/ranks/${rank.id}`}
+								className="rate-directory-item"
+								style={rankStyle(rank.id)}
+							>
+								<span className="rate-directory-icon">
+									<Icon aria-hidden="true" />
+								</span>
+								<span>{rank.title}</span>
+							</a>
+						);
+					})}
 				</div>
 			</nav>
+			<div className="rate-overview-section">
+				<h2>{ratingCopy.overviewHeading}</h2>
+				<span>{ranks.length}个榜单 · 等你来评</span>
+			</div>
 			<div className="rate-ranks">
 				{ranks.slice(0, visible).map((rank) => (
 					<RankPreview key={rank.id} rank={rank} campuses={campuses} />
@@ -228,7 +267,10 @@ export function RankView({
 				setPages(data.pages);
 				setTotal(data.total);
 			} catch (e) {
-				if (generation === version.current) setError((e as Error).message);
+				if (generation === version.current) {
+					setError((e as Error).message);
+					if (reset) setItems([]);
+				}
 			} finally {
 				if (generation === version.current) {
 					busy.current = false;
@@ -241,7 +283,7 @@ export function RankView({
 	useEffect(() => {
 		version.current++;
 		busy.current = false;
-		setItems([]);
+		// 筛选加载期间保留列表高度，避免空列表把页面滚动位置压回顶部。
 		setPage(0);
 		setPages(1);
 		setSearch(keyword);
@@ -284,7 +326,7 @@ export function RankView({
 	}, [campus, campuses.length, rank.id, hasLocation]);
 	return (
 		<LayoutGroup id={filterScope}>
-			<PageHeader title="评分榜">
+			<PageHeader title={rank.title}>
 				<button
 					className="rate-icon"
 					aria-label="刷新榜单"
@@ -430,7 +472,7 @@ export function RankView({
 			<div className="rate-result-count">
 				<div className="rate-result-summary">
 					<span className="rate-result-label">
-						<strong>{total}</strong>
+						<strong>{loading && page === 0 ? "…" : total}</strong>
 						{ratingCopy.resultsUnit}
 						{ratingCopy.resultsLabel}
 					</span>
@@ -466,7 +508,12 @@ export function RankView({
 					))}
 				</div>
 			</div>
-			<section className="rate-full-list" style={rankStyle(rank.id)}>
+			<section
+				className="rate-full-list"
+				style={rankStyle(rank.id)}
+				aria-busy={loading}
+				inert={loading && page === 0 ? true : undefined}
+			>
 				{items.map((subject, index) => (
 					<SubjectRow
 						key={subject.id}
@@ -502,7 +549,7 @@ export function RankView({
 					(page < pages ? (
 						<button onClick={loadMore}>加载更多</button>
 					) : (
-						"已经到底了"
+						"每一份体验，都让榜单更有参考"
 					))}
 			</div>
 			{rank.status === 1 && (

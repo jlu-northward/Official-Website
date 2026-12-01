@@ -1,5 +1,6 @@
 export const ratingCopy = {
-	intro: "评出你心里的从夯到拉",
+	intro: "好不好，同学说了算。",
+	overviewHeading: "发现校园好去处",
 	rankFallback: "看看大家心里的排名",
 	searchPlaceholder: "搜索店铺、地点、课程",
 	resultsLabel: "评分对象",
@@ -13,8 +14,8 @@ export const ratingCopy = {
 		productsHint: "价格以店内为准",
 	},
 	commentSortOptions: [
-		{ value: "createTime", label: "最新", accessibleLabel: "最新发布" },
 		{ value: "likeCount", label: "最热", accessibleLabel: "最多点赞" },
+		{ value: "createTime", label: "最新", accessibleLabel: "最新发布" },
 	],
 	sortOptions: [
 		{ value: "0", label: "综合", accessibleLabel: "综合排序" },
@@ -28,3 +29,11 @@ export const ratingImages = {
 	rankMascot: "/rating/emoji-right.webp",
 	empty: "/rating/empty.webp",
 };
+
+export const scoreOptions = [
+	{ score: 2, label: "很差" },
+	{ score: 4, label: "较差" },
+	{ score: 6, label: "一般" },
+	{ score: 8, label: "推荐" },
+	{ score: 10, label: "力荐" },
+];

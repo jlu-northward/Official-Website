@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
 	FiEdit3,
+	FiChevronDown,
+	FiMessageCircle,
 	FiMapPin,
 	FiNavigation,
 	FiShare2,
@@ -52,6 +54,10 @@ export function SubjectView({
 			active = false;
 		};
 	}, [id, revision]);
+	const commentsSection = () =>
+		document
+			.getElementById("rating-discussion")
+			?.scrollIntoView({ behavior: "auto", block: "start" });
 	const rank = ranks.find((item) => item.id === subject?.rankListId);
 	const readOnly = subject?.status === 3 || rank?.status === 0;
 	const refresh = () => {
@@ -109,65 +115,12 @@ export function SubjectView({
 							<LocationLine subject={subject} campuses={campuses} />
 						</div>
 					</section>
-					<section className="rate-description">
-						<p>{subject.description}</p>
-						{!!subject.tags?.length && (
-							<div className="rate-chips">
-								{subject.tags.map((tag) => (
-									<span className="rate-chip" key={tag}>
-										{tag}
-									</span>
-								))}
-							</div>
-						)}
-						{!!subject.recommendedMonths?.length && (
-							<p className="rate-season">
-								推荐月份：
-								{subject.recommendedMonths
-									.map((month) => `${month}月`)
-									.join("、")}
-							</p>
-						)}
-						{(subject.address ||
-							subject.building ||
-							(subject.latitude != null && subject.longitude != null)) && (
-							<div className="rate-map-row">
-								<span>
-									<FiMapPin />
-									<span>
-										{subject.address || subject.building || "已标记位置"}
-									</span>
-								</span>
-								<button
-									aria-label="地图导航"
-									onClick={() =>
-										void call<boolean>("openMap", {
-											latitude: subject.latitude,
-											longitude: subject.longitude,
-											name: subject.title,
-											address: [
-												subject.campusCode != null
-													? campuses[subject.campusCode]
-													: "",
-												subject.building,
-												subject.address,
-											]
-												.filter(Boolean)
-												.join(" "),
-										})
-											.then((opened) => {
-												if (!opened) setNotice("无法打开地图，请稍后重试");
-											})
-											.catch((e) => setNotice(e.message))
-									}
-								>
-									<FiNavigation aria-hidden="true" />
-									{ratingCopy.detail.navigation}
-								</button>
-							</div>
-						)}
-					</section>
+
 					<section className="rate-rating-panel" aria-label="评分概况">
+						<div className="rate-rating-caption">
+							<span>每一分，都来自同学的体验</span>
+							<span>10分制</span>
+						</div>
 						<div className="rate-rating-overview">
 							<div className="rate-detail-score">
 								<span className="rate-score-label">
@@ -231,27 +184,112 @@ export function SubjectView({
 							</div>
 						)}
 					</section>
-					{!!subject.products?.length && (
-						<section className="rate-products">
-							<header>
-								<h2>招牌单品</h2>
-								<p>{ratingCopy.detail.productsHint}</p>
-							</header>
-							{subject.products.map((product, index) => (
-								<div key={`${product.name}-${index}`}>
-									<strong>{product.name}</strong>
-									<span
-										className={
-											product.price == null ? "rate-price-empty" : "rate-price"
-										}
-									>
-										{product.price == null
-											? "价格待补充"
-											: `¥${Number(product.price).toFixed(2)}`}
-									</span>
+					{(subject.description ||
+						subject.tags?.length ||
+						subject.recommendedMonths?.length ||
+						subject.products?.length ||
+						subject.address ||
+						subject.building ||
+						(subject.latitude != null && subject.longitude != null)) && (
+						<details className="rate-subject-info">
+							<summary>
+								<span>
+									<strong>
+										{subject.products?.length
+											? "简介与招牌单品"
+											: "关于这个评分对象"}
+									</strong>
+									<small>
+										{subject.products?.length
+											? `${subject.products.length}款单品 · 查看位置与介绍`
+											: "查看介绍、标签与位置"}
+									</small>
+								</span>
+								<FiChevronDown aria-hidden="true" />
+							</summary>
+							<div className="rate-description">
+								<p>{subject.description}</p>
+								{!!subject.tags?.length && (
+									<div className="rate-chips">
+										{subject.tags.map((tag) => (
+											<span className="rate-chip" key={tag}>
+												{tag}
+											</span>
+										))}
+									</div>
+								)}
+								{!!subject.recommendedMonths?.length && (
+									<p className="rate-season">
+										推荐月份：
+										{subject.recommendedMonths
+											.map((month) => `${month}月`)
+											.join("、")}
+									</p>
+								)}
+								{(subject.address ||
+									subject.building ||
+									(subject.latitude != null && subject.longitude != null)) && (
+									<div className="rate-map-row">
+										<span>
+											<FiMapPin />
+											<span>
+												{subject.address || subject.building || "已标记位置"}
+											</span>
+										</span>
+										<button
+											aria-label="地图导航"
+											onClick={() =>
+												void call<boolean>("openMap", {
+													latitude: subject.latitude,
+													longitude: subject.longitude,
+													name: subject.title,
+													address: [
+														subject.campusCode != null
+															? campuses[subject.campusCode]
+															: "",
+														subject.building,
+														subject.address,
+													]
+														.filter(Boolean)
+														.join(" "),
+												})
+													.then((opened) => {
+														if (!opened) setNotice("无法打开地图，请稍后重试");
+													})
+													.catch((e) => setNotice(e.message))
+											}
+										>
+											<FiNavigation aria-hidden="true" />
+											{ratingCopy.detail.navigation}
+										</button>
+									</div>
+								)}
+							</div>
+							{!!subject.products?.length && (
+								<div className="rate-products">
+									<header>
+										<h2>招牌单品</h2>
+										<p>{ratingCopy.detail.productsHint}</p>
+									</header>
+									{subject.products.map((product, index) => (
+										<div key={`${product.name}-${index}`}>
+											<strong>{product.name}</strong>
+											<span
+												className={
+													product.price == null
+														? "rate-price-empty"
+														: "rate-price"
+												}
+											>
+												{product.price == null
+													? "价格待补充"
+													: `¥${Number(product.price).toFixed(2)}`}
+											</span>
+										</div>
+									))}
 								</div>
-							))}
-						</section>
+							)}
+						</details>
 					)}
 				</>
 			)}
@@ -283,8 +321,23 @@ export function SubjectView({
 						<FiEdit3 />
 						{subject.myComment ? "修改我的评价…" : "我来评两句…"}
 					</button>
-					<button className="rate-icon" aria-label="分享评分" onClick={share}>
-						<FiShare2 />
+					<button
+						className="rate-discussion-entry"
+						onClick={commentsSection}
+						aria-label="查看同学评价"
+					>
+						<FiMessageCircle aria-hidden="true" />
+						<span>评价</span>
+					</button>
+					<button
+						className="rate-submit-entry"
+						onClick={() =>
+							setCompose(
+								subject.myComment ? { editing: subject.myComment } : {},
+							)
+						}
+					>
+						{subject.myComment ? "修改评分" : "我要评分"}
 					</button>
 				</div>
 			)}
@@ -292,6 +345,8 @@ export function SubjectView({
 			{compose && (
 				<Composer
 					subjectId={id}
+					subjectTitle={subject.title}
+					subjectCover={subject.coverUrl}
 					target={compose}
 					onClose={() => setCompose(null)}
 					onSaved={() => {
