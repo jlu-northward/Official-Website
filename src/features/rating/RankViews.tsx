@@ -6,12 +6,6 @@ import {
 	FiSearch,
 	FiChevronRight,
 	FiX,
-	FiCoffee,
-	FiCamera,
-	FiActivity,
-	FiBookOpen,
-	FiAward,
-	FiGrid,
 } from "react-icons/fi";
 import { request } from "./api";
 import { ratingCopy, ratingImages } from "./content";
@@ -33,15 +27,6 @@ import {
 	Cover,
 	useInfiniteLoad,
 } from "./ui";
-
-const rankIcons = {
-	general: FiGrid,
-	food: FiCoffee,
-	photography: FiCamera,
-	sports: FiActivity,
-	study: FiBookOpen,
-	course: FiAward,
-};
 
 function FilterIndicator({ id }: { id: string }) {
 	const reduceMotion = useReducedMotion();
@@ -148,38 +133,28 @@ export function Overview({
 	return (
 		<>
 			<header className="rate-overview-heading">
-				<div>
-					<span className="rate-overview-kicker">校园口碑 · 由你定义</span>
-					<h1>向北评分榜</h1>
-					<p>{ratingCopy.intro}</p>
-				</div>
+				<h1>{ratingCopy.overviewTitle}</h1>
+				<span>{ranks.length} 个榜单</span>
 			</header>
-			<nav className="rate-directory" aria-label="全部榜单">
-				<div className="rate-directory-tabs">
-					{ranks.map((rank) => {
-						const Icon = rankIcons[rank.subjectType || "general"] || FiGrid;
-						return (
+			{ranks.length > 0 && (
+				<nav className="rate-directory" aria-label={ratingCopy.directoryLabel}>
+					<div className="rate-directory-links">
+						{ranks.map((rank) => (
 							<a
 								key={rank.id}
 								href={`#/ranks/${rank.id}`}
 								className="rate-directory-item"
 								aria-label={rank.title}
 							>
-								<span className="rate-directory-icon">
-									<Icon aria-hidden="true" />
-								</span>
 								<span>
 									{rank.title.replace(/^校园/, "").replace(/榜$/, "")}
 								</span>
+								<FiChevronRight aria-hidden="true" />
 							</a>
-						);
-					})}
-				</div>
-			</nav>
-			<div className="rate-overview-section">
-				<h2>{ratingCopy.overviewHeading}</h2>
-				<span>{ranks.length}个榜单</span>
-			</div>
+						))}
+					</div>
+				</nav>
+			)}
 			<div className="rate-ranks">
 				{ranks.slice(0, visible).map((rank) => (
 					<RankPreview key={rank.id} rank={rank} campuses={campuses} />
