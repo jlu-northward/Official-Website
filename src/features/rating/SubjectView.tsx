@@ -8,7 +8,7 @@ import {
 	FiShare2,
 	FiStar,
 } from "react-icons/fi";
-import { call, request } from "./api";
+import { request } from "./api";
 import { ratingCopy } from "./content";
 import { type Rank, type Subject, scoreText, typeLabels } from "./types";
 import {
@@ -234,26 +234,24 @@ export function SubjectView({
 										</span>
 										<button
 											aria-label="地图导航"
-											onClick={() =>
-												void call<boolean>("openMap", {
-													latitude: subject.latitude,
-													longitude: subject.longitude,
-													name: subject.title,
-													address: [
-														subject.campusCode != null
-															? campuses[subject.campusCode]
-															: "",
-														subject.building,
-														subject.address,
-													]
-														.filter(Boolean)
-														.join(" "),
-												})
-													.then((opened) => {
-														if (!opened) setNotice("无法打开地图，请稍后重试");
-													})
-													.catch((e) => setNotice(e.message))
-											}
+											onClick={() => {
+												const address = [
+													subject.campusCode != null
+														? campuses[subject.campusCode]
+														: "",
+													subject.building,
+													subject.address,
+												]
+													.filter(Boolean)
+													.join(" ");
+												const map = new URL("https://uri.amap.com/search");
+												map.searchParams.set(
+													"keyword",
+													`${address} ${subject.title}`.trim(),
+												);
+												map.searchParams.set("city", "长春");
+												window.open(map.toString(), "_blank", "noopener");
+											}}
 										>
 											<FiNavigation aria-hidden="true" />
 											{ratingCopy.detail.navigation}

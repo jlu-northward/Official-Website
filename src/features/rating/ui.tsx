@@ -14,7 +14,7 @@ import {
 	type Subject,
 	type Upload,
 } from "./types";
-import { upload } from "./api";
+import { uploadImages } from "./upload";
 
 export function ErrorMessage({
 	error,
@@ -234,7 +234,22 @@ export function ImagesInput({
 		onBusy?.(true);
 		setError("");
 		try {
-			const next = await upload(max - images.length);
+			const input = document.createElement("input");
+			input.type = "file";
+			input.accept = "image/*";
+			input.multiple = max - images.length > 1;
+			const next = await new Promise<Upload[]>((resolve, reject) => {
+				input.onchange = () => {
+					const files = Array.from(input.files || []).slice(
+						0,
+						max - images.length,
+					);
+					uploadImages(files, new AbortController().signal)
+						.then(resolve)
+						.catch(reject);
+				};
+				input.click();
+			});
 			if (active.current) onChange([...images, ...next].slice(0, max));
 		} catch (error) {
 			setError((error as Error).message);

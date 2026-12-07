@@ -1,0 +1,9 @@
+---
+import CommunityApp from "../features/community/CommunityApp";
+import "../features/community/community.css";
+import ReactPageLayout from "../layouts/ReactPageLayout.astro";
+---
+
+<ReactPageLayout title="向北社群｜向北" description="关注向北在各个平台的动态。"
+	><CommunityApp client:only="react" mode="official" /></ReactPageLayout
+>
