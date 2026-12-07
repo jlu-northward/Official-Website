@@ -13,6 +13,8 @@ npm run preview    # 预览构建产物
 
 更多命令约定（提交规范、代码风格、PR 流程）见 [AGENTS.md](./AGENTS.md)。
 
+官网开发服务器默认监听 `0.0.0.0:4321`，运行 `npm run dev` 即可。`.env.development` 的 `BACKEND_BASE_URL` 配置开发 API 代理目标，默认使用生产 API；测试本地后端时改成 `http://localhost:8080`。开发页面请求同源 `/api`，无需额外代理开关。生产构建从 `.env.production` 读取 `PUBLIC_BACKEND_BASE_URL`，直接请求生产 API。修改环境配置后需要重启开发服务或重新构建。上述变量仅包含公开 API 地址，不放数据库凭据或 token。
+
 ## 在 App 内打开
 
 App 的网页容器在文档启动时注入 `window.northwardTheme`，主题脚本（`src/lib/theme-script.js`）据此给 `<html>` 加上 `data-embedded`。页眉、页脚、面包屑等网页导航用 Tailwind 的 `embedded:hidden` 在 App 内隐藏，首屏绘制前即生效；浏览器打开时不受影响。不要改用网址参数：App 内“在浏览器打开”和复制出的链接会把参数带到浏览器里。新增页面的网页导航同样加上 `embedded:hidden`。
