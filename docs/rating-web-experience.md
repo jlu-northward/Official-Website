@@ -4,7 +4,7 @@
 
 `/rating/` 是独立网页：榜单、详情、创建、评分、回复、点赞、编辑和删除通过网页 `fetch` 直接请求后端。App 复用广场已有 `WebViewPage`，仅传当前 accessToken；不增加评分桥、原生请求代理、接口白名单、相册上传或导航业务。
 
-本次交付全部为 Draft PR，未合并、未部署。App #181 的回退单独见 [#216](https://github.com/jlu-northward/northward-app/pull/216)；新版 App 分支基于该回退，不能在旧评分桥仍生效的状态下当作已完成替换。
+本次交付全部为 Draft PR，未合并、未发布生产；GitHub 集成的 Vercel 自动生成 PR 预览。App #181 的回退单独见 [#216](https://github.com/jlu-northward/northward-app/pull/216)；新版 App 分支基于该回退，不能在旧评分桥仍生效的状态下当作已完成替换。
 
 ### 登录与请求
 
@@ -54,7 +54,7 @@ hash 路由、筛选与返回继续由网页管理。App 嵌入评分 Tab 通过
 - 本地生产构建 + Chrome：无桥账号登录、榜单与详情、文件输入和 OSS 表单、提交失败保留输入并重试、网页资料、提前/延迟 App token、注销/换号及 HTTP 401 均通过；生产 `?preview=1` 不启用演示数据。
 - 390px 亮色、320px 暗色已检查，320px 无文档横向溢出。截图见 [浏览器验收](screenshots/rating-browser-http/README.md)。
 
-浏览器 API 和 OSS 请求全部被本地合成响应拦截，不能据此声称真实后端/OSS 联调成功。未进行 Android/iOS/鸿蒙真机测试，未部署。
+浏览器 API 和 OSS 请求全部被本地合成响应拦截，不能据此声称真实后端/OSS 联调成功。未进行 Android/iOS/鸿蒙真机测试，未发布生产。
 
 ## 本地开发
 
