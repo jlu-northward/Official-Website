@@ -14,7 +14,7 @@ import {
 const server = await createServer({
 	configFile: false,
 	cacheDir: "node_modules/.vite-rating-tests",
-	server: { middlewareMode: true, watch: null },
+	server: { middlewareMode: true, watch: null, hmr: false },
 	esbuild: { jsx: "automatic" },
 });
 after(() => server.close());

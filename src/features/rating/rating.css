@@ -905,7 +905,7 @@ body:has(.rating-app) {
 	flex-shrink: 0;
 	font-size: 16px;
 }
-.rate-map-row > button {
+.rate-map-row > a {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1564,7 +1564,7 @@ body:has(.rating-app) {
 	}
 }
 .rate-cover-button:active,
-.rate-map-row > button:active,
+.rate-map-row > a:active,
 .rate-discussion-entry:active,
 .rate-submit-entry:active {
 	opacity: 0.65;
@@ -1861,4 +1861,25 @@ body:has(.rating-app) {
 	.rate-discussion-entry {
 		min-width: 94px;
 	}
+}
+
+.rate-login {
+	max-width: 400px;
+	margin: 32px auto;
+	display: grid;
+	gap: 20px;
+}
+.rate-profile {
+	margin: 20px;
+}
+.rate-profile > .rate-cover {
+	width: 72px;
+	height: 72px;
+	border-radius: 50%;
+}
+.rate-web-logout {
+	display: block;
+	margin: 24px auto;
+	color: var(--rate-muted);
+	font-size: 13px;
 }

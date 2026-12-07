@@ -1,115 +1,146 @@
-import type { Envelope, Params, Upload } from "./types";
-interface NativePort {
-	postMessage(message: string): void;
-	onmessage: ((event: { data: string }) => void) | null;
-}
+import type { Envelope, Params } from "./types";
+
 declare global {
 	interface Window {
-		northwardRating?: NativePort;
+		northwardAuth?: { accessToken: string | null };
 	}
 }
-interface Pending {
-	resolve(value: unknown): void;
-	reject(reason: Error): void;
-	timer: ReturnType<typeof setTimeout>;
-}
-const pending = new Map<string, Pending>();
-let attached: NativePort | undefined;
-let sequence = 0;
-let routeRevision = 0;
-export function routeChanged() {
-	routeRevision++;
-	if (window.northwardRating) void call("navigation").catch(() => {});
-}
-type Transport = (action: string, args: Params) => Promise<unknown>;
-let preview: Transport | undefined;
 
-export async function connect(): Promise<{ uid: number | null }> {
-	// 预览数据仅存在于开发构建；线上必须由 App 提供真实登录会话。
-	if (
+const apiBase = (
+	import.meta.env.PUBLIC_API_BASE_URL || "https://api.northward.zone/api"
+).replace(/\/$/, "");
+let accessToken: string | null = null;
+let sessionVersion = 0;
+const activeRequests = new Set<AbortController>();
+type Preview = (action: string, args: Params) => Promise<unknown>;
+let preview: Preview | undefined;
+let previewReady: Promise<void> | undefined;
+
+export class LoginRequired extends Error {}
+
+export function setAccessToken(value: string | null) {
+	if (value === accessToken) return;
+	accessToken = value;
+	sessionVersion++;
+	for (const controller of activeRequests) controller.abort();
+	activeRequests.clear();
+}
+
+// 与广场使用同一契约：先监听事件，再读取已注入的值。不保存到 URL 或浏览器存储。
+export function watchAuth(onChange: () => void) {
+	const apply = () => {
+		const token = window.northwardAuth?.accessToken || null;
+		if (token !== accessToken) {
+			setAccessToken(token);
+			onChange();
+		}
+	};
+	window.addEventListener("northwardAuthChanged", apply);
+	apply();
+	return () => window.removeEventListener("northwardAuthChanged", apply);
+}
+
+export function isPreview() {
+	return (
 		import.meta.env.DEV &&
 		new URLSearchParams(location.search).get("preview") === "1"
-	) {
-		preview = (await import("./preview")).createPreviewTransport();
-	}
-	if (!preview) {
-		const deadline = Date.now() + 8000;
-		while (!window.northwardRating && Date.now() < deadline)
-			await new Promise((resolve) => setTimeout(resolve, 100));
-		if (!window.northwardRating)
-			throw new Error("请在最新版向北 App 中打开评分榜");
-	}
-	return call("session") as Promise<{ uid: number | null }>;
+	);
 }
-export async function call<T = unknown>(
-	action: string,
-	args: Params = {},
-): Promise<T> {
-	if (preview) return preview(action, args) as Promise<T>;
-	const port = window.northwardRating;
-	if (!port) throw new Error("连接已断开，请重新打开评分榜");
-	if (attached !== port) {
-		attached = port;
-		port.onmessage = (event) => {
-			try {
-				const response = JSON.parse(event.data);
-				const item = pending.get(response.id);
-				if (!item) return;
-				clearTimeout(item.timer);
-				pending.delete(response.id);
-				if (response.error) {
-					if (response.code === "SESSION_CHANGED")
-						window.dispatchEvent(new Event("rating-session-changed"));
-					item.reject(new Error(response.error));
-				} else item.resolve(response.result);
-			} catch {
-				/* 忽略无效或已过期消息。 */
-			}
-		};
-	}
-	const id = `rating-${++sequence}`;
-	return new Promise<T>((resolve, reject) => {
-		const timer = setTimeout(
-			() => {
-				pending.delete(id);
-				reject(new Error("操作超时，请检查结果后重试"));
-			},
-			action === "upload" || action === "profile" ? 300000 : 45000,
-		);
-		pending.set(id, {
-			resolve: resolve as (value: unknown) => void,
-			reject,
-			timer,
+
+export async function connect(): Promise<{ uid: number | null }> {
+	if (isPreview()) {
+		previewReady ??= import("./preview").then((module) => {
+			preview = module.createPreviewTransport();
 		});
-		try {
-			port.postMessage(
-				JSON.stringify({
-					id,
-					action,
-					...args,
-					routeRevision,
-					route: location.hash.slice(1),
-				}),
-			);
-		} catch {
-			clearTimeout(timer);
-			pending.delete(id);
-			reject(new Error("连接已断开，请重新打开评分榜"));
-		}
-	});
+		await previewReady;
+		return preview!("session", {}) as Promise<{ uid: number }>;
+	}
+	if (!accessToken) throw new LoginRequired("登录后查看校园评分");
+	return request<{ uid: number }>("users/me");
 }
+
+export async function login(target: string, password: string) {
+	const auth = await request<{ accessToken: string }>(
+		"auth/login",
+		{
+			type: target.includes("@") ? "email" : "phone",
+			target: target.trim(),
+			password,
+		},
+		"POST",
+		false,
+	);
+	setAccessToken(auth.accessToken);
+}
+
+export function logout() {
+	setAccessToken(null);
+}
+export function currentSession() {
+	return sessionVersion;
+}
+export function requireSession(version: number) {
+	if (version !== sessionVersion) throw new Error("登录状态已变化，请重试");
+}
+
 export async function request<T>(
 	path: string,
 	params: Params = {},
 	method = "GET",
+	authenticated = true,
 ): Promise<T> {
-	const response = await call<Envelope<T>>("request", {
-		method,
-		path: `api/${path}`,
-		params,
-	});
-	if (!response || response.success !== true)
-		throw new Error(response?.message || "加载失败，请稍后重试");
-	return response.data;
+	if (preview) {
+		const response = (await preview("request", {
+			path: `api/${path}`,
+			params,
+			method,
+		})) as Envelope<T>;
+		if (!response.success) throw new Error(response.message || "操作失败");
+		return response.data;
+	}
+	if (authenticated && !accessToken) throw new LoginRequired("请先登录");
+	const version = sessionVersion;
+	const controller = new AbortController();
+	activeRequests.add(controller);
+	const timeout = setTimeout(() => controller.abort(), 45000);
+	try {
+		const url = new URL(`${apiBase}/${path}`);
+		const headers: Record<string, string> = {};
+		if (authenticated) headers.Authorization = `Bearer ${accessToken}`;
+		if (method === "GET") {
+			for (const [key, value] of Object.entries(params))
+				if (value != null) url.searchParams.set(key, String(value));
+		} else headers["Content-Type"] = "application/json";
+		const response = await fetch(url, {
+			method,
+			headers,
+			credentials: "omit",
+			cache: "no-store",
+			signal: controller.signal,
+			...(method === "GET" ? {} : { body: JSON.stringify(params) }),
+		});
+		requireSession(version);
+		if (authenticated && response.status === 401) {
+			setAccessToken(null);
+			window.dispatchEvent(new Event("rating-auth-required"));
+			throw new LoginRequired("登录已过期，请重新登录或重新加载页面");
+		}
+		const body = (await response.json()) as Envelope<T>;
+		requireSession(version);
+		if (!response.ok || body.success !== true)
+			throw new Error(body.message || `请求失败（${response.status}）`);
+		return body.data;
+	} catch (error) {
+		if (error instanceof LoginRequired) throw error;
+		if (controller.signal.aborted)
+			throw new Error(
+				version !== sessionVersion
+					? "登录状态已变化，请重试"
+					: "请求超时，请检查结果后重试",
+			);
+		throw error;
+	} finally {
+		clearTimeout(timeout);
+		activeRequests.delete(controller);
+	}
 }
-export const upload = (count: number) => call<Upload[]>("upload", { count });

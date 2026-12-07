@@ -8,7 +8,7 @@ import {
 	FiShare2,
 	FiStar,
 } from "react-icons/fi";
-import { call, request } from "./api";
+import { request } from "./api";
 import { ratingCopy } from "./content";
 import { type Rank, type Subject, scoreText, typeLabels } from "./types";
 import {
@@ -232,32 +232,15 @@ export function SubjectView({
 												{subject.address || subject.building || "已标记位置"}
 											</span>
 										</span>
-										<button
+										<a
 											aria-label="地图导航"
-											onClick={() =>
-												void call<boolean>("openMap", {
-													latitude: subject.latitude,
-													longitude: subject.longitude,
-													name: subject.title,
-													address: [
-														subject.campusCode != null
-															? campuses[subject.campusCode]
-															: "",
-														subject.building,
-														subject.address,
-													]
-														.filter(Boolean)
-														.join(" "),
-												})
-													.then((opened) => {
-														if (!opened) setNotice("无法打开地图，请稍后重试");
-													})
-													.catch((e) => setNotice(e.message))
-											}
+											href={mapUrl(subject, campuses)}
+											target="_blank"
+											rel="noopener noreferrer"
 										>
 											<FiNavigation aria-hidden="true" />
 											{ratingCopy.detail.navigation}
-										</button>
+										</a>
 									</div>
 								)}
 							</div>
@@ -352,4 +335,33 @@ export function SubjectView({
 			)}
 		</>
 	);
+}
+
+function mapUrl(subject: Subject, campuses: string[]) {
+	const located = subject.latitude != null && subject.longitude != null;
+	const url = new URL(
+		located ? "https://uri.amap.com/marker" : "https://uri.amap.com/search",
+	);
+	if (located) {
+		url.searchParams.set(
+			"position",
+			`${subject.longitude},${subject.latitude}`,
+		);
+		url.searchParams.set("name", subject.title);
+		url.searchParams.set("coordinate", "gaode");
+	} else {
+		url.searchParams.set(
+			"keyword",
+			[
+				subject.campusCode != null ? campuses[subject.campusCode] : "",
+				subject.building,
+				subject.address,
+				subject.title,
+			]
+				.filter(Boolean)
+				.join(" "),
+		);
+		url.searchParams.set("city", "长春");
+	}
+	return url.href;
 }

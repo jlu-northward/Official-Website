@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { connect, request, routeChanged } from "./api";
+import { connect, request, watchAuth, LoginRequired, logout } from "./api";
+import { LoginForm } from "./LoginForm";
+import { ProfileView } from "./ProfileView";
 import { readRoute, type Rank } from "./types";
 import { Overview, RankView } from "./RankViews";
 import { SubjectView } from "./SubjectView";
@@ -11,7 +13,8 @@ export default function RatingApp() {
 	const [route, setRoute] = useState(readRoute);
 	const [ready, setReady] = useState(false);
 	const [error, setError] = useState("");
-	const [sessionChanged, setSessionChanged] = useState(false);
+	const [needsLogin, setNeedsLogin] = useState(false);
+	const [accountVersion, setAccountVersion] = useState(0);
 	const [retry, setRetry] = useState(0);
 	const [ranks, setRanks] = useState<Rank[]>([]);
 	const [campuses, setCampuses] = useState<string[]>([]);
@@ -23,7 +26,6 @@ export default function RatingApp() {
 			"",
 		);
 		const change = () => {
-			routeChanged();
 			// 哈希链接新建的历史项没有 state；原生返回则恢复已有的深度。
 			depth = window.history.state?.ratingDepth ?? depth + 1;
 			window.history.replaceState(
@@ -42,9 +44,22 @@ export default function RatingApp() {
 		return () => window.removeEventListener("hashchange", change);
 	}, []);
 	useEffect(() => {
-		const changed = () => setSessionChanged(true);
-		window.addEventListener("rating-session-changed", changed);
-		return () => window.removeEventListener("rating-session-changed", changed);
+		const changed = () => {
+			setReady(false);
+			setNeedsLogin(false);
+			setAccountVersion((value) => value + 1);
+			setRetry((value) => value + 1);
+		};
+		const stop = watchAuth(changed);
+		const expired = () => {
+			setNeedsLogin(true);
+			setError("登录已过期，请重新登录，或重新加载获取 App 登录态");
+		};
+		window.addEventListener("rating-auth-required", expired);
+		return () => {
+			stop();
+			window.removeEventListener("rating-auth-required", expired);
+		};
 	}, []);
 	useEffect(() => {
 		let active = true;
@@ -52,7 +67,7 @@ export default function RatingApp() {
 		setError("");
 		connect()
 			.then(async (session) => {
-				if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
+				if (!session.uid) throw new LoginRequired("请先登录向北");
 				const [ranks, campuses] = await Promise.all([
 					request<Rank[]>("rate/ranks"),
 					request<string[]>("users/campus"),
@@ -64,7 +79,10 @@ export default function RatingApp() {
 				}
 			})
 			.catch((e) => {
-				if (active) setError(e.message);
+				if (active) {
+					if (e instanceof LoginRequired) setNeedsLogin(true);
+					setError(e.message);
+				}
 			});
 		return () => {
 			active = false;
@@ -74,15 +92,16 @@ export default function RatingApp() {
 	const parts = path.split("/").filter(Boolean);
 	const id = Number(parts[1]);
 	let view;
-	if (sessionChanged)
+	if (needsLogin)
 		view = (
-			<>
-				<PageHeader title="向北评分榜" />
-				<ErrorMessage
-					error="登录状态已变化，请刷新后继续"
-					retry={() => window.location.reload()}
-				/>
-			</>
+			<LoginForm
+				message={error}
+				onSignedIn={() => {
+					setNeedsLogin(false);
+					setAccountVersion((value) => value + 1);
+					setRetry((value) => value + 1);
+				}}
+			/>
 		);
 	else if (!ready)
 		view = (
@@ -94,12 +113,6 @@ export default function RatingApp() {
 							error={error}
 							retry={() => setRetry((value) => value + 1)}
 						/>
-						<a
-							className="rate-open-app"
-							href="https://northward.zone/download/"
-						>
-							获取向北 App
-						</a>
 					</>
 				) : (
 					<Loading />
@@ -131,6 +144,8 @@ export default function RatingApp() {
 				}
 			/>
 		);
+	else if (parts[0] === "users" && Number.isSafeInteger(id) && id > 0)
+		view = <ProfileView key={id} uid={id} />;
 	else if (parts[0] === "create")
 		view = (
 			<CreateSubject
@@ -160,7 +175,23 @@ export default function RatingApp() {
 						</button>
 					</div>
 				)}
-			{view}
+			<div key={accountVersion}>{view}</div>
+			{ready &&
+				!needsLogin &&
+				typeof window !== "undefined" &&
+				!window.northwardAuth && (
+					<button
+						className="rate-web-logout"
+						onClick={() => {
+							logout();
+							setReady(false);
+							setNeedsLogin(true);
+							setError("");
+						}}
+					>
+						退出登录
+					</button>
+				)}
 		</main>
 	);
 }

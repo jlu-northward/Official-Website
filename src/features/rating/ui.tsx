@@ -14,7 +14,7 @@ import {
 	type Subject,
 	type Upload,
 } from "./types";
-import { upload } from "./api";
+import { uploadImages } from "./upload";
 
 export function ErrorMessage({
 	error,
@@ -222,29 +222,51 @@ export function ImagesInput({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const active = useRef(true);
+	const fileInput = useRef<HTMLInputElement>(null);
+	const uploadController = useRef<AbortController | null>(null);
 	useEffect(() => {
 		active.current = true;
 		return () => {
 			active.current = false;
+			uploadController.current?.abort();
 		};
 	}, []);
-	async function pick() {
+	async function pick(files: File[]) {
 		if (busy || disabled || images.length >= max) return;
 		setBusy(true);
 		onBusy?.(true);
 		setError("");
 		try {
-			const next = await upload(max - images.length);
+			const controller = new AbortController();
+			uploadController.current = controller;
+			const next = await uploadImages(
+				files.slice(0, max - images.length),
+				controller.signal,
+			);
 			if (active.current) onChange([...images, ...next].slice(0, max));
 		} catch (error) {
-			setError((error as Error).message);
+			if (active.current) setError((error as Error).message);
 		} finally {
-			setBusy(false);
-			onBusy?.(false);
+			if (active.current) {
+				setBusy(false);
+				onBusy?.(false);
+			}
 		}
 	}
 	return (
 		<div>
+			<input
+				ref={fileInput}
+				type="file"
+				accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+				multiple={max > 1}
+				hidden
+				onChange={(event) => {
+					const files = Array.from(event.currentTarget.files || []);
+					event.currentTarget.value = "";
+					if (files.length) void pick(files);
+				}}
+			/>
 			<div className="rate-image-input">
 				{images.map((item, index) => (
 					<div key={`${item.objectKey}-${index}`}>
@@ -264,7 +286,7 @@ export function ImagesInput({
 						type="button"
 						className="rate-image-add"
 						disabled={busy || disabled}
-						onClick={pick}
+						onClick={() => fileInput.current?.click()}
 					>
 						<FiImage />
 						{busy ? "上传中…" : "添加图片"}

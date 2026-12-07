@@ -172,14 +172,6 @@ export function createPreviewTransport() {
 		});
 	return async (action: string, args: Params): Promise<unknown> => {
 		if (action === "session") return { uid: 42 };
-		if (action === "upload")
-			return [
-				{
-					objectKey: "preview-cover",
-					url: new URL("/brand/logo.png", location.origin).href,
-				},
-			];
-		if (action === "openMap" || action === "profile") return true;
 		if (action !== "request") throw new Error("未知预览操作");
 		const path = String(args.path).replace(/^api\//, "");
 		const params = (args.params || {}) as Params;
@@ -187,6 +179,8 @@ export function createPreviewTransport() {
 		let data: unknown = null;
 		if (path === "rate/ranks") data = displayRanks;
 		else if (path === "users/campus") data = campuses;
+		else if (/^users\/\d+$/.test(path))
+			data = { nickname: "预览同学", description: "本地演示资料" };
 		else if (/^rate\/subjects\/\d+\/locations$/.test(path))
 			data = [
 				{ campusCode: 0, campusName: campuses[0], buildings: ["日新楼"] },
