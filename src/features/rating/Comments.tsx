@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiHeart, FiMessageCircle, FiStar } from "react-icons/fi";
-import { call, request } from "./api";
+import { request } from "./api";
 import { ratingCopy, scoreOptions } from "./content";
 import { buildCommentBody } from "./comment-form";
 import { type Comment, type CursorPage, type Upload } from "./types";
@@ -262,11 +262,6 @@ export function CommentCard({
 				className="rate-avatar-button"
 				disabled={!comment.userId || Boolean(comment.is_anonymous)}
 				aria-label={`查看${name}主页`}
-				onClick={() =>
-					void call("profile", { uid: comment.userId }).catch((e) =>
-						setError(e.message),
-					)
-				}
 			>
 				<Cover
 					src={comment.is_anonymous ? null : comment.authorAvatar}
