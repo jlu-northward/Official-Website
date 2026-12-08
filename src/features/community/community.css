@@ -28,6 +28,12 @@
 	margin: auto;
 	padding: 20px 20px 80px;
 }
+.community-main--clubs-list {
+	padding-top: 0;
+}
+.community-main--official {
+	padding-top: 0;
+}
 .community-hero {
 	margin-bottom: 24px;
 }
@@ -47,6 +53,56 @@
 	font-size: 14px;
 	line-height: 1.7;
 	max-width: 620px;
+}
+.community-hero--description {
+	padding: 12px 4px 4px;
+	margin-bottom: 0;
+}
+.community-main--official .community-list {
+	margin-top: 8px;
+}
+.community-main--official .community-hero--description p {
+	margin: 0;
+	color: hsl(var(--muted-foreground));
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.6;
+	letter-spacing: 0;
+}
+.club-list-hero {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 4px 0;
+	margin-bottom: 0;
+	font-family:
+		"PingFang SC",
+		"Heiti SC",
+		-apple-system,
+		BlinkMacSystemFont,
+		"Segoe UI",
+		"Microsoft YaHei",
+		sans-serif;
+}
+.club-list-hero p {
+	flex: 1;
+	margin: 0;
+	color: hsl(var(--muted-foreground));
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.6;
+	letter-spacing: 0;
+}
+.club-list-hero > span {
+	flex: 0 0 auto;
+	color: hsl(var(--muted-foreground));
+	font-size: 12px;
+	font-family: inherit;
+	font-weight: 400;
+	line-height: 1.6;
+	letter-spacing: 0;
+	text-align: right;
 }
 .community-list {
 	display: grid;
@@ -202,6 +258,7 @@
 .club-grid {
 	column-count: 2;
 	column-gap: 16px;
+	margin-top: -14px;
 }
 .club-card {
 	border: 0;
@@ -225,10 +282,25 @@
 	border-radius: 14px;
 	background: hsl(var(--secondary));
 }
+.club-card-cover-frame {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1 / 1;
+	overflow: hidden;
+	border-radius: 14px;
+}
+.club-card-cover-frame--default,
+.club-detail-cover-button--default,
+.club-detail-logo-frame--default,
+.club-card-owner-logo-frame--default {
+	background: #fff;
+}
 .club-card-cover--default,
 .club-detail-cover--default {
 	object-fit: contain;
 	padding: 12px;
+	background: transparent;
+	filter: contrast(1.35) saturate(1.35);
 }
 .club-card-name {
 	display: block;
@@ -253,12 +325,26 @@
 	min-width: 0;
 	gap: 7px;
 }
-.club-card-owner > img {
+.club-card-owner-logo {
+	display: block;
 	width: 28px;
 	height: 28px;
-	border-radius: 50%;
+	flex: 0 0 100%;
 	object-fit: cover;
-	background: hsl(var(--secondary));
+}
+.club-card-owner-logo--default {
+	object-fit: contain;
+	padding: 2px;
+	background: transparent;
+	filter: contrast(1.35) saturate(1.35);
+}
+.club-card-owner-logo-frame {
+	display: block;
+	width: 28px;
+	height: 28px;
+	flex: 0 0 28px;
+	border-radius: 50%;
+	overflow: hidden;
 }
 .club-create-floating {
 	position: fixed;
@@ -266,7 +352,7 @@
 	bottom: max(20px, env(safe-area-inset-bottom));
 	transform: translateX(-50%);
 	z-index: 4;
-	min-width: 180px;
+	min-width: 160px;
 	border-radius: 28px;
 	box-shadow: 0 8px 24px hsl(var(--foreground) / 0.2);
 }
@@ -366,6 +452,20 @@
 	object-fit: cover;
 	background: hsl(var(--secondary));
 	box-shadow: 0 2px 8px hsl(var(--foreground) / 0.14);
+}
+.club-detail-logo-frame {
+	display: block;
+	width: 64px;
+	height: 64px;
+	flex: 0 0 64px;
+	border-radius: 50%;
+	overflow: hidden;
+}
+.club-detail-logo--default {
+	object-fit: contain;
+	padding: 4px;
+	background: transparent;
+	filter: contrast(1.35) saturate(1.35);
 }
 .club-detail-identity h1 {
 	font-size: 24px;
@@ -474,6 +574,16 @@
 	.community-main {
 		padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
 	}
+	.community-main--clubs-list {
+		padding-top: 0;
+	}
+	.community-main--official {
+		padding-top: 0;
+	}
+	.community-main--official .community-hero--description p {
+		font-size: 14px;
+		line-height: 1.6;
+	}
 	.community-hero {
 		margin-bottom: 20px;
 	}
@@ -482,6 +592,24 @@
 	}
 	.community-hero p {
 		font-size: 15px;
+	}
+	.community-hero.club-list-hero p {
+		font-size: 14px;
+		line-height: 1.6;
+	}
+	.community-hero.club-list-hero > span {
+		font-size: 12px;
+		font-family: inherit;
+		font-weight: 400;
+		letter-spacing: 0;
+	}
+	.club-list-hero {
+		align-items: center;
+		gap: 8px;
+	}
+	.club-list-hero > span {
+		font-size: 12px;
+		line-height: 1.6;
 	}
 	.account-card {
 		min-height: 88px;
@@ -523,9 +651,14 @@
 		font-size: 12px;
 		padding: 0 4px;
 	}
-	.club-card-owner > img {
+	.club-card-owner-logo-frame {
 		width: 24px;
 		height: 24px;
+		flex-basis: 24px;
+	}
+	.club-card-owner-logo {
+		width: 100%;
+		height: 100%;
 	}
 	.club-detail-cover {
 		height: min(42svh, 300px);

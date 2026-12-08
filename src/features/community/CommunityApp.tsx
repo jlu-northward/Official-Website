@@ -33,7 +33,15 @@ const accounts = [
 	{ title: "抖音", path: "/community/dy.jpg", icon: FiMusic },
 ];
 
-function Shell({ mode, children }: { mode: Mode; children: ReactNode }) {
+function Shell({
+	mode,
+	children,
+	mainClassName = "",
+}: {
+	mode: Mode;
+	children: ReactNode;
+	mainClassName?: string;
+}) {
 	return (
 		<div className="community-shell">
 			<header className="community-header">
@@ -43,7 +51,9 @@ function Shell({ mode, children }: { mode: Mode; children: ReactNode }) {
 				<strong>{mode === "official" ? "向北社群" : "学伴家教"}</strong>
 				<span />
 			</header>
-			<main className="community-main">{children}</main>
+			<main className={`community-main ${mainClassName}`.trim()}>
+				{children}
+			</main>
 		</div>
 	);
 }
@@ -78,10 +88,9 @@ function AccountCard({ title, path, icon: Icon }: (typeof accounts)[number]) {
 
 function OfficialPage() {
 	return (
-		<Shell mode="official">
-			<section className="community-hero">
-				<h1>向北社群</h1>
-				<p>关注向北在各个平台的动态，和更多吉大同学保持联系。</p>
+		<Shell mode="official" mainClassName="community-main--official">
+			<section className="community-hero community-hero--description">
+				<p>关注向北在各个平台的动态，认识更多同学</p>
 			</section>
 			<div className="community-list">
 				<article className="community-card account-card">

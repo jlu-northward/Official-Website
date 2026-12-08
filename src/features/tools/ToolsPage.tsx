@@ -588,6 +588,7 @@ export default function ToolsPage() {
 								<TabsTrigger
 									id="tools-tab-navigation"
 									value="navigation"
+									onClick={() => selectTab("navigation", "tabs")}
 									className="h-10 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground sm:gap-2 sm:px-5 sm:text-[13px]"
 								>
 									<FiCompass className="h-4 w-4" />
@@ -599,6 +600,7 @@ export default function ToolsPage() {
 								<TabsTrigger
 									id="tools-tab-gpa"
 									value="gpa"
+									onClick={() => selectTab("gpa", "tabs")}
 									className="h-10 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground sm:gap-2 sm:px-5 sm:text-[13px]"
 								>
 									<FiGrid className="h-4 w-4" />
@@ -607,6 +609,7 @@ export default function ToolsPage() {
 								<TabsTrigger
 									id="tools-tab-classrooms"
 									value="classrooms"
+									onClick={() => selectTab("classrooms", "tabs")}
 									className="h-10 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground sm:gap-2 sm:px-5 sm:text-[13px]"
 								>
 									<FiMapPin className="h-4 w-4" />
