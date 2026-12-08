@@ -537,14 +537,14 @@ export default function ToolsPage() {
 					<button
 						type="button"
 						onClick={() => selectTab("gpa", "hero")}
-						className="group relative isolate overflow-hidden rounded-[20px] bg-[#244e43] p-4 text-left text-white outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:rounded-[24px] sm:p-7 lg:min-h-[255px] lg:p-8"
+						className="group relative isolate overflow-hidden rounded-[20px] bg-primary p-4 text-left text-white outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:rounded-[24px] sm:p-7 lg:min-h-[255px] lg:p-8"
 						aria-label="打开吉大绩点计算工具"
 					>
 						<div className="tools-dot-grid pointer-events-none absolute inset-0 -z-10 text-white/10" />
 						<div className="pointer-events-none absolute -right-9 -top-14 -z-10 h-64 w-64 rounded-full border border-white/[0.07]" />
 						<div className="pointer-events-none absolute -right-1 -top-6 -z-10 h-48 w-48 rounded-full border border-white/[0.08]" />
 						<span className="hidden sm:block">
-							<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[10px] tracking-wide text-[#d5e8d9]">
+							<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[10px] tracking-wide text-[var(--nw-feature-highlight)]">
 								<FiGrid className="h-3 w-3" />
 								吉大绩点计算
 							</span>

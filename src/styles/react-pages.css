@@ -56,6 +56,53 @@
 	--ring: 155 38% 65%;
 }
 
+/* Opt-in palette aligned with AppTheme; other React pages keep their own colors. */
+.tools-page[data-client-palette="app"] {
+	--background: 216 33% 97.5%;
+	--foreground: 220 11% 10%;
+	--card: 0 0% 100%;
+	--card-foreground: 220 11% 10%;
+	--popover: 0 0% 100%;
+	--popover-foreground: 220 11% 10%;
+	--primary: 206 100% 50%;
+	--primary-foreground: 0 0% 100%;
+	--secondary: 216 20% 95%;
+	--secondary-foreground: 220 11% 10%;
+	--muted: 216 20% 95%;
+	--muted-foreground: 218 8% 42%;
+	--accent: 216 20% 95%;
+	--accent-foreground: 220 11% 10%;
+	--destructive: 0 100% 56%;
+	--destructive-foreground: 0 0% 100%;
+	--border: 216 14% 87%;
+	--input: 216 20% 95%;
+	--ring: 206 100% 50%;
+	--nw-feature-highlight: #dceeff;
+}
+
+.dark .tools-page[data-client-palette="app"] {
+	--background: 220 5% 7%;
+	--foreground: 228 9% 96%;
+	--card: 225 6% 12%;
+	--card-foreground: 228 9% 96%;
+	--popover: 225 6% 12%;
+	--popover-foreground: 228 9% 96%;
+	--primary: 206 100% 50%;
+	--primary-foreground: 0 0% 100%;
+	--secondary: 220 7% 16%;
+	--secondary-foreground: 228 9% 96%;
+	--muted: 220 7% 16%;
+	--muted-foreground: 218 9% 74%;
+	--accent: 220 7% 16%;
+	--accent-foreground: 228 9% 96%;
+	--destructive: 0 100% 56%;
+	--destructive-foreground: 0 0% 100%;
+	--border: 225 6% 24%;
+	--input: 225 8% 15%;
+	--ring: 206 100% 50%;
+	--nw-feature-highlight: #c9e5ff;
+}
+
 :where(.tools-page *, .tools-page *::before, .tools-page *::after) {
 	border-color: hsl(var(--border));
 }
