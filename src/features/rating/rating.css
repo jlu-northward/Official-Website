@@ -77,10 +77,10 @@
 	--rank-end-saturation: 44%;
 	--rank-end-lightness: 66%;
 }
-body:has(.rating-app) {
+body.page-rating {
 	background: #f5f7fa;
 }
-.dark body:has(.rating-app) {
+.dark body.page-rating {
 	background: #111214;
 }
 .rating-app:has(.rate-detail-hero) {

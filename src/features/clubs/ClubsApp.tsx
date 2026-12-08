@@ -14,6 +14,11 @@ import type { Club, ClubPage } from "./types";
 import ImagePreview from "../../components/ui/ImagePreview";
 
 type ClubsView = "list" | "detail" | "create" | "edit";
+const DEFAULT_CLUB_BACKGROUND = "/community/default-club-background.svg";
+
+function isDefaultClubBackground(url?: string | null) {
+	return !url || url.split(/[?#]/, 1)[0].endsWith(DEFAULT_CLUB_BACKGROUND);
+}
 
 function Shell({
 	children,
@@ -23,7 +28,7 @@ function Shell({
 	mainClassName?: string;
 }) {
 	return (
-		<div className="community-shell">
+		<div className="community-shell community-shell--clubs">
 			<header className="community-header">
 				<a href="/" aria-label="返回官网">
 					<FiArrowLeft /> 向北
@@ -176,9 +181,12 @@ export default function ClubsApp() {
 				.filter((url): url is string => Boolean(url))
 				.filter((url, index, values) => values.indexOf(url) === index)
 		: [];
-	const selectedImage =
-		selected?.profileBackgroundUrl || "/community/default-club-background.svg";
-	const selectedImageIsDefault = !selected?.profileBackgroundUrl;
+	const selectedImageIsDefault = isDefaultClubBackground(
+		selected?.profileBackgroundUrl,
+	);
+	const selectedImage = selectedImageIsDefault
+		? DEFAULT_CLUB_BACKGROUND
+		: selected?.profileBackgroundUrl || DEFAULT_CLUB_BACKGROUND;
 	const load = async (next = 1, reset = true) => {
 		if (busy.current) return;
 		busy.current = true;
@@ -305,213 +313,221 @@ export default function ClubsApp() {
 					className="club-detail-page club-view-panel"
 					key={`detail-${selected.clubId}`}
 				>
-					<button className="club-page-back" type="button" onClick={leaveView}>
-						<FiArrowLeft /> 返回社团大厅
-					</button>
-					<ImagePreview
-						images={
-							clubImages.length
-								? clubImages.map((src) => ({ src, alt: selected.name }))
-								: [{ src: selectedImage, alt: selected.name }]
-						}
-					>
+					<div className="community-page-content community-page-content--club-detail">
 						<button
-							className={[
-								"club-detail-cover-button",
-								selectedImageIsDefault && "club-detail-cover-button--default",
-							]
-								.filter(Boolean)
-								.join(" ")}
+							className="club-page-back"
 							type="button"
-							data-image-index={Math.max(0, clubImages.indexOf(selectedImage))}
-							aria-label={`查看${selected.name}图片`}
+							onClick={leaveView}
 						>
-							<img
-								className={[
-									"club-detail-cover",
-									selectedImageIsDefault && "club-detail-cover--default",
-								]
-									.filter(Boolean)
-									.join(" ")}
-								style={
-									selectedImageIsDefault
-										? {
-												backgroundColor: "#fff",
-												filter: "invert(1) hue-rotate(180deg)",
-											}
-										: undefined
-								}
-								src={selectedImage}
-								alt={selected.name}
-							/>
+							<FiArrowLeft /> 返回社团大厅
 						</button>
-					</ImagePreview>
-					<div className="club-detail-identity">
-						<span
-							className={[
-								"club-detail-logo-frame",
-								!selected.logoUrl && "club-detail-logo-frame--default",
-							]
-								.filter(Boolean)
-								.join(" ")}
+						<ImagePreview
+							images={
+								clubImages.length
+									? clubImages.map((src) => ({ src, alt: selected.name }))
+									: [{ src: selectedImage, alt: selected.name }]
+							}
 						>
-							<img
+							<button
 								className={[
-									"club-detail-logo",
-									!selected.logoUrl && "club-detail-logo--default",
+									"club-detail-cover-button",
+									selectedImageIsDefault && "club-detail-cover-button--default",
 								]
 									.filter(Boolean)
 									.join(" ")}
-								src={selected.logoUrl || "/community/default-club-logo.svg"}
-								alt=""
-							/>
-						</span>
-						<div>
-							<h1>{selected.name}</h1>
-							<p>
-								<FiUsers /> {selected.memberCount} 位成员
-							</p>
-						</div>
-					</div>
-					<section className="club-detail-section">
-						<h2>社团简介</h2>
-						<p className="club-detail-description">{selected.description}</p>
-					</section>
-					<section className="club-detail-section club-members-section">
-						<h2>社团主要成员</h2>
-						<div className="club-member">
-							<img
-								src={selected.ownerAvatar || "/community/default-avatar.svg"}
-								alt=""
-							/>
+								type="button"
+								data-image-index={Math.max(
+									0,
+									clubImages.indexOf(selectedImage),
+								)}
+								aria-label={`查看${selected.name}图片`}
+							>
+								<img
+									className={[
+										"club-detail-cover",
+										selectedImageIsDefault && "club-detail-cover--default",
+									]
+										.filter(Boolean)
+										.join(" ")}
+									src={selectedImage}
+									alt={selected.name}
+								/>
+							</button>
+						</ImagePreview>
+						<div className="club-detail-identity">
+							<span
+								className={[
+									"club-detail-logo-frame",
+									!selected.logoUrl && "club-detail-logo-frame--default",
+								]
+									.filter(Boolean)
+									.join(" ")}
+							>
+								<img
+									className={[
+										"club-detail-logo",
+										!selected.logoUrl && "club-detail-logo--default",
+									]
+										.filter(Boolean)
+										.join(" ")}
+									src={selected.logoUrl || "/community/default-club-logo.svg"}
+									alt=""
+								/>
+							</span>
 							<div>
-								<strong>{selected.ownerNickname || "未知"}</strong>
-								<span>社长</span>
+								<h1>{selected.name}</h1>
+								<p>
+									<FiUsers /> {selected.memberCount} 位成员
+								</p>
 							</div>
 						</div>
-					</section>
-					{currentUid === selected.ownerUid && (
-						<div className="community-actions">
-							<button
-								className="community-button secondary"
-								onClick={() => {
-									setEditing(selected);
-									enterView("edit");
-								}}
-							>
-								<FiEdit2 /> 编辑
-							</button>
-							<button
-								className="community-button danger"
-								onClick={async () => {
-									if (confirm("确定解散该社团吗？")) {
-										await request(
-											`clubs/delete/${selected.clubId}`,
-											{},
-											"DELETE",
-										);
-										refresh();
-									}
-								}}
-							>
-								<FiTrash2 /> 解散
-							</button>
-						</div>
-					)}
+						<section className="club-detail-section">
+							<h2>社团简介</h2>
+							<p className="club-detail-description">{selected.description}</p>
+						</section>
+						<section className="club-detail-section club-members-section">
+							<h2>社团主要成员</h2>
+							<div className="club-member">
+								<img
+									src={selected.ownerAvatar || "/community/default-avatar.svg"}
+									alt=""
+								/>
+								<div>
+									<strong>{selected.ownerNickname || "未知"}</strong>
+									<span>社长</span>
+								</div>
+							</div>
+						</section>
+						{currentUid === selected.ownerUid && (
+							<div className="community-actions">
+								<button
+									className="community-button secondary"
+									onClick={() => {
+										setEditing(selected);
+										enterView("edit");
+									}}
+								>
+									<FiEdit2 /> 编辑
+								</button>
+								<button
+									className="community-button danger"
+									onClick={async () => {
+										if (confirm("确定解散该社团吗？")) {
+											await request(
+												`clubs/delete/${selected.clubId}`,
+												{},
+												"DELETE",
+											);
+											refresh();
+										}
+									}}
+								>
+									<FiTrash2 /> 解散
+								</button>
+							</div>
+						)}
+					</div>
 				</div>
 			</Shell>
 		);
 	return (
 		<Shell mainClassName="community-main--clubs-list">
 			<div className="club-view-panel club-view-panel--list" key="list">
-				<section className="community-hero club-list-hero">
-					<p>来这里，发现志趣相投的同学</p>
-					{hasLoaded && !error && <span>已有 {total} 个社团在向北</span>}
-				</section>
-				{error ? (
-					<div className="community-empty">
-						<FiImage />
-						<p>{error}</p>
-					</div>
-				) : clubs.length === 0 && !loading ? (
-					<div className="community-empty">
-						<FiUsers />
-						<p>暂时还没有社团</p>
-						<p className="community-note">欢迎创建第一个社团</p>
-					</div>
-				) : (
-					<div className="club-grid">
-						{clubs.map((club) => (
-							<button
-								className="club-card"
-								key={club.clubId}
-								onClick={() => enterView("detail", club)}
-							>
-								<span
-									className={[
-										"club-card-cover-frame",
-										!club.profileBackgroundUrl &&
-											"club-card-cover-frame--default",
-									]
-										.filter(Boolean)
-										.join(" ")}
+				<div className="community-page-content community-page-content--clubs">
+					<section className="community-hero club-list-hero">
+						<p>来这里，发现志趣相投的同学</p>
+						{hasLoaded && !error && <span>已有 {total} 个社团在向北</span>}
+					</section>
+					{error ? (
+						<div className="community-empty">
+							<FiImage />
+							<p>{error}</p>
+						</div>
+					) : clubs.length === 0 && !loading ? (
+						<div className="community-empty">
+							<FiUsers />
+							<p>暂时还没有社团</p>
+							<p className="community-note">欢迎创建第一个社团</p>
+						</div>
+					) : (
+						<div className="club-grid">
+							{clubs.map((club) => (
+								<button
+									className="club-card"
+									key={club.clubId}
+									onClick={() => enterView("detail", club)}
 								>
-									<img
+									<span
 										className={[
-											"club-card-cover",
-											!club.profileBackgroundUrl && "club-card-cover--default",
+											"club-card-cover-frame",
+											isDefaultClubBackground(club.profileBackgroundUrl) &&
+												"club-card-cover-frame--default",
 										]
 											.filter(Boolean)
 											.join(" ")}
-										src={
-											club.profileBackgroundUrl ||
-											"/community/default-club-background.svg"
-										}
-										alt=""
-									/>
-								</span>
-								<strong className="club-card-name">{club.name}</strong>
-								<span className="club-card-meta">
-									<span className="club-card-owner">
-										<span
+									>
+										<img
 											className={[
-												"club-card-owner-logo-frame",
-												!club.logoUrl && "club-card-owner-logo-frame--default",
+												"club-card-cover",
+												isDefaultClubBackground(club.profileBackgroundUrl) &&
+													"club-card-cover--default",
 											]
 												.filter(Boolean)
 												.join(" ")}
-										>
-											<img
+											src={
+												isDefaultClubBackground(club.profileBackgroundUrl)
+													? DEFAULT_CLUB_BACKGROUND
+													: (club.profileBackgroundUrl ?? undefined)
+											}
+											alt=""
+										/>
+									</span>
+									<strong className="club-card-name">{club.name}</strong>
+									<span className="club-card-meta">
+										<span className="club-card-owner">
+											<span
 												className={[
-													"club-card-owner-logo",
-													!club.logoUrl && "club-card-owner-logo--default",
+													"club-card-owner-logo-frame",
+													!club.logoUrl &&
+														"club-card-owner-logo-frame--default",
 												]
 													.filter(Boolean)
 													.join(" ")}
-												src={club.logoUrl || "/community/default-club-logo.svg"}
-												alt=""
-											/>
+											>
+												<img
+													className={[
+														"club-card-owner-logo",
+														!club.logoUrl && "club-card-owner-logo--default",
+													]
+														.filter(Boolean)
+														.join(" ")}
+													src={
+														club.logoUrl || "/community/default-club-logo.svg"
+													}
+													alt=""
+												/>
+											</span>
+											<span>{club.ownerNickname || "未知"}</span>
 										</span>
-										<span>{club.ownerNickname || "未知"}</span>
+										<span className="club-card-count">
+											<FiUser /> {club.memberCount}
+										</span>
 									</span>
-									<span className="club-card-count">
-										<FiUser /> {club.memberCount}
-									</span>
-								</span>
-							</button>
-						))}
-					</div>
-				)}
-				{loading && !error && <p className="community-note">正在加载社团…</p>}
-				{!error && page < pages && (
-					<button
-						className="community-button secondary"
-						disabled={loading}
-						onClick={() => void load(page + 1, false)}
-					>
-						{loading ? "加载中" : "加载更多社团"}
-					</button>
-				)}
+								</button>
+							))}
+						</div>
+					)}
+					{loading && !error && <p className="community-note">正在加载社团…</p>}
+					{!error && page < pages && (
+						<button
+							className="community-button secondary"
+							disabled={loading}
+							onClick={() => void load(page + 1, false)}
+						>
+							{loading ? "加载中" : "加载更多社团"}
+						</button>
+					)}
+				</div>
 			</div>
 			{currentUid != null && !error && (
 				<button
