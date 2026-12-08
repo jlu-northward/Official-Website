@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiHeart, FiMessageCircle, FiStar } from "react-icons/fi";
+import ImagePreview from "../../components/ui/ImagePreview";
 import { request } from "./api";
 import { ratingCopy, scoreOptions } from "./content";
 import { buildCommentBody } from "./comment-form";
@@ -205,7 +206,6 @@ export function CommentCard({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [remove, setRemove] = useState(false);
-	const [image, setImage] = useState<string | null>(null);
 	const inFlight = useRef(false);
 	useEffect(() => {
 		setLiked(comment.liked);
@@ -302,15 +302,23 @@ export function CommentCard({
 				)}
 				{!!comment.image_url?.length && (
 					<div className="rate-comment-images">
-						{comment.image_url.map((url, index) => (
-							<button
-								key={`${url}-${index}`}
-								aria-label={`查看配图 ${index + 1}`}
-								onClick={() => setImage(url)}
-							>
-								<Cover src={url} title={`配图 ${index + 1}`} />
-							</button>
-						))}
+						<ImagePreview
+							images={comment.image_url.map((src, index) => ({
+								src,
+								alt: `配图 ${index + 1}`,
+							}))}
+						>
+							{comment.image_url.map((url, index) => (
+								<button
+									key={`${url}-${index}`}
+									data-image-index={index}
+									type="button"
+									aria-label={`查看配图 ${index + 1}`}
+								>
+									<Cover src={url} title={`配图 ${index + 1}`} />
+								</button>
+							))}
+						</ImagePreview>
 					</div>
 				)}
 				<div className="rate-comment-actions">
@@ -354,11 +362,6 @@ export function CommentCard({
 						</div>
 					)}
 			</div>
-			{image && (
-				<Modal title="查看图片" onClose={() => setImage(null)}>
-					<Cover className="rate-full-image" src={image} title="评论图片" />
-				</Modal>
-			)}
 			{remove && (
 				<Modal
 					title="删除这条评价？"

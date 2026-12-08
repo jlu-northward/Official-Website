@@ -16,11 +16,11 @@ import {
 	ErrorMessage,
 	Loading,
 	LocationLine,
-	Modal,
 	PageHeader,
 	Stars,
 } from "./ui";
 import { Comments, Composer, type ComposeTarget } from "./Comments";
+import ImagePreview from "../../components/ui/ImagePreview";
 
 export function SubjectView({
 	id,
@@ -38,7 +38,6 @@ export function SubjectView({
 	const [notice, setNotice] = useState("");
 	const [revision, setRevision] = useState(0);
 	const [compose, setCompose] = useState<ComposeTarget | null>(null);
-	const [cover, setCover] = useState(false);
 	useEffect(() => {
 		let active = true;
 		setError("");
@@ -97,12 +96,13 @@ export function SubjectView({
 			{!replyRoot && (
 				<>
 					<section className="rate-detail-hero">
-						<button
-							className="rate-cover-button"
-							onClick={() => setCover(true)}
+						<ImagePreview
+							images={[{ src: subject.coverUrl || "", alt: subject.title }]}
 						>
-							<Cover src={subject.coverUrl} title={subject.title} />
-						</button>
+							<button className="rate-cover-button" type="button">
+								<Cover src={subject.coverUrl} title={subject.title} />
+							</button>
+						</ImagePreview>
 						<div>
 							<span className="rate-eyebrow">
 								{typeLabels[rank?.subjectType || "general"] || "校园"}评分
@@ -338,15 +338,6 @@ export function SubjectView({
 						refresh();
 					}}
 				/>
-			)}
-			{cover && (
-				<Modal title={subject.title} onClose={() => setCover(false)}>
-					<Cover
-						className="rate-full-image"
-						src={subject.coverUrl}
-						title={subject.title}
-					/>
-				</Modal>
 			)}
 		</>
 	);
