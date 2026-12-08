@@ -80,7 +80,6 @@ function OfficialPage() {
 	return (
 		<Shell mode="official">
 			<section className="community-hero">
-				<span>NORTHWARD COMMUNITY</span>
 				<h1>向北社群</h1>
 				<p>关注向北在各个平台的动态，和更多吉大同学保持联系。</p>
 			</section>

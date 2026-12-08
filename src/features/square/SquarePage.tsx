@@ -99,15 +99,15 @@ export default function SquarePage() {
 				<a
 					href={squareContent.toolbox.href}
 					className={cn(
-						"group relative isolate mt-8 block overflow-hidden rounded-[24px] bg-[#244e43] p-6 text-white outline-none transition-[box-shadow,transform] [animation-delay:100ms] hover:shadow-[0_18px_40px_-20px_rgba(36,78,67,0.75)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background active:scale-[0.99] sm:p-7",
+						"group relative isolate mt-8 block overflow-hidden rounded-[24px] bg-primary p-6 text-white outline-none transition-[box-shadow,transform] [animation-delay:100ms] hover:shadow-[0_18px_40px_-20px_hsl(var(--primary)/0.75)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background active:scale-[0.99] sm:p-7",
 						enter,
 					)}
 				>
 					<div className="tools-dot-grid pointer-events-none absolute inset-0 -z-10 text-white/10" />
 					<div className="pointer-events-none absolute -right-14 -top-20 -z-10 h-64 w-64 rounded-full border border-white/[0.07]" />
 					<div className="pointer-events-none absolute -right-3 -top-8 -z-10 h-44 w-44 rounded-full border border-white/[0.08]" />
-					<div className="pointer-events-none absolute -bottom-24 -left-16 -z-10 h-56 w-56 rounded-full bg-[#3b7a68]/40 blur-3xl" />
-					<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[11px] tracking-wide text-[#d5e8d9]">
+					<div className="pointer-events-none absolute -bottom-24 -left-16 -z-10 h-56 w-56 rounded-full bg-white/20 blur-3xl" />
+					<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[11px] tracking-wide text-[var(--nw-feature-highlight)]">
 						<FiTool className="h-3 w-3" aria-hidden="true" />
 						{squareContent.toolbox.name}
 					</span>
@@ -124,7 +124,7 @@ export default function SquarePage() {
 										className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/85"
 									>
 										<Icon
-											className="h-3 w-3 text-[#d7ebc2]"
+											className="h-3 w-3 text-[var(--nw-feature-highlight)]"
 											aria-hidden="true"
 										/>
 										{feature.name}

@@ -6,6 +6,7 @@ import {
 	FiImage,
 	FiPlus,
 	FiTrash2,
+	FiUser,
 	FiUsers,
 } from "react-icons/fi";
 import { connect, request, upload } from "./api";
@@ -166,9 +167,8 @@ export default function ClubsApp() {
 				.filter((url, index, values) => values.indexOf(url) === index)
 		: [];
 	const selectedImage =
-		selected?.profileBackgroundUrl ||
-		selected?.logoUrl ||
-		"/brand/og-cover.png";
+		selected?.profileBackgroundUrl || "/community/default-club-background.svg";
+	const selectedImageIsDefault = !selected?.profileBackgroundUrl;
 	const load = async (next = 1, reset = true) => {
 		if (busy.current) return;
 		busy.current = true;
@@ -249,25 +249,29 @@ export default function ClubsApp() {
 	if (view === "create" || view === "edit")
 		return (
 			<Shell>
-				<button className="club-page-back" type="button" onClick={leaveView}>
-					<FiArrowLeft /> 返回社团大厅
-				</button>
-				<section className="community-hero">
-					<span>CAMPUS CLUBS</span>
-					<h1>{view === "create" ? "创建社团" : "编辑社团"}</h1>
-					<p>沿用现有社团登记和资料维护流程。</p>
-				</section>
-				<ClubForm
-					club={view === "edit" ? editing : undefined}
-					onDone={refresh}
-					onCancel={leaveView}
-				/>
+				<div className="club-view-panel club-view-panel--detail" key={view}>
+					<button className="club-page-back" type="button" onClick={leaveView}>
+						<FiArrowLeft /> 返回社团大厅
+					</button>
+					<section className="community-hero">
+						<h1>{view === "create" ? "创建社团" : "编辑社团"}</h1>
+						<p>沿用现有社团登记和资料维护流程。</p>
+					</section>
+					<ClubForm
+						club={view === "edit" ? editing : undefined}
+						onDone={refresh}
+						onCancel={leaveView}
+					/>
+				</div>
 			</Shell>
 		);
 	if (view === "detail" && selected)
 		return (
 			<Shell>
-				<div className="club-detail-page">
+				<div
+					className="club-detail-page club-view-panel"
+					key={`detail-${selected.clubId}`}
+				>
 					<button className="club-page-back" type="button" onClick={leaveView}>
 						<FiArrowLeft /> 返回社团大厅
 					</button>
@@ -279,24 +283,48 @@ export default function ClubsApp() {
 						}
 					>
 						<button
-							className="club-detail-image-button"
+							className="club-detail-cover-button"
 							type="button"
 							data-image-index={Math.max(0, clubImages.indexOf(selectedImage))}
 							aria-label={`查看${selected.name}图片`}
 						>
 							<img
-								className="club-detail-image"
+								className={`club-detail-cover${selectedImageIsDefault ? "club-detail-cover--default" : ""}`}
 								src={selectedImage}
 								alt={selected.name}
 							/>
 						</button>
 					</ImagePreview>
-					<h1>{selected.name}</h1>
-					<p>{selected.description}</p>
-					<p className="community-note">
-						社长：{selected.ownerNickname || "未知"} · {selected.memberCount}{" "}
-						位成员
-					</p>
+					<div className="club-detail-identity">
+						<img
+							className="club-detail-logo"
+							src={selected.logoUrl || "/community/default-club-logo.svg"}
+							alt=""
+						/>
+						<div>
+							<h1>{selected.name}</h1>
+							<p>
+								<FiUsers /> {selected.memberCount} 位成员
+							</p>
+						</div>
+					</div>
+					<section className="club-detail-section">
+						<h2>社团简介</h2>
+						<p className="club-detail-description">{selected.description}</p>
+					</section>
+					<section className="club-detail-section club-members-section">
+						<h2>社团主要成员</h2>
+						<div className="club-member">
+							<img
+								src={selected.ownerAvatar || "/community/default-avatar.svg"}
+								alt=""
+							/>
+							<div>
+								<strong>{selected.ownerNickname || "未知"}</strong>
+								<span>社长</span>
+							</div>
+						</div>
+					</section>
 					{currentUid === selected.ownerUid && (
 						<div className="community-actions">
 							<button
@@ -330,64 +358,72 @@ export default function ClubsApp() {
 		);
 	return (
 		<Shell>
-			<section className="community-hero">
-				<span>CAMPUS CLUBS</span>
-				<h1>社团大厅</h1>
-				<p>发现并加入吉大校园里的社团。</p>
-				<button
-					className="community-button club-create-floating"
-					onClick={() => enterView("create")}
-				>
-					<FiPlus /> 创建社团
-				</button>
-			</section>
-			{error ? (
-				<div className="community-empty">
-					<FiImage />
-					<p>{error}</p>
-				</div>
-			) : clubs.length === 0 && !loading ? (
-				<div className="community-empty">
-					<FiUsers />
-					<p>暂时还没有社团</p>
-					<p className="community-note">欢迎创建第一个社团</p>
-				</div>
-			) : (
-				<div className="club-grid">
-					{clubs.map((club) => (
-						<button
-							className="club-card"
-							key={club.clubId}
-							onClick={() => enterView("detail", club)}
-						>
-							<img
-								src={
-									club.profileBackgroundUrl ||
-									club.logoUrl ||
-									"/brand/og-cover.png"
-								}
-								alt=""
-							/>
-							<span>
-								<strong>{club.name}</strong>
-								<small>
-									{club.ownerNickname || "向北社团"} · {club.memberCount} 位成员
-								</small>
-							</span>
-						</button>
-					))}
-				</div>
-			)}
-			{loading && <p className="community-note">正在加载社团…</p>}
-			{page < pages && (
-				<button
-					className="community-button secondary"
-					disabled={loading}
-					onClick={() => void load(page + 1, false)}
-				>
-					{loading ? "加载中" : "加载更多社团"}
-				</button>
-			)}
+			<div className="club-view-panel club-view-panel--list" key="list">
+				<section className="community-hero">
+					<h1>社团大厅</h1>
+					<p>发现并加入吉大校园里的社团。</p>
+				</section>
+				{error ? (
+					<div className="community-empty">
+						<FiImage />
+						<p>{error}</p>
+					</div>
+				) : clubs.length === 0 && !loading ? (
+					<div className="community-empty">
+						<FiUsers />
+						<p>暂时还没有社团</p>
+						<p className="community-note">欢迎创建第一个社团</p>
+					</div>
+				) : (
+					<div className="club-grid">
+						{clubs.map((club) => (
+							<button
+								className="club-card"
+								key={club.clubId}
+								onClick={() => enterView("detail", club)}
+							>
+								<img
+									className={`club-card-cover${club.profileBackgroundUrl ? "" : "club-card-cover--default"}`}
+									src={
+										club.profileBackgroundUrl ||
+										"/community/default-club-background.svg"
+									}
+									alt=""
+								/>
+								<strong className="club-card-name">{club.name}</strong>
+								<span className="club-card-meta">
+									<span className="club-card-owner">
+										<img
+											src={club.logoUrl || "/community/default-club-logo.svg"}
+											alt=""
+										/>
+										<span>{club.ownerNickname || "未知"}</span>
+									</span>
+									<span className="club-card-count">
+										<FiUser /> {club.memberCount}
+									</span>
+								</span>
+							</button>
+						))}
+					</div>
+				)}
+				{loading && <p className="community-note">正在加载社团…</p>}
+				{page < pages && (
+					<button
+						className="community-button secondary"
+						disabled={loading}
+						onClick={() => void load(page + 1, false)}
+					>
+						{loading ? "加载中" : "加载更多社团"}
+					</button>
+				)}
+			</div>
+			<button
+				className="community-button club-create-floating"
+				onClick={() => enterView("create")}
+			>
+				<FiPlus /> 创建社团
+			</button>
 		</Shell>
 	);
 }
