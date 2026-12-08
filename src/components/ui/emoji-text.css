@@ -1,0 +1,9 @@
+.app-inline-emoji {
+	display: inline-block;
+	width: 1.6em;
+	height: 1.6em;
+	max-width: none;
+	margin-inline: 2px;
+	vertical-align: middle;
+	object-fit: contain;
+}

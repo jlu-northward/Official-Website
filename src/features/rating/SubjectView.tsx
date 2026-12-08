@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	FiEdit3,
 	FiChevronDown,
@@ -10,7 +10,7 @@ import {
 } from "react-icons/fi";
 import { request } from "./api";
 import { ratingCopy } from "./content";
-import { type Rank, type Subject, scoreText, typeLabels } from "./types";
+import { type Rank, type Subject, scoreText } from "./types";
 import {
 	Cover,
 	ErrorMessage,
@@ -38,6 +38,9 @@ export function SubjectView({
 	const [notice, setNotice] = useState("");
 	const [revision, setRevision] = useState(0);
 	const [compose, setCompose] = useState<ComposeTarget | null>(null);
+	const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+	const [descriptionOverflow, setDescriptionOverflow] = useState(false);
+	const descriptionRef = useRef<HTMLParagraphElement>(null);
 	useEffect(() => {
 		let active = true;
 		setError("");
@@ -52,6 +55,21 @@ export function SubjectView({
 			active = false;
 		};
 	}, [id, revision]);
+	useEffect(() => {
+		setDescriptionExpanded(false);
+	}, [id]);
+	useEffect(() => {
+		const paragraph = descriptionRef.current;
+		if (!paragraph) return;
+		const measure = () => {
+			const lineHeight = parseFloat(getComputedStyle(paragraph).lineHeight);
+			setDescriptionOverflow(paragraph.scrollHeight > lineHeight * 2 + 1);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(paragraph);
+		return () => observer.disconnect();
+	}, [subject?.description, replyRoot]);
 	const commentsSection = () =>
 		document
 			.getElementById("rating-discussion")
@@ -103,42 +121,47 @@ export function SubjectView({
 								<Cover src={subject.coverUrl} title={subject.title} />
 							</button>
 						</ImagePreview>
-						<div>
-							<span className="rate-eyebrow">
-								{typeLabels[rank?.subjectType || "general"] || "校园"}评分
-							</span>
+						<div className="rate-detail-copy">
 							<h1>{subject.title}</h1>
 							<LocationLine subject={subject} campuses={campuses} />
 						</div>
+						<div className="rate-detail-score-badge">
+							<span className="rate-detail-score-label">向北评分</span>
+							<b>
+								{subject.totalCount > 0 ? scoreText(subject.avgScore) : "—"}
+							</b>
+							<Stars score={subject.totalCount > 0 ? subject.avgScore : 0} />
+							<small>
+								{subject.totalCount > 0
+									? `${subject.totalCount}人评分`
+									: "暂无评分"}
+							</small>
+						</div>
 					</section>
+					{subject.description && (
+						<div className="rate-detail-description">
+							<p
+								ref={descriptionRef}
+								id={`rate-subject-description-${id}`}
+								className={descriptionExpanded ? "is-expanded" : ""}
+							>
+								{subject.description}
+							</p>
+							{descriptionOverflow && (
+								<button
+									type="button"
+									aria-expanded={descriptionExpanded}
+									aria-controls={`rate-subject-description-${id}`}
+									onClick={() => setDescriptionExpanded((value) => !value)}
+								>
+									{descriptionExpanded ? "收起" : "展开简介"}
+								</button>
+							)}
+						</div>
+					)}
 
-					<section className="rate-rating-panel" aria-label="评分概况">
-						<div className="rate-rating-caption">
-							<span>每一分，都来自同学的体验</span>
-							<span>10分制</span>
-						</div>
-						<div className="rate-rating-overview">
-							<div className="rate-detail-score">
-								<span className="rate-score-label">
-									{ratingCopy.detail.scoreLabel}
-								</span>
-								<div className="rate-score-value">
-									<b>
-										{subject.totalCount > 0 ? scoreText(subject.avgScore) : "—"}
-									</b>
-									{subject.totalCount > 0 && <span>/ 10</span>}
-								</div>
-							</div>
-							<div className="rate-rating-stars">
-								<Stars score={subject.totalCount > 0 ? subject.avgScore : 0} />
-								<span>
-									{subject.totalCount > 0
-										? `${subject.totalCount}人评分`
-										: "暂无评分 · 来分享第一份体验"}
-								</span>
-							</div>
-						</div>
-						{!readOnly && (
+					{!readOnly && (
+						<section className="rate-rating-panel" aria-label="我的评分">
 							<div className="rate-quick-rating">
 								<div className="rate-quick-label">
 									<strong>
@@ -178,10 +201,9 @@ export function SubjectView({
 									))}
 								</div>
 							</div>
-						)}
-					</section>
-					{(subject.description ||
-						subject.tags?.length ||
+						</section>
+					)}
+					{(subject.tags?.length ||
 						subject.recommendedMonths?.length ||
 						subject.products?.length ||
 						subject.address ||
@@ -192,19 +214,18 @@ export function SubjectView({
 								<span>
 									<strong>
 										{subject.products?.length
-											? "简介与招牌单品"
+											? "资料与招牌单品"
 											: "关于这个评分对象"}
 									</strong>
 									<small>
 										{subject.products?.length
-											? `${subject.products.length}款单品 · 查看位置与介绍`
-											: "查看介绍、标签与位置"}
+											? `${subject.products.length}款单品 · 查看位置与资料`
+											: "查看标签与位置"}
 									</small>
 								</span>
 								<FiChevronDown aria-hidden="true" />
 							</summary>
 							<div className="rate-description">
-								<p>{subject.description}</p>
 								{!!subject.tags?.length && (
 									<div className="rate-chips">
 										{subject.tags.map((tag) => (

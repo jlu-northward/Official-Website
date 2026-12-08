@@ -356,13 +356,11 @@ export default function ToolsPage() {
 		default: ComponentType<{ active: boolean }>;
 	} | null>(null);
 	const [gpaLoadFailed, setGpaLoadFailed] = useState(false);
-	const [gpaLoadAttempt, setGpaLoadAttempt] = useState(0);
 	const [classroomRequested, setClassroomRequested] = useState(false);
 	const [classroomModule, setClassroomModule] = useState<{
 		default: ComponentType<{ active: boolean }>;
 	} | null>(null);
 	const [classroomLoadFailed, setClassroomLoadFailed] = useState(false);
-	const [classroomLoadAttempt, setClassroomLoadAttempt] = useState(0);
 	const workspace = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (!gpaRequested) return;
@@ -372,13 +370,14 @@ export default function ToolsPage() {
 			.then((module) => {
 				if (!cancelled) setCalculatorModule(module);
 			})
-			.catch(() => {
+			.catch((error) => {
+				console.error("绩点计算模块加载失败", error);
 				if (!cancelled) setGpaLoadFailed(true);
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [gpaRequested, gpaLoadAttempt]);
+	}, [gpaRequested]);
 	useEffect(() => {
 		if (!classroomRequested) return;
 		let cancelled = false;
@@ -387,13 +386,14 @@ export default function ToolsPage() {
 			.then((module) => {
 				if (!cancelled) setClassroomModule(module);
 			})
-			.catch(() => {
+			.catch((error) => {
+				console.error("教室查询模块加载失败", error);
 				if (!cancelled) setClassroomLoadFailed(true);
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [classroomRequested, classroomLoadAttempt]);
+	}, [classroomRequested]);
 	useEffect(() => {
 		const sync = () => {
 			const hash = window.location.hash;
@@ -648,9 +648,7 @@ export default function ToolsPage() {
 											<Button
 												variant="outline"
 												className="mt-4"
-												onClick={() =>
-													setGpaLoadAttempt((attempt) => attempt + 1)
-												}
+												onClick={() => window.location.reload()}
 											>
 												重新加载
 											</Button>
@@ -680,9 +678,7 @@ export default function ToolsPage() {
 											<Button
 												variant="outline"
 												className="mt-4"
-												onClick={() =>
-													setClassroomLoadAttempt((attempt) => attempt + 1)
-												}
+												onClick={() => window.location.reload()}
 											>
 												重新加载
 											</Button>

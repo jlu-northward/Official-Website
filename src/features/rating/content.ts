@@ -26,6 +26,8 @@ export const ratingCopy = {
 // 沿用原 App 评分页的本地素材。
 export const ratingImages = {
 	empty: "/rating/empty.webp",
+	defaultAvatar: "/rating/default-avatar.svg",
+	anonymousAvatar: "/rating/anonymous-avatar.svg",
 };
 
 export const scoreOptions = [

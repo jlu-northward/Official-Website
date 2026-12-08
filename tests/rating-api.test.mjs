@@ -134,3 +134,14 @@ test("评分图片使用浏览器选择文件并由官网直接上传", async ()
 	assert.equal(requests[1].options.body.get("x-oss-security-token"), "token");
 	assert.equal(uploaded[0].objectKey, "rates/42/image.jpg");
 });
+
+test("限流与非 JSON 服务错误显示可识别的提示", async () => {
+	globalThis.fetch = async () => ({ status: 429, ok: false });
+	await assert.rejects(api.request("rate/ranks"), /429/);
+	globalThis.fetch = async () => ({
+		status: 502,
+		ok: false,
+		headers: new Headers({ "content-type": "text/html" }),
+	});
+	await assert.rejects(api.request("rate/ranks"), /服务暂时不可用（502）/);
+});

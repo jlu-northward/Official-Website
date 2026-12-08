@@ -1,4 +1,5 @@
 ---
+import PageLoading from "../components/ui/PageLoading.astro";
 import RatingApp from "../features/rating/RatingApp";
 import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 ---
@@ -8,5 +9,5 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	description="发现校园里值得推荐的美食、风景、运动、自习与课程。"
 	pageClass="page-rating"
 >
-	<RatingApp client:only="react" />
+	<RatingApp client:only="react"><PageLoading slot="fallback" /></RatingApp>
 </ReactPageLayout>

@@ -1,3 +1,4 @@
+import FeatureHeading from "../../components/ui/FeatureHeading";
 import type { ReactNode } from "react";
 import {
 	FiArrowLeft,
@@ -90,9 +91,7 @@ function OfficialPage() {
 	return (
 		<Shell mode="official" mainClassName="community-main--official">
 			<div className="community-page-content community-page-content--official">
-				<section className="community-hero community-hero--description">
-					<p>关注向北在各个平台的动态，认识更多同学</p>
-				</section>
+				<FeatureHeading description="关注向北在各个平台的动态，认识更多同学" />
 				<div className="community-list">
 					<article className="community-card account-card">
 						<img src="/brand/logo.png" alt="向北官网" />

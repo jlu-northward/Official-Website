@@ -31,6 +31,7 @@ export async function webRequest<T>(
 	const session = await waitForWebSession();
 	const version = currentSession();
 	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), 20000);
 	const stopWatching = watchWebSession(() => {
 		if (currentSession() !== version) controller.abort();
 	});
@@ -62,6 +63,13 @@ export async function webRequest<T>(
 			window.dispatchEvent(new Event("web-auth-required"));
 			throw new Error("登录已过期，请返回向北 App 重新登录");
 		}
+		if (response.status === 429)
+			throw new Error("请求过于频繁，请稍后再试（429）");
+		if (
+			!response.ok &&
+			!response.headers?.get("content-type")?.includes("application/json")
+		)
+			throw new Error(`服务暂时不可用（${response.status}），请稍后重试`);
 		const body = (await response.json()) as ApiEnvelope<T>;
 		requireSession(version);
 		if (!response.ok || body.success !== true)
@@ -70,8 +78,11 @@ export async function webRequest<T>(
 	} catch (error) {
 		if (controller.signal.aborted && currentSession() !== version)
 			throw new Error("登录状态已变化，请重试");
+		if (controller.signal.aborted)
+			throw new Error("请求超时，请检查网络后重试");
 		throw error;
 	} finally {
+		clearTimeout(timeout);
 		stopWatching();
 	}
 }
