@@ -224,9 +224,9 @@ export const toolsContent = {
 	heroTitle: "校园日常，",
 	heroAccent: "一处就好。",
 	calculatorLoading: "正在打开绩点计算…",
-	calculatorLoadError: "暂时无法打开绩点计算，请检查网络后重试。",
+	calculatorLoadError: "绩点计算组件加载失败，请重新加载页面后重试。",
 	classroomLoading: "正在打开教室查询…",
-	classroomLoadError: "暂时无法打开教室查询，请检查网络后重试。",
+	classroomLoadError: "教室查询组件加载失败，请重新加载页面后重试。",
 	gpaDetailsTitle: "计算明细与说明",
 	gpaDetailsDescription:
 		"各门课程的学分乘以对应绩点，加总后除以总学分。未及格课程以 0 绩点计入，学分同样参与加权。仅供估算，以学校认定为准。",

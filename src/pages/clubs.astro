@@ -1,4 +1,5 @@
 ---
+import PageLoading from "../components/ui/PageLoading.astro";
 import ClubsApp from "../features/clubs/ClubsApp";
 import "../features/community/community.css";
 import ReactPageLayout from "../layouts/ReactPageLayout.astro";
@@ -8,5 +9,7 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	title="社团大厅｜向北"
 	description="发现并加入吉大校园里的社团。"
 	clientPalette
-	pageClass="page-clubs"><ClubsApp client:only="react" /></ReactPageLayout
+	pageClass="page-clubs"
+	><ClubsApp client:only="react"><PageLoading slot="fallback" /></ClubsApp
+	></ReactPageLayout
 >

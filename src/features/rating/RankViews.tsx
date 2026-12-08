@@ -1,6 +1,8 @@
+import FeatureHeading from "../../components/ui/FeatureHeading";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
+	FiList,
 	FiPlus,
 	FiRefreshCw,
 	FiSearch,
@@ -21,6 +23,7 @@ import {
 import {
 	ErrorMessage,
 	Loading,
+	Modal,
 	PageHeader,
 	SubjectRow,
 	rankStyle,
@@ -86,10 +89,15 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 					/>
 				)}
 				<div className="rate-rank-copy">
-					<h2>{rank.title}</h2>
+					<div className="rate-rank-titleline">
+						<h2>{rank.title}</h2>
+						<span className="rate-rank-count">
+							{total != null && `共${total}个打分对象`}
+							<FiChevronRight className="rate-rank-arrow" aria-hidden="true" />
+						</span>
+					</div>
 					<p>{rank.description || ratingCopy.rankFallback}</p>
 				</div>
-				<FiChevronRight className="rate-rank-arrow" aria-hidden="true" />
 			</a>
 			<div className="rate-preview-list">
 				{error ? (
@@ -110,10 +118,6 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 					<p className="rate-empty">还没有评分对象，来推荐第一个吧</p>
 				)}
 			</div>
-			<a className="rate-rank-more" href={`#/ranks/${rank.id}`}>
-				查看完整榜单{total != null && total > 0 ? ` · ${total}个对象` : ""}
-				<FiChevronRight aria-hidden="true" />
-			</a>
 		</section>
 	);
 }
@@ -125,6 +129,7 @@ export function Overview({
 	campuses: string[];
 }) {
 	const [visible, setVisible] = useState(3);
+	const [directoryOpen, setDirectoryOpen] = useState(false);
 	const load = useCallback(
 		() => setVisible((value) => Math.min(value + 3, ranks.length)),
 		[ranks.length],
@@ -132,28 +137,43 @@ export function Overview({
 	const sentinel = useInfiniteLoad(load, visible < ranks.length);
 	return (
 		<>
-			<header className="rate-overview-heading">
-				<p>真实体验，从夯到拉锐评</p>
+			<FeatureHeading description="真实体验，从夯到拉锐评">
 				<span>共 {ranks.length} 个榜单</span>
-			</header>
-			{ranks.length > 0 && (
-				<nav className="rate-directory" aria-label={ratingCopy.directoryLabel}>
-					<div className="rate-directory-links">
+				<button
+					type="button"
+					aria-label="打开全部榜单"
+					aria-haspopup="dialog"
+					aria-expanded={directoryOpen}
+					onClick={() => setDirectoryOpen(true)}
+				>
+					<FiList aria-hidden="true" />
+				</button>
+			</FeatureHeading>
+			{directoryOpen && (
+				<Modal
+					title={ratingCopy.directoryLabel}
+					side="right"
+					className="rate-directory-drawer"
+					onClose={() => setDirectoryOpen(false)}
+				>
+					<nav
+						className="rate-directory"
+						aria-label={ratingCopy.directoryLabel}
+					>
 						{ranks.map((rank) => (
 							<a
 								key={rank.id}
-								href={`#/ranks/${rank.id}`}
 								className="rate-directory-item"
-								aria-label={rank.title}
+								href={`#/ranks/${rank.id}`}
+								onClick={() => setDirectoryOpen(false)}
 							>
-								<span>
-									{rank.title.replace(/^校园/, "").replace(/榜$/, "")}
-								</span>
+								<span>{rank.title}</span>
 								<FiChevronRight aria-hidden="true" />
 							</a>
 						))}
-					</div>
-				</nav>
+						{!ranks.length && <p className="rate-empty">暂时还没有榜单</p>}
+					</nav>
+				</Modal>
 			)}
 			<div className="rate-ranks">
 				{ranks.slice(0, visible).map((rank) => (
@@ -317,46 +337,86 @@ export function RankView({
 					/>
 				)}
 				<div>
-					<h2>{rank.title}</h2>
+					<div className="rate-rank-heading">
+						<h2>{rank.title}</h2>
+						<span className="rate-result-label">
+							<strong>{loading && page === 0 ? "…" : total}</strong>
+							{ratingCopy.resultsUnit}
+							{ratingCopy.resultsLabel}
+						</span>
+					</div>
 					<p>{rank.description || ratingCopy.rankFallback}</p>
 				</div>
 			</section>
 			<div className="rate-filters">
-				<form
-					className="rate-search"
-					onSubmit={(event) => {
-						event.preventDefault();
-						update({ keyword: search.trim() });
-					}}
-				>
-					<FiSearch aria-hidden="true" />
-					<input
-						ref={searchInput}
-						aria-label="搜索评分对象"
-						placeholder={ratingCopy.searchPlaceholder}
-						enterKeyHint="search"
-						maxLength={60}
-						value={search}
-						onChange={(event) => setSearch(event.target.value)}
-					/>
-					{search && (
-						<button
-							className="rate-search-clear"
-							type="button"
-							aria-label="清空搜索"
-							onClick={() => {
-								setSearch("");
-								if (keyword) update({ keyword: "" });
-								searchInput.current?.focus();
-							}}
-						>
-							<FiX aria-hidden="true" />
+				<div className="rate-search-row">
+					<form
+						className="rate-search"
+						onSubmit={(event) => {
+							event.preventDefault();
+							update({ keyword: search.trim() });
+						}}
+					>
+						<FiSearch aria-hidden="true" />
+						<input
+							ref={searchInput}
+							aria-label="搜索评分对象"
+							placeholder={ratingCopy.searchPlaceholder}
+							enterKeyHint="search"
+							maxLength={60}
+							value={search}
+							onChange={(event) => setSearch(event.target.value)}
+						/>
+						{search && (
+							<button
+								className="rate-search-clear"
+								type="button"
+								aria-label="清空搜索"
+								onClick={() => {
+									setSearch("");
+									if (keyword) update({ keyword: "" });
+									searchInput.current?.focus();
+								}}
+							>
+								<FiX aria-hidden="true" />
+							</button>
+						)}
+						<button className="rate-search-submit" type="submit">
+							搜索
 						</button>
-					)}
-					<button className="rate-search-submit" type="submit">
-						搜索
+					</form>
+
+					<div
+						className="rate-sort-options rate-rank-sort"
+						role="group"
+						aria-label="排序"
+					>
+						{ratingCopy.sortOptions.map((option) => (
+							<button
+								key={option.value}
+								className={sort === option.value ? "selected" : ""}
+								aria-pressed={sort === option.value}
+								aria-label={option.accessibleLabel}
+								onClick={() => update({ sortType: option.value })}
+							>
+								{sort === option.value && <FilterIndicator id="sort" />}
+								{option.label}
+							</button>
+						))}
+					</div>
+				</div>
+				{(campus || keyword || tag || month) && (
+					<button
+						className="rate-reset"
+						aria-label="清除筛选"
+						onClick={() => {
+							campusTabs.current?.scrollTo({ left: 0 });
+							navigate(`/ranks/${rank.id}`, true);
+						}}
+					>
+						重置
 					</button>
-				</form>
+				)}
 				{hasLocation && (
 					<motion.div
 						ref={campusTabs}
@@ -431,45 +491,6 @@ export function RankView({
 						))}
 					</div>
 				)}
-			</div>
-			<div className="rate-result-count">
-				<div className="rate-result-summary">
-					<span className="rate-result-label">
-						<strong>{loading && page === 0 ? "…" : total}</strong>
-						{ratingCopy.resultsUnit}
-						{ratingCopy.resultsLabel}
-					</span>
-					{(campus || keyword || tag || month) && (
-						<button
-							className="rate-reset"
-							aria-label="清除筛选"
-							onClick={() => {
-								campusTabs.current?.scrollTo({ left: 0 });
-								navigate(`/ranks/${rank.id}`, true);
-							}}
-						>
-							重置
-						</button>
-					)}
-				</div>
-				<div
-					className="rate-sort-options rate-rank-sort"
-					role="group"
-					aria-label="排序"
-				>
-					{ratingCopy.sortOptions.map((option) => (
-						<button
-							key={option.value}
-							className={sort === option.value ? "selected" : ""}
-							aria-pressed={sort === option.value}
-							aria-label={option.accessibleLabel}
-							onClick={() => update({ sortType: option.value })}
-						>
-							{sort === option.value && <FilterIndicator id="sort" />}
-							{option.label}
-						</button>
-					))}
-				</div>
 			</div>
 			<section
 				className="rate-full-list"
