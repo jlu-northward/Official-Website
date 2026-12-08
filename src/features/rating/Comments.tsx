@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiHeart, FiMessageCircle, FiStar } from "react-icons/fi";
-import { call, request } from "./api";
-import { ratingCopy, scoreOptions } from "./content";
+import { FiMessageCircle, FiStar, FiSmile, FiUser } from "react-icons/fi";
+import { MdThumbUp, MdThumbUpOffAlt } from "react-icons/md";
+import { EMOJI_MAP } from "../share/emojis";
+import EmojiText from "../../components/ui/EmojiText";
+import PublishTime from "../../components/ui/PublishTime";
+import ImagePreview from "../../components/ui/ImagePreview";
+import { currentSession } from "../web-auth";
+import { request } from "./api";
+import { ratingCopy, ratingImages, scoreOptions } from "./content";
 import { buildCommentBody } from "./comment-form";
 import { type Comment, type CursorPage, type Upload } from "./types";
 import {
@@ -19,6 +25,11 @@ export interface ComposeTarget {
 	reply?: Comment;
 	score?: number;
 }
+// 仅在当前网页会话暂存，不落盘；按登录会话、评分对象和回复/编辑目标隔离。
+const composerDrafts = new Map<
+	string,
+	{ content: string; score: number; anonymous: boolean; images: Upload[] }
+>();
 export function Composer({
 	subjectId,
 	subjectTitle,
@@ -37,15 +48,55 @@ export function Composer({
 	const editing = target.editing;
 	const reply = target.reply;
 	const isReply = Boolean(reply || editing?.parentId);
-	const [score, setScore] = useState(editing?.score || target.score || 0);
-	const [content, setContent] = useState(editing?.content || "");
-	const [anonymous, setAnonymous] = useState(editing?.is_anonymous === 1);
-	const [images, setImages] = useState<Upload[]>(
-		(editing?.image_url || []).map((url) => ({ objectKey: url, url })),
+	const draftKey = `${typeof window === "undefined" ? 0 : currentSession()}:${subjectId}:${editing ? `edit-${editing.rateId}` : reply ? `reply-${reply.rateId}` : "new"}`;
+	const [draft] = useState(() => composerDrafts.get(draftKey));
+	const sent = useRef(false);
+	const [score, setScore] = useState(
+		draft?.score ?? editing?.score ?? target.score ?? 0,
 	);
+	const [content, setContent] = useState(
+		draft?.content ?? editing?.content ?? "",
+	);
+	const [anonymous, setAnonymous] = useState(
+		draft?.anonymous ?? editing?.is_anonymous === 1,
+	);
+	const [images, setImages] = useState<Upload[]>(
+		draft?.images ??
+			(editing?.image_url || []).map((url) => ({ objectKey: url, url })),
+	);
+	useEffect(() => {
+		if (!sent.current && typeof window !== "undefined")
+			composerDrafts.set(draftKey, { content, score, anonymous, images });
+	}, [draftKey, content, score, anonymous, images]);
 	const [busy, setBusy] = useState(false);
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState("");
+	const [emojiOpen, setEmojiOpen] = useState(false);
+	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const selection = useRef({ start: content.length, end: content.length });
+	const replyName = reply
+		? reply.is_anonymous
+			? "匿名同学"
+			: reply.authorName || "同学"
+		: editing?.reply_to_anonymous
+			? "匿名同学"
+			: editing?.replyToName || "同学";
+	const canSend =
+		!busy &&
+		!uploading &&
+		(isReply || score > 0) &&
+		Boolean(content.trim() || images.length);
+	function insertEmoji(code: string) {
+		const { start, end } = selection.current;
+		if (content.length - (end - start) + code.length > 500) return;
+		const next = content.slice(0, start) + code + content.slice(end);
+		const caret = start + code.length;
+		selection.current = { start: caret, end: caret };
+		setContent(next);
+		requestAnimationFrame(() =>
+			inputRef.current?.setSelectionRange(caret, caret),
+		);
+	}
 	const submitting = useRef(false);
 	async function submit(event: React.FormEvent) {
 		event.preventDefault();
@@ -79,6 +130,8 @@ export function Composer({
 			else if (reply)
 				await request(`rate/comments/${reply.rateId}/replies`, body, "POST");
 			else await request("rate/submit", { ...body, subjectId }, "POST");
+			sent.current = true;
+			composerDrafts.delete(draftKey);
 			onSaved();
 		} catch (e) {
 			setError((e as Error).message);
@@ -98,6 +151,8 @@ export function Composer({
 			}
 			onClose={onClose}
 			busy={busy || uploading}
+			className="rate-composer-sheet"
+			hideHeader
 		>
 			<form className="rate-composer" onSubmit={submit}>
 				{subjectTitle && !isReply && (
@@ -108,11 +163,6 @@ export function Composer({
 							<strong>{subjectTitle}</strong>
 						</div>
 					</div>
-				)}
-				{reply && (
-					<blockquote className="rate-composer-quote">
-						{reply.content || "[图片]"}
-					</blockquote>
 				)}
 				{!isReply && (
 					<div className="rate-star-picker" aria-label="选择评分">
@@ -130,52 +180,91 @@ export function Composer({
 								<small>{option.label}</small>
 							</button>
 						))}
-						<div className="rate-score-feedback" role="status">
-							<span>{score ? `${score}分` : "轻点星星评分"}</span>
-							{score > 0 && (
-								<small>
-									{scoreOptions.find((option) => option.score === score)
-										?.label || "保留原评分"}
-								</small>
-							)}
-						</div>
 					</div>
 				)}
-				<textarea
-					aria-label="评价内容"
-					placeholder={
-						isReply ? "说点什么吧…" : "分享真实体验，帮助其他同学做选择…"
-					}
-					value={content}
-					onChange={(event) => setContent(event.target.value)}
-					maxLength={500}
-					rows={5}
-					disabled={busy}
-				/>
-				<p className="rate-counter">{content.length}/500</p>
+				<div className="rate-composer-field">
+					<textarea
+						ref={inputRef}
+						onPointerDown={() => setEmojiOpen(false)}
+						onFocus={() => setEmojiOpen(false)}
+						onSelect={(event) => {
+							selection.current = {
+								start: event.currentTarget.selectionStart,
+								end: event.currentTarget.selectionEnd,
+							};
+						}}
+						aria-label="评价内容"
+						placeholder={
+							isReply ? `回复 ${replyName}：` : "良言结善缘，恶语伤人心"
+						}
+						value={content}
+						onChange={(event) => setContent(event.target.value)}
+						maxLength={500}
+						rows={3}
+						disabled={busy}
+					/>
+					<p className="rate-counter">{content.length}/500</p>
+				</div>
 				<ImagesInput
 					images={images}
 					onChange={setImages}
 					disabled={busy}
 					onBusy={setUploading}
+					toolbar={(picker) => (
+						<div className="rate-composer-toolbar">
+							<div className="rate-composer-tools">
+								<button
+									type="button"
+									className="rate-composer-tool"
+									aria-label="表情"
+									aria-expanded={emojiOpen}
+									disabled={busy}
+									onClick={() => {
+										if (!emojiOpen) inputRef.current?.blur();
+										setEmojiOpen((value) => !value);
+									}}
+								>
+									<FiSmile />
+								</button>
+								{picker}
+								<label className="rate-composer-anonymous">
+									<input
+										type="checkbox"
+										checked={anonymous}
+										disabled={busy}
+										onChange={(event) => setAnonymous(event.target.checked)}
+									/>
+									<FiUser />
+									<span>{anonymous ? "已匿名" : "未匿名"}</span>
+								</label>
+							</div>
+							<button
+								type="submit"
+								className="rate-composer-send"
+								disabled={!canSend}
+							>
+								{busy ? "发送中…" : editing ? "保存修改" : "发送"}
+							</button>
+						</div>
+					)}
 				/>
-				<label className="rate-check">
-					<input
-						type="checkbox"
-						checked={anonymous}
-						disabled={busy}
-						onChange={(event) => setAnonymous(event.target.checked)}
-					/>
-					匿名发布
-				</label>
 				{error && <ErrorMessage error={error} />}
-				<button
-					className="rate-primary"
-					type="submit"
-					disabled={busy || uploading}
-				>
-					{busy ? "提交中…" : editing ? "保存修改" : "发布"}
-				</button>
+				{emojiOpen && (
+					<div className="rate-composer-emojis" aria-label="选择表情">
+						{Object.keys(EMOJI_MAP).map((code) => (
+							<button
+								type="button"
+								key={code}
+								aria-label={code}
+								disabled={busy}
+								onMouseDown={(event) => event.preventDefault()}
+								onClick={() => insertEmoji(code)}
+							>
+								<EmojiText text={code} />
+							</button>
+						))}
+					</div>
+				)}
 			</form>
 		</Modal>
 	);
@@ -190,6 +279,7 @@ export function CommentCard({
 	compact = false,
 	hidePreview = false,
 	highlighted = false,
+	onViewReplies,
 }: {
 	comment: Comment;
 	onReply(comment: Comment): void;
@@ -199,13 +289,13 @@ export function CommentCard({
 	compact?: boolean;
 	hidePreview?: boolean;
 	highlighted?: boolean;
+	onViewReplies?(comment: Comment): void;
 }) {
 	const [liked, setLiked] = useState(comment.liked);
 	const [count, setCount] = useState(comment.likeCount || 0);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [remove, setRemove] = useState(false);
-	const [image, setImage] = useState<string | null>(null);
 	const inFlight = useRef(false);
 	useEffect(() => {
 		setLiked(comment.liked);
@@ -250,7 +340,6 @@ export function CommentCard({
 	const name = comment.is_anonymous
 		? "匿名同学"
 		: comment.authorName || "向北同学";
-	const root = comment.rootId || comment.rateId;
 	// 与原生页一致：匿名根评分与实名回复不能通过分数关联。
 	const displayScore =
 		comment.show_rate_badge === false
@@ -262,108 +351,148 @@ export function CommentCard({
 				className="rate-avatar-button"
 				disabled={!comment.userId || Boolean(comment.is_anonymous)}
 				aria-label={`查看${name}主页`}
-				onClick={() =>
-					void call("profile", { uid: comment.userId }).catch((e) =>
-						setError(e.message),
-					)
-				}
 			>
 				<Cover
 					src={comment.is_anonymous ? null : comment.authorAvatar}
+					fallbackSrc={
+						comment.is_anonymous
+							? ratingImages.anonymousAvatar
+							: ratingImages.defaultAvatar
+					}
 					title={name}
 				/>
 			</button>
-			<div className="rate-comment-body">
-				<div className="rate-comment-meta">
-					<b>{name}</b>
-					{comment.is_owner && <small>我</small>}
-					{highlighted && count > 0 && (
-						<span className="rate-highlight-badge">高赞评价</span>
-					)}
+			<div
+				className="rate-comment-body"
+				onClick={(event) => {
+					if (
+						readOnly ||
+						!(event.target instanceof Element) ||
+						event.target.closest("button, a, input, textarea, select")
+					)
+						return;
+					onReply(comment);
+				}}
+			>
+				<div className="rate-comment-heading">
+					<div className="rate-comment-identity">
+						<div className="rate-comment-meta">
+							<b>{name}</b>
+							{comment.is_owner && <small>我</small>}
+
+							{highlighted && count > 0 && (
+								<span className="rate-highlight-badge">高赞评价</span>
+							)}
+						</div>
+						<div className="rate-comment-rating">
+							<small>
+								<PublishTime value={comment.createTime} />
+								{comment.isEdited ? " · 已编辑" : ""}
+							</small>
+							{displayScore ? (
+								<span
+									className="rate-comment-stars"
+									role="img"
+									aria-label={`${displayScore}分`}
+								>
+									<Stars score={displayScore} />
+								</span>
+							) : null}
+						</div>
+					</div>
+					<button
+						type="button"
+						aria-label={liked ? "取消点赞" : "点赞"}
+						aria-pressed={Boolean(liked)}
+						className={`rate-comment-like ${liked ? "liked" : ""}`}
+						disabled={busy || readOnly}
+						onClick={like}
+					>
+						{liked ? <MdThumbUp /> : <MdThumbUpOffAlt />}
+						{count || ""}
+					</button>
 				</div>
-				<div className="rate-comment-rating">
-					{displayScore ? (
-						<span
-							className="rate-comment-stars"
-							role="img"
-							aria-label={`${displayScore}分`}
-						>
-							<Stars score={displayScore} />
-							<b aria-hidden="true">{displayScore}分</b>
-						</span>
-					) : null}
-					<small>
-						{comment.createTime?.replace("T", " ").slice(0, 16)}
-						{comment.isEdited ? " · 已编辑" : ""}
-					</small>
-				</div>
-				{comment.replyToName && (
-					<p className="rate-reply-to">
-						回复 {comment.reply_to_anonymous ? "匿名同学" : comment.replyToName}
+				{(comment.content || comment.replyToName) && (
+					<p
+						className="rate-comment-text"
+						role={!readOnly ? "button" : undefined}
+						tabIndex={!readOnly ? 0 : undefined}
+						aria-label={
+							!readOnly ? `回复 ${name}：${comment.content}` : undefined
+						}
+						onKeyDown={(event) => {
+							if (!readOnly && (event.key === "Enter" || event.key === " ")) {
+								event.preventDefault();
+								onReply(comment);
+							}
+						}}
+					>
+						{comment.replyToName && (
+							<span className="rate-reply-to">
+								回复{" "}
+								{comment.reply_to_anonymous ? "匿名同学" : comment.replyToName}
+								：
+							</span>
+						)}
+						<EmojiText text={comment.content || ""} />
 					</p>
-				)}
-				{comment.content && (
-					<p className="rate-comment-text">{comment.content}</p>
 				)}
 				{!!comment.image_url?.length && (
 					<div className="rate-comment-images">
-						{comment.image_url.map((url, index) => (
-							<button
-								key={`${url}-${index}`}
-								aria-label={`查看配图 ${index + 1}`}
-								onClick={() => setImage(url)}
-							>
-								<Cover src={url} title={`配图 ${index + 1}`} />
-							</button>
-						))}
+						<ImagePreview
+							images={comment.image_url.map((src, index) => ({
+								src,
+								alt: `配图 ${index + 1}`,
+							}))}
+						>
+							{comment.image_url.map((url, index) => (
+								<button
+									key={`${url}-${index}`}
+									data-image-index={index}
+									type="button"
+									aria-label={`查看配图 ${index + 1}`}
+								>
+									<Cover src={url} title={`配图 ${index + 1}`} />
+								</button>
+							))}
+						</ImagePreview>
 					</div>
 				)}
-				<div className="rate-comment-actions">
-					<span>
-						<button
-							aria-label={liked ? "取消点赞" : "点赞"}
-							className={liked ? "liked" : ""}
-							disabled={busy || readOnly}
-							onClick={like}
-						>
-							<FiHeart />
-							{count || ""}
-						</button>
-						{!readOnly && (
-							<button onClick={() => onReply(comment)}>
-								<FiMessageCircle />
-								回复
-							</button>
-						)}
-						{comment.is_owner && !readOnly && (
-							<>
-								<button onClick={() => onEdit(comment)}>编辑</button>
-								<button onClick={() => setRemove(true)}>删除</button>
-							</>
-						)}
-					</span>
-				</div>
+				{comment.is_owner && !readOnly && (
+					<div className="rate-comment-actions">
+						<span>
+							{comment.is_owner && !readOnly && (
+								<>
+									<button onClick={() => onEdit(comment)}>编辑</button>
+									<button onClick={() => setRemove(true)}>删除</button>
+								</>
+							)}
+						</span>
+					</div>
+				)}
 				{error && <ErrorMessage error={error} />}
 				{!hidePreview &&
 					(comment.replyCount > 0 || Boolean(comment.replies?.length)) && (
-						<div className="rate-reply-preview">
+						<button
+							type="button"
+							className="rate-reply-preview"
+							onClick={(event) => {
+								event.stopPropagation();
+								onViewReplies?.(comment);
+							}}
+						>
 							{comment.replies?.slice(0, 1).map((reply) => (
-								<p key={reply.rateId}>
+								<span className="rate-reply-snippet" key={reply.rateId}>
 									<b>{reply.is_anonymous ? "匿名同学" : reply.authorName}：</b>
-									{reply.content || "[图片]"}
-								</p>
+									<EmojiText text={reply.content || "[图片]"} />
+								</span>
 							))}
-							<a href={`#/subjects/${comment.subjectId}/replies/${root}`}>
+							<span className="rate-reply-more">
 								查看全部 {comment.replyCount || ""} 条回复 ›
-							</a>
-						</div>
+							</span>
+						</button>
 					)}
 			</div>
-			{image && (
-				<Modal title="查看图片" onClose={() => setImage(null)}>
-					<Cover className="rate-full-image" src={image} title="评论图片" />
-				</Modal>
-			)}
 			{remove && (
 				<Modal
 					title="删除这条评价？"
@@ -407,7 +536,17 @@ export function Comments({
 	revision: number;
 	readOnly?: boolean;
 }) {
-	const [sort, setSort] = useState(replyRoot ? "createTime" : "likeCount");
+	const [thread, setThread] = useState<Comment | null>(null);
+	const [threadCompose, setThreadCompose] = useState<ComposeTarget | null>(
+		null,
+	);
+	const [threadRevision, setThreadRevision] = useState(0);
+	const changedThread = () => {
+		setThreadCompose(null);
+		setThreadRevision((value) => value + 1);
+		onMutated();
+	};
+	const [sort, setSort] = useState("likeCount");
 	const [items, setItems] = useState<Comment[]>([]);
 	const [cursor, setCursor] = useState<string | null>(null);
 	const [hasMore, setHasMore] = useState(false);
@@ -476,13 +615,13 @@ export function Comments({
 	return (
 		<section
 			className="rate-comments"
-			id="rating-discussion"
+			id={replyRoot ? undefined : "rating-discussion"}
 			aria-label={replyRoot ? "全部回复" : "同学评价"}
 		>
 			<div className="rate-section-heading">
 				<h2>
 					{replyRoot ? "全部回复" : "同学评价"}
-					{total > 0 && <span className="rate-comment-count">{total}</span>}
+					{total > 0 && <span className="rate-comment-count">（{total}）</span>}
 				</h2>
 				<div className="rate-sort-options" role="group" aria-label="评论排序">
 					{ratingCopy.commentSortOptions.map((option) => (
@@ -507,6 +646,7 @@ export function Comments({
 				<CommentCard
 					key={comment.rateId}
 					comment={comment}
+					onViewReplies={setThread}
 					onReply={(reply) => onCompose({ reply })}
 					onEdit={(editing) => onCompose({ editing })}
 					onChanged={onMutated}
@@ -542,6 +682,45 @@ export function Comments({
 					items.length > 0 &&
 					(hasMore ? <button onClick={more}>加载更多</button> : "已经到底了")}
 			</div>
+			{thread && (
+				<Modal
+					title="全部回复"
+					className="rate-replies-sheet"
+					onClose={() => {
+						setThread(null);
+						setThreadCompose(null);
+					}}
+				>
+					<div className="rate-thread-root">
+						<CommentCard
+							comment={
+								items.find((item) => item.rateId === thread.rateId) || thread
+							}
+							hidePreview
+							readOnly={readOnly}
+							onReply={(reply) => setThreadCompose({ reply })}
+							onEdit={(editing) => setThreadCompose({ editing })}
+							onChanged={changedThread}
+						/>
+					</div>
+					<Comments
+						subjectId={subjectId}
+						replyRoot={thread.rootId || thread.rateId}
+						revision={revision + threadRevision}
+						readOnly={readOnly}
+						onCompose={setThreadCompose}
+						onMutated={changedThread}
+					/>
+					{threadCompose && (
+						<Composer
+							subjectId={subjectId}
+							target={threadCompose}
+							onClose={() => setThreadCompose(null)}
+							onSaved={changedThread}
+						/>
+					)}
+				</Modal>
+			)}
 		</section>
 	);
 }

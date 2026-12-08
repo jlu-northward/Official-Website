@@ -14,7 +14,7 @@ import {
 	type Subject,
 	type Upload,
 } from "./types";
-import { upload } from "./api";
+import { uploadImages } from "./upload";
 
 export function ErrorMessage({
 	error,
@@ -68,11 +68,13 @@ export function Cover({
 	src,
 	title,
 	className = "",
+	fallbackSrc,
 	onError,
 }: {
 	src?: string | null;
 	title: string;
 	className?: string;
+	fallbackSrc?: string;
 	onError?(): void;
 }) {
 	const [failed, setFailed] = useState(false);
@@ -88,12 +90,37 @@ export function Cover({
 				onError?.();
 			}}
 		/>
+	) : fallbackSrc ? (
+		<img
+			className={`rate-cover ${className}`}
+			src={fallbackSrc}
+			alt={title}
+			loading="lazy"
+		/>
 	) : (
 		<span
 			className={`rate-cover rate-cover-empty ${className}`}
 			aria-label={title}
 		>
 			<span aria-hidden="true">{title.replace(/\s/g, "").slice(0, 2)}</span>
+		</span>
+	);
+}
+function PositionLabel({
+	index,
+	preview,
+}: {
+	index: number;
+	preview: boolean;
+}) {
+	const medal = ["gold", "silver", "bronze"][index];
+	return (
+		<span
+			className={`rate-position ${medal ? `rate-position--${medal}` : ""}`}
+			aria-label={`第${index + 1}名`}
+		>
+			{preview ? "No." : ""}
+			{index + 1}
 		</span>
 	);
 }
@@ -111,26 +138,30 @@ export function SubjectRow({
 	return (
 		<a
 			href={`#/subjects/${subject.id}`}
-			className={`rate-subject-row ${preview ? "is-preview" : ""} ${index != null ? "has-position" : ""}`}
+			className={`rate-subject-row ${preview ? "is-preview" : ""}`}
 		>
-			{index != null && (
-				<span className="rate-position" aria-label={`第${index + 1}名`}>
-					{String(index + 1).padStart(2, "0")}
-				</span>
-			)}
 			<span className="rate-subject-thumb">
 				<Cover src={subject.coverUrl} title={subject.title} />
 			</span>
 			<span className="rate-subject-copy">
-				<strong>{subject.title}</strong>
+				<span className="rate-subject-title">
+					{index != null && <PositionLabel index={index} preview={preview} />}
+					<strong>
+						{index != null && (preview ? "\u00a0" : "\u2060")}
+						{subject.title}
+					</strong>
+				</span>
+				{preview && (
+					<span className="rate-summary">
+						“{subject.description || "来写下你的体验"}
+					</span>
+				)}
+				{!preview && subject.description && (
+					<span className="rate-summary">{subject.description}</span>
+				)}
 				{locationText(subject, campuses) && (
 					<span className="rate-muted rate-small">
 						{locationText(subject, campuses)}
-					</span>
-				)}
-				{preview && (
-					<span className="rate-summary">
-						{subject.description || "来写下你的体验"}
 					</span>
 				)}
 			</span>
@@ -141,9 +172,6 @@ export function SubjectRow({
 					{subject.totalCount > 0 ? `${subject.totalCount}人评分` : "暂无评分"}
 				</small>
 			</span>
-			{!preview && subject.description && (
-				<span className="rate-summary">{subject.description}</span>
-			)}
 		</a>
 	);
 }
@@ -167,13 +195,44 @@ export function Modal({
 	children,
 	onClose,
 	busy = false,
+	className = "",
+	side = "bottom",
+	hideHeader = false,
 }: {
 	title: string;
 	children: ReactNode;
 	onClose(): void;
 	busy?: boolean;
+	className?: string;
+	side?: "bottom" | "right";
+	hideHeader?: boolean;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
+	const closing = useRef(false);
+	async function close() {
+		if (busy || closing.current) return;
+		closing.current = true;
+		const dialog = ref.current;
+		if (
+			dialog &&
+			!window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		) {
+			await dialog
+				.animate(
+					[
+						{ opacity: 1, transform: "translateY(0)" },
+						{
+							opacity: 0,
+							transform:
+								side === "right" ? "translateX(100%)" : "translateY(32px)",
+						},
+					],
+					{ duration: 180, easing: "ease-in", fill: "forwards" },
+				)
+				.finished.catch(() => {});
+		}
+		onClose();
+	}
 	useEffect(() => {
 		ref.current?.showModal();
 		const old = document.body.style.overflow;
@@ -182,26 +241,42 @@ export function Modal({
 			document.body.style.overflow = old;
 		};
 	}, []);
+
 	return (
 		<dialog
 			ref={ref}
-			className="rate-dialog"
+			aria-label={title}
+			className={`rate-dialog ${className}`}
+			onClick={(event) => {
+				if (event.target === event.currentTarget) {
+					const bounds = event.currentTarget.getBoundingClientRect();
+					if (
+						event.clientX < bounds.left ||
+						event.clientX > bounds.right ||
+						event.clientY < bounds.top ||
+						event.clientY > bounds.bottom
+					)
+						void close();
+				}
+			}}
 			onCancel={(event) => {
 				event.preventDefault();
-				if (!busy) onClose();
+				void close();
 			}}
 		>
-			<header>
-				<h2>{title}</h2>
-				<button
-					className="rate-icon"
-					aria-label="关闭"
-					disabled={busy}
-					onClick={onClose}
-				>
-					<FiX />
-				</button>
-			</header>
+			{!hideHeader && (
+				<header>
+					<h2>{title}</h2>
+					<button
+						className="rate-icon"
+						aria-label="关闭"
+						disabled={busy}
+						onClick={() => void close()}
+					>
+						<FiX />
+					</button>
+				</header>
+			)}
 			{children}
 		</dialog>
 	);
@@ -212,12 +287,14 @@ export function ImagesInput({
 	max = 9,
 	disabled = false,
 	onBusy,
+	toolbar,
 }: {
 	images: Upload[];
 	onChange(images: Upload[]): void;
 	max?: number;
 	disabled?: boolean;
 	onBusy?(value: boolean): void;
+	toolbar?: (picker: ReactNode) => ReactNode;
 }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -234,7 +311,23 @@ export function ImagesInput({
 		onBusy?.(true);
 		setError("");
 		try {
-			const next = await upload(max - images.length);
+			const input = document.createElement("input");
+			input.type = "file";
+			input.accept = "image/*";
+			input.multiple = max - images.length > 1;
+			const next = await new Promise<Upload[]>((resolve, reject) => {
+				input.oncancel = () => resolve([]);
+				input.onchange = () => {
+					const files = Array.from(input.files || []).slice(
+						0,
+						max - images.length,
+					);
+					uploadImages(files, new AbortController().signal)
+						.then(resolve)
+						.catch(reject);
+				};
+				input.click();
+			});
 			if (active.current) onChange([...images, ...next].slice(0, max));
 		} catch (error) {
 			setError((error as Error).message);
@@ -243,6 +336,20 @@ export function ImagesInput({
 			onBusy?.(false);
 		}
 	}
+	const picker =
+		images.length < max ? (
+			<button
+				type="button"
+				className={toolbar ? "rate-composer-tool" : "rate-image-add"}
+				aria-label="添加图片"
+				title="添加图片"
+				disabled={busy || disabled}
+				onClick={pick}
+			>
+				<FiImage />
+				{!toolbar && (busy ? "上传中…" : "添加图片")}
+			</button>
+		) : null;
 	return (
 		<div>
 			<div className="rate-image-input">
@@ -259,18 +366,9 @@ export function ImagesInput({
 						</button>
 					</div>
 				))}
-				{images.length < max && (
-					<button
-						type="button"
-						className="rate-image-add"
-						disabled={busy || disabled}
-						onClick={pick}
-					>
-						<FiImage />
-						{busy ? "上传中…" : "添加图片"}
-					</button>
-				)}
+				{!toolbar && picker}
 			</div>
+			{toolbar?.(picker)}
 			{error && <ErrorMessage error={error} />}
 		</div>
 	);

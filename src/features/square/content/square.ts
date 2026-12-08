@@ -8,14 +8,26 @@ export const squareContent = {
 	heading: "广场正在搭建",
 	body: "这里会是向北的新去处。\n更多内容还在准备，敬请期待。",
 	backHome: "返回官网",
-	toolbox: {
-		name: "校园工具箱",
-		tagline: "校园日常，\n一处就好。",
-		href: "/tools/",
-		features: [
-			{ name: "校园导航", icon: "compass" },
-			{ name: "绩点计算", icon: "grid" },
-			{ name: "教室查询", icon: "pin" },
-		],
-	},
+	shortcuts: [
+		{
+			name: "向北评分榜",
+			icon: "ranking",
+			section: "rating",
+			href: "/rating/",
+		},
+		{ name: "社团大厅", icon: "people", section: "clubs", href: "/clubs/" },
+		{
+			name: "向北社群",
+			icon: "comments",
+			section: "official",
+			href: "/official/",
+		},
+		{
+			name: "学伴家教",
+			icon: "tutoring",
+			section: "tutoring",
+			href: "/tutoring/",
+		},
+		{ name: "工具箱", icon: "tools", section: "tools", href: "/tools/" },
+	],
 };
