@@ -1,46 +1,81 @@
 import type { ReactNode } from "react";
-import { FiArrowLeft, FiDownload } from "react-icons/fi";
+import {
+	FiArrowLeft,
+	FiAtSign,
+	FiBookOpen,
+	FiClock,
+	FiDownload,
+	FiExternalLink,
+	FiGlobe,
+	FiMessageSquare,
+	FiMusic,
+	FiUsers,
+} from "react-icons/fi";
+import ImagePreview from "../../components/ui/ImagePreview";
+import { downloadPreviewImage } from "../../components/ui/image-download";
 
 type Mode = "official" | "tutoring";
-const images = [
-	{ title: "微信公众号", path: "/community/wx-gongzhonghao.jpg" },
-	{ title: "小红书", path: "/community/xhs.jpg" },
-	{ title: "抖音", path: "/community/dy.jpg" },
+function saveImage(image: { src: string; alt: string }) {
+	void downloadPreviewImage(image).catch((error) => {
+		if (!window.flutter_inappwebview) {
+			window.alert(error instanceof Error ? error.message : "图片保存失败");
+		}
+	});
+}
+
+const accounts = [
+	{
+		title: "微信公众号",
+		path: "/community/wx-gongzhonghao.jpg",
+		icon: FiAtSign,
+	},
+	{ title: "小红书", path: "/community/xhs.jpg", icon: FiBookOpen },
+	{ title: "抖音", path: "/community/dy.jpg", icon: FiMusic },
 ];
+
 function Shell({ mode, children }: { mode: Mode; children: ReactNode }) {
-	const title = mode === "official" ? "向北社群" : "学伴家教";
 	return (
 		<div className="community-shell">
 			<header className="community-header">
 				<a href="/" aria-label="返回官网">
-					<FiArrowLeft /> 向北
+					<FiArrowLeft /> <span>向北</span>
 				</a>
-				<strong>{title}</strong>
+				<strong>{mode === "official" ? "向北社群" : "学伴家教"}</strong>
 				<span />
 			</header>
 			<main className="community-main">{children}</main>
 		</div>
 	);
 }
-function ImageCard({ title, path }: { title: string; path: string }) {
-	const save = () => {
-		const link = document.createElement("a");
-		link.href = path;
-		link.download = path.split("/").pop() || "northward.jpg";
-		link.click();
-	};
+
+function AccountCard({ title, path, icon: Icon }: (typeof accounts)[number]) {
 	return (
-		<article className="community-card image-card">
-			<img src={path} alt={title} />
-			<div className="community-card-body">
-				<h2>{title}</h2>
-				<button className="community-button secondary" onClick={save}>
-					<FiDownload /> 保存图片
+		<ImagePreview images={[{ src: path, alt: title }]}>
+			<article className="community-card account-card">
+				<img src={path} alt={title} />
+				<div className="account-card-copy">
+					<h2>{title}</h2>
+					<p>点击查看大图，长按保存图片</p>
+				</div>
+				<Icon className="account-card-icon" aria-hidden="true" />
+				<button
+					type="button"
+					className="community-icon-button"
+					aria-label={`下载${title}图片`}
+					onClick={(event) => {
+						event.stopPropagation();
+						saveImage({ src: path, alt: title });
+					}}
+					onPointerDown={(event) => event.stopPropagation()}
+					onContextMenu={(event) => event.stopPropagation()}
+				>
+					<FiDownload aria-hidden="true" />
 				</button>
-			</div>
-		</article>
+			</article>
+		</ImagePreview>
 	);
 }
+
 function OfficialPage() {
 	return (
 		<Shell mode="official">
@@ -49,43 +84,73 @@ function OfficialPage() {
 				<h1>向北社群</h1>
 				<p>关注向北在各个平台的动态，和更多吉大同学保持联系。</p>
 			</section>
-			<div className="community-grid">
-				{images.map((item) => (
-					<ImageCard key={item.path} {...item} />
+			<div className="community-list">
+				<article className="community-card account-card">
+					<img src="/brand/logo.png" alt="向北官网" />
+					<div className="account-card-copy">
+						<h2>向北官网</h2>
+						<p className="website-url">https://northward.zone</p>
+						<p>点击右侧按钮跳转官网</p>
+					</div>
+					<FiGlobe className="account-card-icon" aria-hidden="true" />
+					<a
+						className="community-icon-button"
+						href="/"
+						aria-label="跳转向北官网"
+					>
+						<FiExternalLink />
+					</a>
+				</article>
+				{accounts.map((item) => (
+					<AccountCard key={item.title} {...item} />
 				))}
 			</div>
 		</Shell>
 	);
 }
+
 function TutoringPage() {
-	const save = () => {
-		const link = document.createElement("a");
-		link.href = "/community/xuebanjiajiao.jpg";
-		link.download = "xuebanjiajiao.jpg";
-		link.click();
-	};
+	const image = { src: "/community/xuebanjiajiao.jpg", alt: "学伴家教二维码" };
 	return (
 		<Shell mode="tutoring">
-			<section className="community-hero">
-				<span>CAMPUS SERVICE</span>
+			<section className="tutoring-page">
 				<h1>学伴家教</h1>
-				<p>吉大学子自研平台，连接家教需求与同学的碎片时间。</p>
-			</section>
-			<article className="community-card tutoring-card">
-				<img src="/community/xuebanjiajiao.jpg" alt="学伴家教二维码" />
-				<div className="tutoring-copy">
-					<h2>加入学伴家教</h2>
+				<p className="tutoring-subtitle">吉大学子自研平台</p>
+				<ImagePreview images={[image]}>
+					<img className="tutoring-qr" src={image.src} alt={image.alt} />
+				</ImagePreview>
+				<div className="tutoring-features">
 					<p>
-						订单充足，收益稳定；碎片时间变现金；家教与家长双评论，信息透明。
+						<span>
+							<FiUsers />
+						</span>
+						订单充足，收益稳定
 					</p>
-					<button className="community-button" onClick={save}>
-						<FiDownload /> 保存二维码
-					</button>
+					<p>
+						<span>
+							<FiClock />
+						</span>
+						碎片时间变现金
+					</p>
+					<p>
+						<span>
+							<FiMessageSquare />
+						</span>
+						家教/家长双评论，信息透明
+					</p>
 				</div>
-			</article>
+				<button
+					type="button"
+					className="community-button tutoring-save"
+					onClick={() => saveImage(image)}
+				>
+					<FiDownload aria-hidden="true" /> 保存图片至相册
+				</button>
+			</section>
 		</Shell>
 	);
 }
+
 export default function CommunityApp({ mode }: { mode: Mode }) {
 	return mode === "official" ? <OfficialPage /> : <TutoringPage />;
 }

@@ -10,6 +10,9 @@ import {
 } from "react-icons/fi";
 import { connect, request, upload } from "./api";
 import type { Club, ClubPage } from "./types";
+import ImagePreview from "../../components/ui/ImagePreview";
+
+type ClubsView = "list" | "detail" | "create" | "edit";
 
 function Shell({ children }: { children: ReactNode }) {
 	return (
@@ -150,13 +153,22 @@ export default function ClubsApp() {
 	const [clubs, setClubs] = useState<Club[]>([]);
 	const [selected, setSelected] = useState<Club | null>(null);
 	const [editing, setEditing] = useState<Club>();
-	const [creating, setCreating] = useState(false);
 	const [currentUid, setCurrentUid] = useState<number | null>(null);
 	const [error, setError] = useState("");
 	const [page, setPage] = useState(0);
 	const [pages, setPages] = useState(1);
 	const [loading, setLoading] = useState(true);
+	const [view, setView] = useState<ClubsView>("list");
 	const busy = useRef(false);
+	const clubImages = selected
+		? [selected.profileBackgroundUrl, selected.logoUrl]
+				.filter((url): url is string => Boolean(url))
+				.filter((url, index, values) => values.indexOf(url) === index)
+		: [];
+	const selectedImage =
+		selected?.profileBackgroundUrl ||
+		selected?.logoUrl ||
+		"/brand/og-cover.png";
 	const load = async (next = 1, reset = true) => {
 		if (busy.current) return;
 		busy.current = true;
@@ -180,35 +192,140 @@ export default function ClubsApp() {
 			setPages(page.pages);
 			setError("");
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "加载失败");
+			setError(
+				e instanceof Error && e.message === "Failed to fetch"
+					? "网络连接失败，请检查 API 服务后重试"
+					: e instanceof Error
+						? e.message
+						: "加载失败",
+			);
 		} finally {
 			busy.current = false;
 			setLoading(false);
 		}
 	};
 	useEffect(() => {
+		const onPopState = (event: PopStateEvent) => {
+			const next = (event.state?.clubsView as ClubsView | undefined) || "list";
+			setView(next);
+			if (next === "list") {
+				setSelected(null);
+				setEditing(undefined);
+			}
+		};
+		window.addEventListener("popstate", onPopState);
 		void connect()
 			.then((session) => {
 				setCurrentUid(session.uid);
 				return load(1, true);
 			})
 			.catch((e) => setError(e instanceof Error ? e.message : "加载失败"));
+		return () => window.removeEventListener("popstate", onPopState);
 	}, []);
+	const enterView = (next: ClubsView, club?: Club) => {
+		if (club) setSelected(club);
+		setView(next);
+		window.history.pushState(
+			{ clubsView: next, clubId: club?.clubId || selected?.clubId },
+			"",
+			`#clubs-${next}${club?.clubId || selected?.clubId ? `/${club?.clubId || selected?.clubId}` : ""}`,
+		);
+	};
+	const leaveView = () => {
+		if (view === "list") return;
+		window.history.back();
+	};
 	const refresh = () => {
 		setSelected(null);
 		setEditing(undefined);
-		setCreating(false);
+		setView("list");
+		window.history.replaceState(
+			null,
+			"",
+			window.location.pathname + window.location.search,
+		);
 		void load(1, true);
 	};
-	if (creating || editing)
+	if (view === "create" || view === "edit")
 		return (
 			<Shell>
+				<button className="club-page-back" type="button" onClick={leaveView}>
+					<FiArrowLeft /> 返回社团大厅
+				</button>
 				<section className="community-hero">
 					<span>CAMPUS CLUBS</span>
-					<h1>{creating ? "创建社团" : "编辑社团"}</h1>
+					<h1>{view === "create" ? "创建社团" : "编辑社团"}</h1>
 					<p>沿用现有社团登记和资料维护流程。</p>
 				</section>
-				<ClubForm club={editing} onDone={refresh} onCancel={refresh} />
+				<ClubForm
+					club={view === "edit" ? editing : undefined}
+					onDone={refresh}
+					onCancel={leaveView}
+				/>
+			</Shell>
+		);
+	if (view === "detail" && selected)
+		return (
+			<Shell>
+				<div className="club-detail-page">
+					<button className="club-page-back" type="button" onClick={leaveView}>
+						<FiArrowLeft /> 返回社团大厅
+					</button>
+					<ImagePreview
+						images={
+							clubImages.length
+								? clubImages.map((src) => ({ src, alt: selected.name }))
+								: [{ src: selectedImage, alt: selected.name }]
+						}
+					>
+						<button
+							className="club-detail-image-button"
+							type="button"
+							data-image-index={Math.max(0, clubImages.indexOf(selectedImage))}
+							aria-label={`查看${selected.name}图片`}
+						>
+							<img
+								className="club-detail-image"
+								src={selectedImage}
+								alt={selected.name}
+							/>
+						</button>
+					</ImagePreview>
+					<h1>{selected.name}</h1>
+					<p>{selected.description}</p>
+					<p className="community-note">
+						社长：{selected.ownerNickname || "未知"} · {selected.memberCount}{" "}
+						位成员
+					</p>
+					{currentUid === selected.ownerUid && (
+						<div className="community-actions">
+							<button
+								className="community-button secondary"
+								onClick={() => {
+									setEditing(selected);
+									enterView("edit");
+								}}
+							>
+								<FiEdit2 /> 编辑
+							</button>
+							<button
+								className="community-button danger"
+								onClick={async () => {
+									if (confirm("确定解散该社团吗？")) {
+										await request(
+											`clubs/delete/${selected.clubId}`,
+											{},
+											"DELETE",
+										);
+										refresh();
+									}
+								}}
+							>
+								<FiTrash2 /> 解散
+							</button>
+						</div>
+					)}
+				</div>
 			</Shell>
 		);
 	return (
@@ -217,7 +334,10 @@ export default function ClubsApp() {
 				<span>CAMPUS CLUBS</span>
 				<h1>社团大厅</h1>
 				<p>发现并加入吉大校园里的社团。</p>
-				<button className="community-button" onClick={() => setCreating(true)}>
+				<button
+					className="community-button club-create-floating"
+					onClick={() => enterView("create")}
+				>
 					<FiPlus /> 创建社团
 				</button>
 			</section>
@@ -238,7 +358,7 @@ export default function ClubsApp() {
 						<button
 							className="club-card"
 							key={club.clubId}
-							onClick={() => setSelected(club)}
+							onClick={() => enterView("detail", club)}
 						>
 							<img
 								src={
@@ -267,58 +387,6 @@ export default function ClubsApp() {
 				>
 					{loading ? "加载中" : "加载更多社团"}
 				</button>
-			)}
-			{selected && (
-				<div className="community-modal">
-					<div className="community-modal-panel">
-						<button className="modal-close" onClick={() => setSelected(null)}>
-							×
-						</button>
-						<img
-							className="club-detail-image"
-							src={
-								selected.profileBackgroundUrl ||
-								selected.logoUrl ||
-								"/brand/og-cover.png"
-							}
-							alt=""
-						/>
-						<h2>{selected.name}</h2>
-						<p>{selected.description}</p>
-						<p className="community-note">
-							社长：{selected.ownerNickname || "未知"} · {selected.memberCount}{" "}
-							位成员
-						</p>
-						{currentUid === selected.ownerUid && (
-							<div className="community-actions">
-								<button
-									className="community-button secondary"
-									onClick={() => {
-										setEditing(selected);
-										setSelected(null);
-									}}
-								>
-									<FiEdit2 /> 编辑
-								</button>
-								<button
-									className="community-button danger"
-									onClick={async () => {
-										if (confirm("确定解散该社团吗？")) {
-											await request(
-												`clubs/delete/${selected.clubId}`,
-												{},
-												"DELETE",
-											);
-											refresh();
-										}
-									}}
-								>
-									<FiTrash2 /> 解散
-								</button>
-							</div>
-						)}
-					</div>
-				</div>
 			)}
 		</Shell>
 	);
