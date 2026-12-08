@@ -172,18 +172,19 @@ body:has(.rating-app) {
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 12px;
-	padding: 20px 4px 8px;
+	padding: 12px 4px 4px;
 }
-.rate-overview-heading h1 {
-	font-size: 22px;
-	font-weight: 700;
-	letter-spacing: -0.4px;
-	line-height: 1.4;
+.rate-overview-heading p {
+	min-width: 0;
+	color: var(--rate-secondary);
+	font-size: 14px;
+	line-height: 1.6;
 }
 .rate-overview-heading > span {
 	flex-shrink: 0;
 	color: var(--rate-secondary);
 	font-size: 12px;
+	text-align: right;
 }
 .rate-directory {
 	margin-bottom: 16px;

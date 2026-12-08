@@ -1,5 +1,4 @@
 export const ratingCopy = {
-	overviewTitle: "向北评分榜",
 	directoryLabel: "全部榜单",
 	rankFallback: "看看大家心里的排名",
 	searchPlaceholder: "搜索店铺、地点、课程",

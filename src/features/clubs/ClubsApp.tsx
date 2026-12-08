@@ -15,7 +15,13 @@ import ImagePreview from "../../components/ui/ImagePreview";
 
 type ClubsView = "list" | "detail" | "create" | "edit";
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({
+	children,
+	mainClassName = "",
+}: {
+	children: ReactNode;
+	mainClassName?: string;
+}) {
 	return (
 		<div className="community-shell">
 			<header className="community-header">
@@ -25,7 +31,9 @@ function Shell({ children }: { children: ReactNode }) {
 				<strong>社团</strong>
 				<span />
 			</header>
-			<main className="community-main">{children}</main>
+			<main className={`community-main ${mainClassName}`.trim()}>
+				{children}
+			</main>
 		</div>
 	);
 }
@@ -158,6 +166,8 @@ export default function ClubsApp() {
 	const [error, setError] = useState("");
 	const [page, setPage] = useState(0);
 	const [pages, setPages] = useState(1);
+	const [total, setTotal] = useState(0);
+	const [hasLoaded, setHasLoaded] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [view, setView] = useState<ClubsView>("list");
 	const busy = useRef(false);
@@ -190,6 +200,7 @@ export default function ClubsApp() {
 			);
 			setPage(page.current);
 			setPages(page.pages);
+			setTotal(page.total);
 			setError("");
 		} catch (e) {
 			setError(
@@ -202,9 +213,11 @@ export default function ClubsApp() {
 		} finally {
 			busy.current = false;
 			setLoading(false);
+			setHasLoaded(true);
 		}
 	};
 	useEffect(() => {
+		let active = true;
 		const onPopState = (event: PopStateEvent) => {
 			const next = (event.state?.clubsView as ClubsView | undefined) || "list";
 			setView(next);
@@ -214,13 +227,33 @@ export default function ClubsApp() {
 			}
 		};
 		window.addEventListener("popstate", onPopState);
-		void connect()
-			.then((session) => {
-				setCurrentUid(session.uid);
-				return load(1, true);
-			})
-			.catch((e) => setError(e instanceof Error ? e.message : "加载失败"));
-		return () => window.removeEventListener("popstate", onPopState);
+		const initialize = () => {
+			setCurrentUid(null);
+			setTotal(0);
+			setHasLoaded(false);
+			setLoading(true);
+			setError("");
+			void connect()
+				.then((session) => {
+					if (!active) return;
+					setCurrentUid(session.uid);
+					return load(1, true);
+				})
+				.catch((e) => {
+					if (!active) return;
+					setError(e instanceof Error ? e.message : "加载失败");
+					setLoading(false);
+					setHasLoaded(true);
+				});
+		};
+		const onAuthChanged = () => initialize();
+		window.addEventListener("northwardAuthChanged", onAuthChanged);
+		initialize();
+		return () => {
+			active = false;
+			window.removeEventListener("popstate", onPopState);
+			window.removeEventListener("northwardAuthChanged", onAuthChanged);
+		};
 	}, []);
 	const enterView = (next: ClubsView, club?: Club) => {
 		if (club) setSelected(club);
@@ -283,24 +316,56 @@ export default function ClubsApp() {
 						}
 					>
 						<button
-							className="club-detail-cover-button"
+							className={[
+								"club-detail-cover-button",
+								selectedImageIsDefault && "club-detail-cover-button--default",
+							]
+								.filter(Boolean)
+								.join(" ")}
 							type="button"
 							data-image-index={Math.max(0, clubImages.indexOf(selectedImage))}
 							aria-label={`查看${selected.name}图片`}
 						>
 							<img
-								className={`club-detail-cover${selectedImageIsDefault ? "club-detail-cover--default" : ""}`}
+								className={[
+									"club-detail-cover",
+									selectedImageIsDefault && "club-detail-cover--default",
+								]
+									.filter(Boolean)
+									.join(" ")}
+								style={
+									selectedImageIsDefault
+										? {
+												backgroundColor: "#fff",
+												filter: "invert(1) hue-rotate(180deg)",
+											}
+										: undefined
+								}
 								src={selectedImage}
 								alt={selected.name}
 							/>
 						</button>
 					</ImagePreview>
 					<div className="club-detail-identity">
-						<img
-							className="club-detail-logo"
-							src={selected.logoUrl || "/community/default-club-logo.svg"}
-							alt=""
-						/>
+						<span
+							className={[
+								"club-detail-logo-frame",
+								!selected.logoUrl && "club-detail-logo-frame--default",
+							]
+								.filter(Boolean)
+								.join(" ")}
+						>
+							<img
+								className={[
+									"club-detail-logo",
+									!selected.logoUrl && "club-detail-logo--default",
+								]
+									.filter(Boolean)
+									.join(" ")}
+								src={selected.logoUrl || "/community/default-club-logo.svg"}
+								alt=""
+							/>
+						</span>
 						<div>
 							<h1>{selected.name}</h1>
 							<p>
@@ -357,11 +422,11 @@ export default function ClubsApp() {
 			</Shell>
 		);
 	return (
-		<Shell>
+		<Shell mainClassName="community-main--clubs-list">
 			<div className="club-view-panel club-view-panel--list" key="list">
-				<section className="community-hero">
-					<h1>社团大厅</h1>
-					<p>发现并加入吉大校园里的社团。</p>
+				<section className="community-hero club-list-hero">
+					<p>来这里，发现志趣相投的同学</p>
+					{hasLoaded && !error && <span>已有 {total} 个社团在向北</span>}
 				</section>
 				{error ? (
 					<div className="community-empty">
@@ -382,21 +447,51 @@ export default function ClubsApp() {
 								key={club.clubId}
 								onClick={() => enterView("detail", club)}
 							>
-								<img
-									className={`club-card-cover${club.profileBackgroundUrl ? "" : "club-card-cover--default"}`}
-									src={
-										club.profileBackgroundUrl ||
-										"/community/default-club-background.svg"
-									}
-									alt=""
-								/>
+								<span
+									className={[
+										"club-card-cover-frame",
+										!club.profileBackgroundUrl &&
+											"club-card-cover-frame--default",
+									]
+										.filter(Boolean)
+										.join(" ")}
+								>
+									<img
+										className={[
+											"club-card-cover",
+											!club.profileBackgroundUrl && "club-card-cover--default",
+										]
+											.filter(Boolean)
+											.join(" ")}
+										src={
+											club.profileBackgroundUrl ||
+											"/community/default-club-background.svg"
+										}
+										alt=""
+									/>
+								</span>
 								<strong className="club-card-name">{club.name}</strong>
 								<span className="club-card-meta">
 									<span className="club-card-owner">
-										<img
-											src={club.logoUrl || "/community/default-club-logo.svg"}
-											alt=""
-										/>
+										<span
+											className={[
+												"club-card-owner-logo-frame",
+												!club.logoUrl && "club-card-owner-logo-frame--default",
+											]
+												.filter(Boolean)
+												.join(" ")}
+										>
+											<img
+												className={[
+													"club-card-owner-logo",
+													!club.logoUrl && "club-card-owner-logo--default",
+												]
+													.filter(Boolean)
+													.join(" ")}
+												src={club.logoUrl || "/community/default-club-logo.svg"}
+												alt=""
+											/>
+										</span>
 										<span>{club.ownerNickname || "未知"}</span>
 									</span>
 									<span className="club-card-count">
@@ -407,8 +502,8 @@ export default function ClubsApp() {
 						))}
 					</div>
 				)}
-				{loading && <p className="community-note">正在加载社团…</p>}
-				{page < pages && (
+				{loading && !error && <p className="community-note">正在加载社团…</p>}
+				{!error && page < pages && (
 					<button
 						className="community-button secondary"
 						disabled={loading}
@@ -418,12 +513,14 @@ export default function ClubsApp() {
 					</button>
 				)}
 			</div>
-			<button
-				className="community-button club-create-floating"
-				onClick={() => enterView("create")}
-			>
-				<FiPlus /> 创建社团
-			</button>
+			{currentUid != null && !error && (
+				<button
+					className="community-button club-create-floating"
+					onClick={() => enterView("create")}
+				>
+					<FiPlus /> 创建社团
+				</button>
+			)}
 		</Shell>
 	);
 }

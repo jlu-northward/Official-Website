@@ -133,8 +133,8 @@ export function Overview({
 	return (
 		<>
 			<header className="rate-overview-heading">
-				<h1>{ratingCopy.overviewTitle}</h1>
-				<span>{ranks.length} 个榜单</span>
+				<p>真实体验，从夯到拉锐评</p>
+				<span>共 {ranks.length} 个榜单</span>
 			</header>
 			{ranks.length > 0 && (
 				<nav className="rate-directory" aria-label={ratingCopy.directoryLabel}>
