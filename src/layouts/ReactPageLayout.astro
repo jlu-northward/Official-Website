@@ -10,9 +10,16 @@ interface Props {
 	description: string;
 	keywords?: string[];
 	clientPalette?: boolean;
+	pageClass: string;
 }
 
-const { title, description, keywords, clientPalette = false } = Astro.props;
+const {
+	title,
+	description,
+	keywords,
+	clientPalette = false,
+	pageClass,
+} = Astro.props;
 const canonical = new URL(
 	Astro.url.pathname,
 	Astro.site ?? "https://northward.zone",
@@ -53,7 +60,7 @@ const canonical = new URL(
 		<ThemeScript />
 	</head>
 	<body
-		class="tools-page min-w-[320px]"
+		class={`min-w-[320px] ${clientPalette ? "react-page-theme" : ""} ${pageClass}`}
 		data-client-palette={clientPalette ? "app" : undefined}
 	>
 		<slot />

@@ -43,7 +43,7 @@ function Shell({
 	mainClassName?: string;
 }) {
 	return (
-		<div className="community-shell">
+		<div className={`community-shell community-shell--${mode}`}>
 			<header className="community-header">
 				<a href="/" aria-label="返回官网">
 					<FiArrowLeft /> <span>向北</span>
@@ -89,29 +89,31 @@ function AccountCard({ title, path, icon: Icon }: (typeof accounts)[number]) {
 function OfficialPage() {
 	return (
 		<Shell mode="official" mainClassName="community-main--official">
-			<section className="community-hero community-hero--description">
-				<p>关注向北在各个平台的动态，认识更多同学</p>
-			</section>
-			<div className="community-list">
-				<article className="community-card account-card">
-					<img src="/brand/logo.png" alt="向北官网" />
-					<div className="account-card-copy">
-						<h2>向北官网</h2>
-						<p className="website-url">https://northward.zone</p>
-						<p>点击右侧按钮跳转官网</p>
-					</div>
-					<FiGlobe className="account-card-icon" aria-hidden="true" />
-					<a
-						className="community-icon-button"
-						href="/"
-						aria-label="跳转向北官网"
-					>
-						<FiExternalLink />
-					</a>
-				</article>
-				{accounts.map((item) => (
-					<AccountCard key={item.title} {...item} />
-				))}
+			<div className="community-page-content community-page-content--official">
+				<section className="community-hero community-hero--description">
+					<p>关注向北在各个平台的动态，认识更多同学</p>
+				</section>
+				<div className="community-list">
+					<article className="community-card account-card">
+						<img src="/brand/logo.png" alt="向北官网" />
+						<div className="account-card-copy">
+							<h2>向北官网</h2>
+							<p className="website-url">https://northward.zone</p>
+							<p>点击右侧按钮跳转官网</p>
+						</div>
+						<FiGlobe className="account-card-icon" aria-hidden="true" />
+						<a
+							className="community-icon-button"
+							href="/"
+							aria-label="跳转向北官网"
+						>
+							<FiExternalLink />
+						</a>
+					</article>
+					{accounts.map((item) => (
+						<AccountCard key={item.title} {...item} />
+					))}
+				</div>
 			</div>
 		</Shell>
 	);
@@ -121,7 +123,7 @@ function TutoringPage() {
 	const image = { src: "/community/xuebanjiajiao.jpg", alt: "学伴家教二维码" };
 	return (
 		<Shell mode="tutoring">
-			<section className="tutoring-page">
+			<section className="community-page-content community-page-content--tutoring tutoring-page">
 				<h1>学伴家教</h1>
 				<p className="tutoring-subtitle">吉大学子自研平台</p>
 				<ImagePreview images={[image]}>

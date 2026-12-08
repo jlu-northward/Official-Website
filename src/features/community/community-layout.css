@@ -1,0 +1,27 @@
+/* Page rhythm is owned by the page content wrapper, not by individual cards. */
+.community-page-content {
+	display: grid;
+	min-width: 0;
+}
+
+.community-page-content--official {
+	gap: var(--community-description-content-gap);
+}
+
+.community-page-content--clubs {
+	gap: 8px;
+}
+
+.community-page-content--tutoring {
+	gap: 0;
+}
+
+.community-page-content--club-detail {
+	gap: 0;
+}
+
+.community-page-content--official .community-hero--description,
+.community-page-content--clubs .club-list-hero {
+	margin: 0;
+	padding-bottom: 0;
+}
