@@ -1,0 +1,67 @@
+---
+import { siteConfig } from "../../config";
+
+interface Props {
+	current?: "index" | "detail";
+}
+
+const { current = "index" } = Astro.props;
+
+const navLinks = [
+	{ href: "/", label: "首页", desktopOnly: true },
+	{ href: "/tools/", label: "工具箱", desktopOnly: false },
+	{ href: "/square/", label: "广场", desktopOnly: false },
+	{ href: "/article/", label: "文章", desktopOnly: false, active: true },
+];
+---
+
+<header
+	class="fixed inset-x-0 top-3 z-50 px-3 embedded:hidden sm:top-4 sm:px-5"
+>
+	<nav
+		aria-label="主导航"
+		class="liquid-glass liquid-glass--deep liquid-glass--interactive mx-auto flex h-14 max-w-6xl items-center justify-between overflow-hidden whitespace-nowrap rounded-full border border-black/[0.06] px-3 dark:border-white/10"
+	>
+		<a
+			href="/"
+			data-easter-egg-logo
+			class="flex items-center gap-2 rounded-full px-2 py-1.5 outline-none focus-visible:ring-4 focus-visible:ring-sky-500/25"
+			aria-label="向北首页"
+		>
+			<img
+				src={`/${siteConfig.logo.src}`}
+				alt=""
+				class="h-8 w-8 rounded-[0.65rem] shadow-sm"
+			/>
+			<span class="text-[15px] font-semibold tracking-[-0.025em]">向北</span>
+		</a>
+		<div
+			class="flex items-center gap-0.5 text-[13px] font-medium text-neutral-600 md:gap-1 dark:text-neutral-300"
+		>
+			{
+				navLinks.map((link) => (
+					<a
+						href={link.href}
+						aria-current={
+							link.active && current === "index" ? "page" : undefined
+						}
+						class:list={[
+							"rounded-full px-2.5 py-2 outline-none transition-colors duration-300 hover:bg-black/[0.05] hover:text-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/30 md:px-4 dark:hover:bg-white/[0.07] dark:hover:text-white",
+							link.desktopOnly && "hidden md:block",
+							link.active &&
+								"bg-black/[0.05] font-semibold text-neutral-950 dark:bg-white/[0.09] dark:text-white",
+						]}
+					>
+						{link.label}
+					</a>
+				))
+			}
+		</div>
+		<a
+			href="/#download"
+			class="rounded-full bg-neutral-950 px-3.5 py-2 text-[13px] font-semibold text-white outline-none transition-transform duration-100 focus-visible:ring-4 focus-visible:ring-sky-500/25 active:scale-[0.97] sm:px-4 dark:bg-white dark:text-neutral-950"
+		>
+			下载 App
+		</a>
+	</nav>
+</header>

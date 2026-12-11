@@ -1,0 +1,470 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import ArticleHeader from "@components/sections/ArticleHeader.astro";
+import AmbientGlow from "@components/ui/AmbientGlow";
+import ArticleImageLightbox from "@components/ui/ArticleImageLightbox";
+import BackToTop from "@components/ui/BackToTop";
+import Layout from "@layouts/Layout.astro";
+import { formatArticleDate, type NormalizedAuthor } from "../lib/articles";
+
+interface NavArticle {
+	slug: string;
+	title: string;
+}
+
+interface Props {
+	title: string;
+	description: string;
+	publishedAt: Date;
+	updatedAt?: Date;
+	author: NormalizedAuthor;
+	cover?: ImageMetadata;
+	coverAlt?: string;
+	tags?: string[];
+	readingMinutes: number;
+	prevArticle?: NavArticle | null;
+	nextArticle?: NavArticle | null;
+}
+
+const {
+	title,
+	description,
+	publishedAt,
+	updatedAt,
+	author,
+	cover,
+	coverAlt,
+	tags = [],
+	readingMinutes,
+	prevArticle,
+	nextArticle,
+} = Astro.props;
+
+const formattedPublishedAt = formatArticleDate(publishedAt);
+const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
+---
+
+<Layout
+	title={`${title} · 向北`}
+	description={description}
+	keywords={["向北", "向北App", "吉林大学", ...tags]}
+	ogType="article"
+	publishedTime={publishedAt.toISOString()}
+	shareImage={cover?.src}
+	shareImageAlt={coverAlt ?? title}
+	compactFooter={true}
+>
+	<AmbientGlow />
+	<ArticleHeader current="detail" />
+
+	<main
+		id="main-content"
+		data-article-content
+		class="relative z-10 mx-auto min-h-screen max-w-3xl px-5 pb-20 pt-28 sm:pt-36"
+	>
+		<div class="animate-fade-up">
+			<a
+				href="/article/"
+				class="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-white/60 px-3.5 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-white hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:border-white/10 dark:bg-white/[0.05] dark:text-neutral-300 dark:hover:bg-white/[0.1] dark:hover:text-white"
+			>
+				<span aria-hidden="true">←</span>
+				<span>返回全部文章</span>
+			</a>
+
+			{
+				tags.length > 0 && (
+					<div class="mt-6 flex flex-wrap gap-2">
+						{tags.map((tag) => (
+							<span class="rounded-full bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
+								{tag}
+							</span>
+						))}
+					</div>
+				)
+			}
+
+			<h1
+				class="mt-5 text-balance text-3xl font-semibold leading-[1.15] tracking-[-0.035em] text-neutral-950 sm:text-5xl sm:leading-[1.12] dark:text-white"
+			>
+				{title}
+			</h1>
+
+			<p
+				class="mt-5 text-base leading-7 text-neutral-600 sm:text-lg sm:leading-8 dark:text-neutral-300"
+			>
+				{description}
+			</p>
+
+			<div
+				class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-black/[0.07] py-4 text-sm text-neutral-600 dark:border-white/[0.08] dark:text-neutral-400"
+			>
+				{
+					author.url ? (
+						<a
+							href={author.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="group -ml-1 inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 outline-none transition-colors hover:bg-sky-500/10 hover:text-sky-600 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:bg-sky-400/15 dark:hover:text-sky-300"
+						>
+							{author.avatar ? (
+								<img
+									src={author.avatar}
+									alt={author.name}
+									class="h-7 w-7 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15"
+								/>
+							) : (
+								<span
+									class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-700 dark:bg-sky-400/20 dark:text-sky-300"
+									aria-hidden="true"
+								>
+									{author.name.slice(0, 1)}
+								</span>
+							)}
+							<span class="font-medium text-neutral-900 transition-colors group-hover:text-sky-600 dark:text-neutral-100 dark:group-hover:text-sky-300">
+								{author.name}
+							</span>
+							{author.role && (
+								<span class="text-xs text-neutral-500 dark:text-neutral-400">
+									· {author.role}
+								</span>
+							)}
+							<span
+								class="text-xs text-neutral-400 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-sky-600 dark:text-neutral-500 dark:group-hover:text-sky-300"
+								aria-hidden="true"
+							>
+								↗
+							</span>
+						</a>
+					) : (
+						<div class="flex items-center gap-2">
+							{author.avatar ? (
+								<img
+									src={author.avatar}
+									alt={author.name}
+									class="h-7 w-7 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15"
+								/>
+							) : (
+								<span
+									class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-700 dark:bg-sky-400/20 dark:text-sky-300"
+									aria-hidden="true"
+								>
+									{author.name.slice(0, 1)}
+								</span>
+							)}
+							<span class="font-medium text-neutral-900 dark:text-neutral-100">
+								{author.name}
+							</span>
+							{author.role && (
+								<span class="text-xs text-neutral-500 dark:text-neutral-400">
+									· {author.role}
+								</span>
+							)}
+						</div>
+					)
+				}
+				<span class="text-neutral-300 dark:text-neutral-700" aria-hidden="true">
+					/
+				</span>
+				<time datetime={publishedAt.toISOString()}>{formattedPublishedAt}</time>
+				{
+					formattedUpdatedAt && (
+						<>
+							<span
+								class="text-neutral-300 dark:text-neutral-700"
+								aria-hidden="true"
+							>
+								/
+							</span>
+							<span>更新于 {formattedUpdatedAt}</span>
+						</>
+					)
+				}
+				<span class="text-neutral-300 dark:text-neutral-700" aria-hidden="true">
+					/
+				</span>
+				<span>约 {readingMinutes} 分钟阅读</span>
+			</div>
+		</div>
+
+		{
+			cover && (
+				<figure
+					data-article-zoomable
+					class="animate-fade-up animate-fade-up-1 mt-8 sm:mt-10"
+				>
+					<div class="overflow-hidden rounded-[1.5rem] border border-black/[0.06] bg-white/50 shadow-[0_18px_50px_rgba(15,23,42,0.08)] dark:border-white/[0.08] dark:bg-white/[0.03]">
+						<Image
+							src={cover}
+							alt={coverAlt ?? title}
+							class="h-auto w-full object-cover"
+							loading="eager"
+						/>
+					</div>
+					{coverAlt && (
+						<figcaption class="mt-3 text-center text-xs leading-5 text-neutral-500 dark:text-neutral-400">
+							{coverAlt}
+						</figcaption>
+					)}
+				</figure>
+			)
+		}
+
+		<article
+			class="animate-fade-up animate-fade-up-2 article-prose prose prose-neutral mt-10 max-w-none dark:prose-invert sm:mt-12"
+		>
+			<slot />
+		</article>
+
+		{
+			(prevArticle || nextArticle) && (
+				<nav
+					aria-label="文章导航"
+					class="mt-14 grid gap-4 border-t border-black/[0.08] pt-8 sm:grid-cols-2 dark:border-white/[0.1]"
+				>
+					{prevArticle ? (
+						<a
+							href={`/article/${prevArticle.slug}/`}
+							class="liquid-glass liquid-glass--thin card-lift rounded-2xl border border-black/[0.06] p-5 text-left dark:border-white/[0.08]"
+						>
+							<span class="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+								← 上一篇
+							</span>
+							<span class="mt-1.5 block font-semibold text-neutral-950 dark:text-white">
+								{prevArticle.title}
+							</span>
+						</a>
+					) : (
+						<div />
+					)}
+					{nextArticle && (
+						<a
+							href={`/article/${nextArticle.slug}/`}
+							class="liquid-glass liquid-glass--thin card-lift rounded-2xl border border-black/[0.06] p-5 text-right dark:border-white/[0.08]"
+						>
+							<span class="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+								下一篇 →
+							</span>
+							<span class="mt-1.5 block font-semibold text-neutral-950 dark:text-white">
+								{nextArticle.title}
+							</span>
+						</a>
+					)}
+				</nav>
+			)
+		}
+	</main>
+
+	<ArticleImageLightbox client:load />
+	<BackToTop client:load />
+</Layout>
+
+<script>
+	document
+		.querySelectorAll<HTMLAnchorElement>(".article-prose a[href]")
+		.forEach((link) => {
+			const href = link.getAttribute("href");
+			if (!href || href.startsWith("#")) return;
+			link.setAttribute("target", "_blank");
+			link.setAttribute("rel", "noopener noreferrer");
+		});
+</script>
+
+<style is:global>
+	.article-prose {
+		--tw-prose-headings: theme(colors.neutral.950);
+		--tw-prose-links: theme(colors.sky.600);
+		--tw-prose-bold: theme(colors.neutral.950);
+		--tw-prose-invert-headings: theme(colors.white);
+		--tw-prose-invert-links: theme(colors.sky.400);
+		--tw-prose-invert-bold: theme(colors.white);
+	}
+
+	.article-prose p,
+	.article-prose li {
+		font-size: 1.03125rem;
+		line-height: 1.9;
+		color: theme(colors.neutral.700);
+	}
+
+	.dark .article-prose p,
+	.dark .article-prose li {
+		color: theme(colors.neutral.300);
+	}
+
+	.article-prose h2 {
+		margin-top: 2.6em;
+		margin-bottom: 0.9em;
+		font-size: 1.5rem;
+		font-weight: 600;
+		letter-spacing: -0.025em;
+	}
+
+	.article-prose h3 {
+		margin-top: 2em;
+		margin-bottom: 0.7em;
+		font-size: 1.2rem;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+	}
+
+	.article-prose a {
+		text-decoration: none;
+		color: theme(colors.sky.600);
+		font-weight: 500;
+		background-color: rgba(14, 165, 233, 0.09);
+		border-radius: 0.4rem;
+		padding: 0.08em 0.42em;
+		margin: 0 0.06em;
+		transition:
+			background-color 180ms ease,
+			color 180ms ease;
+	}
+
+	.article-prose a:hover {
+		background-color: rgba(14, 165, 233, 0.17);
+		color: theme(colors.sky.700);
+	}
+
+	.dark .article-prose a {
+		color: theme(colors.sky.400);
+		background-color: rgba(56, 189, 248, 0.13);
+	}
+
+	.dark .article-prose a:hover {
+		background-color: rgba(56, 189, 248, 0.22);
+		color: theme(colors.sky.300);
+	}
+
+	.article-prose a[target="_blank"]::after {
+		content: " ↗";
+		font-size: 0.78em;
+		opacity: 0.65;
+		vertical-align: 0.05em;
+		transition: opacity 180ms ease;
+	}
+
+	.article-prose a[target="_blank"]:hover::after {
+		opacity: 0.95;
+	}
+
+	.article-prose :not(pre) > code::before,
+	.article-prose :not(pre) > code::after {
+		content: none;
+	}
+
+	.article-prose :not(pre) > code {
+		border-radius: 0.375rem;
+		background-color: rgba(15, 23, 42, 0.06);
+		padding: 0.14em 0.4em;
+		font-size: 0.875em;
+		font-weight: 500;
+		color: theme(colors.neutral.800);
+	}
+
+	.dark .article-prose :not(pre) > code {
+		background-color: rgba(255, 255, 255, 0.1);
+		color: theme(colors.neutral.200);
+	}
+
+	.article-prose blockquote {
+		border-left-width: 3px;
+		border-left-color: theme(colors.sky.500);
+		background-color: rgba(14, 165, 233, 0.06);
+		border-radius: 0 1rem 1rem 0;
+		padding: 0.9rem 1.25rem;
+		font-style: normal;
+		color: theme(colors.neutral.800);
+	}
+
+	.dark .article-prose blockquote {
+		background-color: rgba(56, 189, 248, 0.08);
+		color: theme(colors.neutral.200);
+	}
+
+	.article-prose blockquote p:first-child {
+		margin-top: 0;
+	}
+
+	.article-prose blockquote p:last-child {
+		margin-bottom: 0;
+	}
+
+	.article-prose hr {
+		margin-top: 2.75rem;
+		margin-bottom: 2.75rem;
+		border-color: rgba(0, 0, 0, 0.08);
+	}
+
+	.dark .article-prose hr {
+		border-color: rgba(255, 255, 255, 0.1);
+	}
+
+	.article-prose img {
+		margin: 2rem auto 0.75rem;
+		max-height: 72vh;
+		width: auto;
+		max-width: 100%;
+		cursor: zoom-in;
+		border-radius: 1.25rem;
+		border: 1px solid rgba(0, 0, 0, 0.06);
+		box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+		object-fit: contain;
+		transition:
+			transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	[data-article-zoomable] img {
+		cursor: zoom-in;
+	}
+
+	.article-prose img:hover {
+		box-shadow: 0 22px 55px rgba(15, 23, 42, 0.14);
+	}
+
+	/* 同一段落内连续两张及以上的图片自动并排展示 */
+	.article-prose p:has(> img + img) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
+		align-items: start;
+		margin: 2rem 0 0.75rem;
+	}
+
+	@media (min-width: 640px) {
+		.article-prose p:has(> img + img) {
+			gap: 1rem;
+		}
+	}
+
+	.article-prose p:has(> img + img) img {
+		margin: 0;
+		width: 100%;
+		max-height: 62vh;
+		object-fit: contain;
+	}
+
+	.dark .article-prose img {
+		border-color: rgba(255, 255, 255, 0.1);
+		box-shadow: 0 20px 55px rgba(0, 0, 0, 0.35);
+	}
+
+	/* 图片紧接的单行斜体段落自动作为居中图注 */
+	.article-prose p:has(> img) + p:has(> em:only-child) {
+		margin-top: 0.35rem;
+		margin-bottom: 2rem;
+		text-align: center;
+		font-size: 0.8125rem;
+		line-height: 1.5;
+		color: theme(colors.neutral.500);
+	}
+
+	.dark .article-prose p:has(> img) + p:has(> em:only-child) {
+		color: theme(colors.neutral.400);
+	}
+
+	.article-prose p:has(> img) + p:has(> em:only-child) em {
+		font-style: normal;
+	}
+</style>

@@ -17,4 +17,20 @@ export default defineConfig({
 				),
 		}),
 	],
+	vite: {
+		resolve: {
+			dedupe: ["react", "react-dom"],
+		},
+		optimizeDeps: {
+			include: [
+				"react",
+				"react-dom",
+				"react-dom/client",
+				"framer-motion",
+				"react-icons/fa",
+				"react-icons/fi",
+				"react-icons/ri",
+			],
+		},
+	},
 });

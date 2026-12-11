@@ -97,6 +97,7 @@ const navLinks = [
 	{ href: "#features", label: "功能" },
 	{ href: "/tools/", label: "工具箱", mobile: true },
 	{ href: "/square/", label: "广场", mobile: true },
+	{ href: "/article/", label: "文章", mobile: true },
 	{ href: "#story", label: "关于我们" },
 ];
 

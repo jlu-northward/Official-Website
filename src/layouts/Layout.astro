@@ -13,6 +13,7 @@ interface Props {
 	description?: string;
 	keywords?: string[];
 	showFooter?: boolean;
+	compactFooter?: boolean;
 	canonical?: string;
 	shareImage?: string;
 	shareImageAlt?: string;
@@ -28,6 +29,7 @@ const {
 	description,
 	keywords,
 	showFooter = true,
+	compactFooter = false,
 	canonical,
 	shareImage,
 	shareImageAlt,
@@ -137,7 +139,7 @@ const shareImageType = {
 		{
 			showFooter && (
 				<div class="relative z-10 embedded:hidden">
-					<Footer client:load />
+					<Footer compact={compactFooter} client:load />
 				</div>
 			)
 		}

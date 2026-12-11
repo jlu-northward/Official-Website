@@ -1,0 +1,57 @@
+---
+import { render } from "astro:content";
+import ArticleLayout from "@layouts/ArticleLayout.astro";
+import {
+	estimateReadingMinutes,
+	getPublishedArticles,
+	normalizeAuthor,
+	type ArticleEntry,
+} from "../../lib/articles";
+
+export async function getStaticPaths() {
+	const articles = await getPublishedArticles();
+	return articles.map((entry, index) => {
+		const prevEntry = index < articles.length - 1 ? articles[index + 1] : null;
+		const nextEntry = index > 0 ? articles[index - 1] : null;
+		return {
+			params: { slug: entry.id },
+			props: {
+				entry,
+				prevArticle: prevEntry
+					? { slug: prevEntry.id, title: prevEntry.data.title }
+					: null,
+				nextArticle: nextEntry
+					? { slug: nextEntry.id, title: nextEntry.data.title }
+					: null,
+			},
+		};
+	});
+}
+
+interface Props {
+	entry: ArticleEntry;
+	prevArticle: { slug: string; title: string } | null;
+	nextArticle: { slug: string; title: string } | null;
+}
+
+const { entry, prevArticle, nextArticle } = Astro.props;
+const { Content } = await render(entry);
+const author = normalizeAuthor(entry.data.author);
+const readingMinutes = estimateReadingMinutes(entry.body);
+---
+
+<ArticleLayout
+	title={entry.data.title}
+	description={entry.data.description}
+	publishedAt={entry.data.publishedAt}
+	updatedAt={entry.data.updatedAt}
+	author={author}
+	cover={entry.data.cover}
+	coverAlt={entry.data.coverAlt}
+	tags={entry.data.tags}
+	readingMinutes={readingMinutes}
+	prevArticle={prevArticle}
+	nextArticle={nextArticle}
+>
+	<Content />
+</ArticleLayout>
