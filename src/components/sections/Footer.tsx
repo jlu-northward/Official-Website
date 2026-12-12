@@ -23,9 +23,11 @@ const Footer = ({ compact = false }: FooterProps) => {
 
 	return (
 		<footer
-			className={`liquid-glass liquid-glass--thin rounded-t-[2.5rem] border-x-0 border-b-0 border-t border-black/[0.06] px-5 sm:rounded-t-[3.5rem] dark:border-white/[0.08] ${
-				compact ? "py-6" : "py-10"
-			}`}
+			className={
+				compact
+					? "border-t border-black/[0.06] bg-transparent px-5 py-6 dark:border-white/[0.08]"
+					: "liquid-glass liquid-glass--thin rounded-t-[2.5rem] border-x-0 border-b-0 border-t border-black/[0.06] px-5 py-10 sm:rounded-t-[3.5rem] dark:border-white/[0.08]"
+			}
 		>
 			<div className="mx-auto max-w-6xl">
 				{!compact && (

@@ -14,6 +14,7 @@ interface Props {
 	keywords?: string[];
 	showFooter?: boolean;
 	compactFooter?: boolean;
+	bodyClass?: string;
 	canonical?: string;
 	shareImage?: string;
 	shareImageAlt?: string;
@@ -30,6 +31,7 @@ const {
 	keywords,
 	showFooter = true,
 	compactFooter = false,
+	bodyClass = "",
 	canonical,
 	shareImage,
 	shareImageAlt,
@@ -131,7 +133,7 @@ const shareImageType = {
 		<ThemeScript />
 	</head>
 	<body
-		class="bg-[#f5f5f7] text-neutral-950 antialiased selection:bg-sky-200 selection:text-sky-950 dark:bg-[#09090b] dark:text-white dark:selection:bg-sky-700 dark:selection:text-white"
+		class={`bg-[#f5f5f7] text-neutral-950 antialiased selection:bg-sky-200 selection:text-sky-950 dark:bg-[#09090b] dark:text-white dark:selection:bg-sky-700 dark:selection:text-white ${bodyClass}`}
 	>
 		<WeChatGuide openOnLoad={wechatGuideOpenOnLoad} client:load />
 		<EasterEggToast client:load />

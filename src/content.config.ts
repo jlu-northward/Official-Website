@@ -11,7 +11,7 @@ const articles = defineCollection({
 	schema: ({ image }) =>
 		z.object({
 			title: z.string().min(1),
-			description: z.string().min(1),
+			description: z.string().optional(),
 			publishedAt: z.coerce.date(),
 			updatedAt: z.coerce.date().optional(),
 			author: z.union([

@@ -3,6 +3,7 @@ import { render } from "astro:content";
 import ArticleLayout from "@layouts/ArticleLayout.astro";
 import {
 	estimateReadingMinutes,
+	extractArticleSummary,
 	getPublishedArticles,
 	normalizeAuthor,
 	type ArticleEntry,
@@ -38,11 +39,14 @@ const { entry, prevArticle, nextArticle } = Astro.props;
 const { Content } = await render(entry);
 const author = normalizeAuthor(entry.data.author);
 const readingMinutes = estimateReadingMinutes(entry.body);
+const seoDescription =
+	entry.data.description ?? extractArticleSummary(entry.body);
 ---
 
 <ArticleLayout
 	title={entry.data.title}
 	description={entry.data.description}
+	seoDescription={seoDescription}
 	publishedAt={entry.data.publishedAt}
 	updatedAt={entry.data.updatedAt}
 	author={author}

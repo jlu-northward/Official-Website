@@ -65,6 +65,14 @@ function getTouchDistance(touches: React.TouchList) {
 	return Math.hypot(dx, dy);
 }
 
+function collectZoomableImages(container: Element) {
+	return Array.from(
+		container.querySelectorAll<HTMLImageElement>(
+			"[data-article-zoomable] img, .article-prose img",
+		),
+	).filter((img) => !img.hasAttribute("data-no-zoom"));
+}
+
 const ArticleImageLightbox = () => {
 	const [items, setItems] = useState<ZoomableImageItem[]>([]);
 	const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -132,55 +140,72 @@ const ArticleImageLightbox = () => {
 		const container = document.querySelector("[data-article-content]");
 		if (!container) return;
 
-		const imgElements = Array.from(
-			container.querySelectorAll<HTMLImageElement>(
-				"[data-article-zoomable] img, .article-prose img",
-			),
-		).filter((img) => !img.hasAttribute("data-no-zoom"));
-
-		if (imgElements.length === 0) return;
-
-		const collected: ZoomableImageItem[] = imgElements.map((img) => ({
-			src: img.currentSrc || img.src,
-			alt: img.alt || "",
-			caption: getCaptionForImage(img),
-		}));
-		setItems(collected);
-
-		const cleanups = imgElements.map((img, idx) => {
-			const onClick = (event: MouseEvent) => {
-				event.preventDefault();
-				// Refresh src in case responsive srcset resolved after initial mount.
-				setItems((prev) =>
-					prev.map((item, itemIdx) =>
-						itemIdx === idx
-							? { ...item, src: img.currentSrc || img.src }
-							: item,
-					),
-				);
-				setActiveIndex(idx);
-				resetTransform();
-			};
-			const onKeyDown = (event: KeyboardEvent) => {
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					setActiveIndex(idx);
-					resetTransform();
+		const syncAccessibilityAttrs = () => {
+			for (const img of collectZoomableImages(container)) {
+				if (!img.hasAttribute("tabindex")) {
+					img.setAttribute("tabindex", "0");
+					img.setAttribute("role", "button");
+					img.setAttribute(
+						"aria-label",
+						`放大查看图片：${img.alt || "文章插图"}`,
+					);
 				}
-			};
-			img.setAttribute("tabindex", "0");
-			img.setAttribute("role", "button");
-			img.setAttribute("aria-label", `放大查看图片：${img.alt || "文章插图"}`);
-			img.addEventListener("click", onClick);
-			img.addEventListener("keydown", onKeyDown);
-			return () => {
-				img.removeEventListener("click", onClick);
-				img.removeEventListener("keydown", onKeyDown);
-			};
-		});
+			}
+		};
 
+		syncAccessibilityAttrs();
+
+		const openFromImage = (targetImg: HTMLImageElement) => {
+			const imgs = collectZoomableImages(container);
+			const idx = imgs.indexOf(targetImg);
+			if (idx === -1) return;
+			setItems(
+				imgs.map((img) => ({
+					src: img.currentSrc || img.src,
+					alt: img.alt || "",
+					caption: getCaptionForImage(img),
+				})),
+			);
+			setActiveIndex(idx);
+			resetTransform();
+		};
+
+		const onClick = (event: Event) => {
+			const target = event.target as HTMLElement | null;
+			const img = target?.closest<HTMLImageElement>(
+				"[data-article-zoomable] img, .article-prose img",
+			);
+			if (
+				!img ||
+				img.hasAttribute("data-no-zoom") ||
+				!container.contains(img)
+			) {
+				return;
+			}
+			event.preventDefault();
+			openFromImage(img);
+		};
+
+		const onKeyDown = (event: Event) => {
+			const kbEvent = event as KeyboardEvent;
+			if (kbEvent.key !== "Enter" && kbEvent.key !== " ") return;
+			const target = kbEvent.target as HTMLElement | null;
+			if (
+				!(target instanceof HTMLImageElement) ||
+				target.hasAttribute("data-no-zoom") ||
+				!target.matches("[data-article-zoomable] img, .article-prose img")
+			) {
+				return;
+			}
+			kbEvent.preventDefault();
+			openFromImage(target);
+		};
+
+		container.addEventListener("click", onClick);
+		container.addEventListener("keydown", onKeyDown);
 		return () => {
-			cleanups.forEach((fn) => fn());
+			container.removeEventListener("click", onClick);
+			container.removeEventListener("keydown", onKeyDown);
 		};
 	}, [resetTransform]);
 
@@ -412,41 +437,46 @@ const ArticleImageLightbox = () => {
 							</button>
 						)}
 
-						<motion.img
+						<motion.div
 							key={currentItem.src}
-							src={currentItem.src}
-							alt={currentItem.alt}
 							initial={{ opacity: 0, scale: 0.96 }}
 							animate={{ opacity: 1, scale: 1 }}
 							transition={springSnappy}
-							draggable={false}
-							onClick={(event) => event.stopPropagation()}
-							onDoubleClick={(event) => {
-								event.stopPropagation();
-								if (scale > 1) {
-									resetTransform();
-								} else {
-									applyScale(2);
-								}
-							}}
-							onPointerDown={handlePointerDown}
-							onPointerMove={handlePointerMove}
-							onPointerUp={handlePointerUp}
-							onPointerCancel={handlePointerUp}
-							style={{
-								transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
-								transition: isDragging
-									? "none"
-									: "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
-							}}
-							className={`max-h-[78vh] max-w-[92vw] rounded-xl object-contain shadow-2xl ${
-								scale > 1
-									? isDragging
-										? "cursor-grabbing"
-										: "cursor-grab"
-									: "cursor-zoom-in"
-							}`}
-						/>
+							className="flex items-center justify-center"
+						>
+							<img
+								src={currentItem.src}
+								alt={currentItem.alt}
+								draggable={false}
+								onClick={(event) => event.stopPropagation()}
+								onDoubleClick={(event) => {
+									event.stopPropagation();
+									if (scale > 1) {
+										resetTransform();
+									} else {
+										applyScale(2);
+									}
+								}}
+								onPointerDown={handlePointerDown}
+								onPointerMove={handlePointerMove}
+								onPointerUp={handlePointerUp}
+								onPointerCancel={handlePointerUp}
+								style={{
+									transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+									transformOrigin: "center center",
+									transition: isDragging
+										? "none"
+										: "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
+								}}
+								className={`max-h-[78vh] max-w-[92vw] rounded-lg object-contain shadow-2xl ${
+									scale > 1
+										? isDragging
+											? "cursor-grabbing"
+											: "cursor-grab"
+										: "cursor-zoom-in"
+								}`}
+							/>
+						</motion.div>
 
 						{items.length > 1 && (
 							<button
