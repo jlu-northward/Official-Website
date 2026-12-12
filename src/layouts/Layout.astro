@@ -136,12 +136,12 @@ const shareImageType = {
 		class={`bg-[#f5f5f7] text-neutral-950 antialiased selection:bg-sky-200 selection:text-sky-950 dark:bg-[#09090b] dark:text-white dark:selection:bg-sky-700 dark:selection:text-white ${bodyClass}`}
 	>
 		<WeChatGuide openOnLoad={wechatGuideOpenOnLoad} client:load />
-		<EasterEggToast client:load />
+		<EasterEggToast client:idle />
 		<slot />
 		{
 			showFooter && (
 				<div class="relative z-10 embedded:hidden">
-					<Footer compact={compactFooter} client:load />
+					<Footer compact={compactFooter} client:idle />
 				</div>
 			)
 		}

@@ -1,5 +1,5 @@
 ---
-import { siteConfig } from "../../config";
+import { appInfo } from "../../config/appInfo";
 
 interface Props {
 	current?: "index" | "detail";
@@ -25,11 +25,12 @@ const navLinks = [
 		<a
 			href="/"
 			data-easter-egg-logo
+			data-astro-prefetch="hover"
 			class="flex items-center gap-2 rounded-full px-2 py-1.5 outline-none focus-visible:ring-4 focus-visible:ring-sky-500/25"
 			aria-label="向北首页"
 		>
 			<img
-				src={`/${siteConfig.logo.src}`}
+				src={`/${appInfo.logo.src}`}
 				alt=""
 				class="h-8 w-8 rounded-[0.65rem] shadow-sm"
 			/>
@@ -42,6 +43,7 @@ const navLinks = [
 				navLinks.map((link) => (
 					<a
 						href={link.href}
+						data-astro-prefetch="hover"
 						aria-current={
 							link.active && current === "index" ? "page" : undefined
 						}

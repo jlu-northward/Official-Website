@@ -7,6 +7,9 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
 	site: "https://northward.zone",
 	adapter: node({ mode: "standalone" }),
+	prefetch: {
+		defaultStrategy: "hover",
+	},
 	integrations: [
 		tailwind({ applyBaseStyles: false }),
 		react(),
@@ -29,7 +32,6 @@ export default defineConfig({
 				"framer-motion",
 				"react-icons/fa",
 				"react-icons/fi",
-				"react-icons/ri",
 			],
 		},
 	},

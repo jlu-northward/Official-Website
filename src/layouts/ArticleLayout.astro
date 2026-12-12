@@ -71,9 +71,10 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 		data-article-content
 		class="relative z-10 mx-auto min-h-screen max-w-[45rem] px-5 pb-20 pt-24 sm:pt-32"
 	>
-		<div class="animate-fade-up mb-6">
+		<div class="mb-6">
 			<a
 				href="/article/"
+				data-astro-prefetch="hover"
 				class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:text-zinc-400 dark:hover:text-zinc-100"
 			>
 				<span aria-hidden="true">←</span>
@@ -81,7 +82,7 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 			</a>
 		</div>
 
-		<header class="animate-fade-up">
+		<header>
 			{
 				tags.length > 0 && (
 					<div class="mb-4 flex flex-wrap gap-2">
@@ -222,10 +223,7 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 
 		{
 			cover && (
-				<figure
-					data-article-zoomable
-					class="animate-fade-up animate-fade-up-1 mt-8 sm:mt-9"
-				>
+				<figure data-article-zoomable class="mt-8 sm:mt-9">
 					<div class="overflow-hidden rounded-lg border border-black/[0.06] bg-white/40 dark:border-white/[0.08] dark:bg-zinc-950/40">
 						<Image
 							src={cover}
@@ -244,7 +242,7 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 		}
 
 		<article
-			class="animate-fade-up animate-fade-up-2 article-prose prose prose-neutral mt-8 max-w-none dark:prose-invert sm:mt-10"
+			class="article-prose prose prose-neutral mt-8 max-w-none dark:prose-invert sm:mt-10"
 		>
 			<slot />
 		</article>
@@ -258,6 +256,7 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 					{prevArticle ? (
 						<a
 							href={`/article/${prevArticle.slug}/`}
+							data-astro-prefetch="hover"
 							class="rounded-xl border border-black/[0.07] p-4 text-left transition-colors hover:bg-black/[0.025] dark:border-white/[0.08] dark:hover:bg-white/[0.03]"
 						>
 							<span class="text-xs font-medium text-neutral-500 dark:text-zinc-400">
@@ -273,6 +272,7 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 					{nextArticle && (
 						<a
 							href={`/article/${nextArticle.slug}/`}
+							data-astro-prefetch="hover"
 							class="rounded-xl border border-black/[0.07] p-4 text-right transition-colors hover:bg-black/[0.025] dark:border-white/[0.08] dark:hover:bg-white/[0.03]"
 						>
 							<span class="text-xs font-medium text-neutral-500 dark:text-zinc-400">
@@ -288,8 +288,8 @@ const formattedUpdatedAt = updatedAt ? formatArticleDate(updatedAt) : null;
 		}
 	</main>
 
-	<ArticleImageLightbox client:load />
-	<BackToTop client:load />
+	<ArticleImageLightbox client:idle />
+	<BackToTop client:idle />
 </Layout>
 
 <script>

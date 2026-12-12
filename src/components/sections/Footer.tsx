@@ -1,4 +1,4 @@
-import { siteConfig } from "config";
+import { appInfo } from "config/appInfo";
 import { fadeTransition, popIn, springSnappy } from "config/motion";
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useState } from "react";
@@ -36,6 +36,7 @@ const Footer = ({ compact = false }: FooterProps) => {
 							<a
 								href="/"
 								data-easter-egg-logo
+								data-astro-prefetch="hover"
 								className="inline-flex items-center gap-3.5 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-sky-500/25"
 							>
 								<img
@@ -44,7 +45,7 @@ const Footer = ({ compact = false }: FooterProps) => {
 									className="h-14 w-14 rounded-3xl shadow-sm"
 								/>
 								<span className="text-3xl font-semibold tracking-[-0.03em] text-neutral-950 dark:text-white">
-									{siteConfig.title}
+									{appInfo.title}
 								</span>
 							</a>
 							<p className="mt-3 max-w-lg text-sm leading-6 text-neutral-500 dark:text-neutral-400">
@@ -89,17 +90,18 @@ const Footer = ({ compact = false }: FooterProps) => {
 							向北App © {new Date().getFullYear()} All rights reserved.
 						</span>
 						<a
-							href={siteConfig.icp.url}
+							href={appInfo.icp.url}
 							target="_blank"
 							rel="noopener noreferrer"
 							className="rounded-md outline-none transition-colors duration-300 hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:text-neutral-200"
 						>
-							{siteConfig.icp.number}
+							{appInfo.icp.number}
 						</a>
 					</div>
 					<div className="flex flex-wrap items-center gap-5">
 						<a
 							href="/tools/"
+							data-astro-prefetch="hover"
 							className="inline-flex items-center gap-1.5 rounded-md outline-none transition-colors duration-300 hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:text-neutral-200"
 						>
 							<FiGrid className="h-3.5 w-3.5" />
@@ -107,6 +109,7 @@ const Footer = ({ compact = false }: FooterProps) => {
 						</a>
 						<a
 							href="/square/"
+							data-astro-prefetch="hover"
 							className="inline-flex items-center gap-1.5 rounded-md outline-none transition-colors duration-300 hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:text-neutral-200"
 						>
 							<FiCompass className="h-3.5 w-3.5" />
@@ -114,6 +117,7 @@ const Footer = ({ compact = false }: FooterProps) => {
 						</a>
 						<a
 							href="/article/"
+							data-astro-prefetch="hover"
 							className="inline-flex items-center gap-1.5 rounded-md outline-none transition-colors duration-300 hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:text-neutral-200"
 						>
 							<FiBookOpen className="h-3.5 w-3.5" />
@@ -121,6 +125,7 @@ const Footer = ({ compact = false }: FooterProps) => {
 						</a>
 						<a
 							href="/privacy/"
+							data-astro-prefetch="hover"
 							className="inline-flex items-center gap-1.5 rounded-md outline-none transition-colors duration-300 hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:text-neutral-200"
 						>
 							<FiShield className="h-3.5 w-3.5" />
@@ -128,6 +133,7 @@ const Footer = ({ compact = false }: FooterProps) => {
 						</a>
 						<a
 							href="/terms/"
+							data-astro-prefetch="hover"
 							className="inline-flex items-center gap-1.5 rounded-md outline-none transition-colors duration-300 hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/30 dark:hover:text-neutral-200"
 						>
 							<FiFileText className="h-3.5 w-3.5" />

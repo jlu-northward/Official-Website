@@ -707,6 +707,9 @@ const LandingPage = ({
 							<a
 								key={link.href}
 								href={link.href}
+								data-astro-prefetch={
+									link.href.startsWith("/") ? "hover" : undefined
+								}
 								className={cn(
 									"rounded-full px-2.5 py-2 outline-none transition-colors duration-300 hover:bg-black/[0.05] hover:text-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/30 md:px-4 dark:hover:bg-white/[0.07] dark:hover:text-white",
 									!link.mobile && "hidden md:block",
