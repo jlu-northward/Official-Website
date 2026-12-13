@@ -1,4 +1,4 @@
-import { FiArrowLeft } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight } from "react-icons/fi";
 import {
 	FaGraduationCap,
 	FaToolbox,
@@ -131,6 +131,24 @@ export default function SquarePage() {
 						);
 					})}
 				</nav>
+				{squareContent.yearlyReport.enabled && (
+					<a
+						href={squareContent.yearlyReport.href}
+						className="square-yearly-report"
+					>
+						<span className="square-yearly-report-copy">
+							<strong>{squareContent.yearlyReport.title}</strong>
+							<span>{squareContent.yearlyReport.description}</span>
+						</span>
+						<span className="square-yearly-report-action">
+							{squareContent.yearlyReport.action}
+							<FiArrowRight
+								className="square-yearly-report-arrow"
+								aria-hidden="true"
+							/>
+						</span>
+					</a>
+				)}
 				<div className="square-upcoming" aria-hidden="true">
 					{[0, 1, 2].map((row) => (
 						<div className="square-upcoming-card" key={row}>
