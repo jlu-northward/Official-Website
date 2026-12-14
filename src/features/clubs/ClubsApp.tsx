@@ -1,3 +1,4 @@
+import { subscribeHostAuth } from "../../lib/host-bridge";
 import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import FailurePage from "../../components/ui/FailurePage";
 import RequestError from "../../components/ui/RequestError";
@@ -224,11 +225,6 @@ function ClubsAppContent() {
 			clearTimeout(idleTimer);
 		};
 	}, [view]);
-	const clubImages = selected
-		? [selected.profileBackgroundUrl, selected.logoUrl]
-				.filter((url): url is string => Boolean(url))
-				.filter((url, index, values) => values.indexOf(url) === index)
-		: [];
 	const selectedImageIsDefault = isDefaultClubBackground(
 		selected?.profileBackgroundUrl,
 	);
@@ -303,12 +299,12 @@ function ClubsAppContent() {
 				});
 		};
 		const onAuthChanged = () => initialize();
-		window.addEventListener("northwardAuthChanged", onAuthChanged);
+		const stopAuth = subscribeHostAuth(onAuthChanged);
 		initialize();
 		return () => {
 			active = false;
 			window.removeEventListener("popstate", onPopState);
-			window.removeEventListener("northwardAuthChanged", onAuthChanged);
+			stopAuth();
 		};
 	}, [retry]);
 	const refreshDetail = async () => {
@@ -438,11 +434,7 @@ function ClubsAppContent() {
 							/>
 						)}
 						<ImagePreview
-							images={
-								clubImages.length
-									? clubImages.map((src) => ({ src, alt: selected.name }))
-									: [{ src: selectedImage, alt: selected.name }]
-							}
+							images={[{ src: selectedImage, alt: `${selected.name}背景` }]}
 						>
 							<button
 								className={[
@@ -452,10 +444,6 @@ function ClubsAppContent() {
 									.filter(Boolean)
 									.join(" ")}
 								type="button"
-								data-image-index={Math.max(
-									0,
-									clubImages.indexOf(selectedImage),
-								)}
 								aria-label={`查看${selected.name}图片`}
 							>
 								<img
@@ -471,25 +459,34 @@ function ClubsAppContent() {
 							</button>
 						</ImagePreview>
 						<div className="club-detail-identity">
-							<span
-								className={[
-									"club-detail-logo-frame",
-									!selected.logoUrl && "club-detail-logo-frame--default",
-								]
-									.filter(Boolean)
-									.join(" ")}
+							<ImagePreview
+								images={[
+									{
+										src: selected.logoUrl || "/community/default-club-logo.svg",
+										alt: `${selected.name}头像`,
+									},
+								]}
 							>
-								<img
+								<span
 									className={[
-										"club-detail-logo",
-										!selected.logoUrl && "club-detail-logo--default",
+										"club-detail-logo-frame",
+										!selected.logoUrl && "club-detail-logo-frame--default",
 									]
 										.filter(Boolean)
 										.join(" ")}
-									src={selected.logoUrl || "/community/default-club-logo.svg"}
-									alt=""
-								/>
-							</span>
+								>
+									<img
+										className={[
+											"club-detail-logo",
+											!selected.logoUrl && "club-detail-logo--default",
+										]
+											.filter(Boolean)
+											.join(" ")}
+										src={selected.logoUrl || "/community/default-club-logo.svg"}
+										alt=""
+									/>
+								</span>
+							</ImagePreview>
 							<div>
 								<h1>{selected.name}</h1>
 								<p>

@@ -1,3 +1,8 @@
+import {
+	supportsHostCapability,
+	requestHostNavigation,
+	subscribeHostReady,
+} from "../lib/host-bridge";
 import { useEffect, useState, type ReactNode } from "react";
 
 /** 普通浏览器及旧客户端尚无用户主页入口，不调用未知 bridge。 */
@@ -5,18 +10,13 @@ export function canOpenUserProfile(uid: number | null | undefined) {
 	return (
 		Number.isSafeInteger(uid) &&
 		Number(uid) > 0 &&
-		typeof window !== "undefined" &&
-		window.northwardCapabilities?.userProfile === true &&
-		Boolean(window.flutter_inappwebview)
+		supportsHostCapability("userProfile")
 	);
 }
 
 export async function openUserProfile(uid: number) {
 	if (!canOpenUserProfile(uid)) return false;
-	return (
-		(await window.flutter_inappwebview!.callHandler("openUserProfile", uid)) ===
-		true
-	);
+	return requestHostNavigation("userProfile", uid);
 }
 
 export default function UserProfileLink({
@@ -34,9 +34,7 @@ export default function UserProfileLink({
 	useEffect(() => {
 		const update = () => setSupported(canOpenUserProfile(uid));
 		update();
-		window.addEventListener("flutterInAppWebViewPlatformReady", update);
-		return () =>
-			window.removeEventListener("flutterInAppWebViewPlatformReady", update);
+		return subscribeHostReady(update);
 	}, [uid]);
 
 	if (!supported) return <span className={className}>{children}</span>;

@@ -28,6 +28,7 @@
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"framer-motion": "^12.23.24",
+		"jsqr": "^1.4.0",
 		"marked": "^16.4.0",
 		"react": "^19.2.0",
 		"react-day-picker": "^9.14.0",

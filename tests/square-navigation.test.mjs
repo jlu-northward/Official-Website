@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { openSquareSection } from "../src/features/square/navigation.ts";
+import { test, after } from "node:test";
+import { createServer } from "vite";
+const server = await createServer({
+	configFile: false,
+	server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+});
+after(() => server.close());
+const { openSquareSection } = await server.ssrLoadModule(
+	"/src/features/square/navigation.ts",
+);
 
 for (const [name, supported, handler, expected, expectedCalls] of [
 	["新客户端切换 tab", true, async () => true, [], 1],

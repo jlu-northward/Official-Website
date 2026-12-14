@@ -94,3 +94,8 @@
 html[data-embedded] .rate-open-app {
 	display: none;
 }
+/* App 的根 Tab 保留居中标题，不显示跳回广场的网页返回入口。详情页按钮不受影响。 */
+html[data-embedded] .failure-header > a[href="/square/"] {
+	visibility: hidden;
+	pointer-events: none;
+}

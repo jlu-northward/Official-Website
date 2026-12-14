@@ -6,7 +6,6 @@ import {
 	FiAtSign,
 	FiBookOpen,
 	FiClock,
-	FiDownload,
 	FiExternalLink,
 	FiGlobe,
 	FiMessageSquare,
@@ -14,17 +13,9 @@ import {
 	FiUsers,
 } from "react-icons/fi";
 import ImagePreview from "../../components/ui/ImagePreview";
-import { downloadPreviewImage } from "../../components/ui/image-download";
+import ImageSaveButton from "../../components/ui/ImageSaveButton";
 
 type Mode = "official" | "tutoring";
-function saveImage(image: { src: string; alt: string }) {
-	void downloadPreviewImage(image).catch((error) => {
-		if (!window.flutter_inappwebview) {
-			window.alert(error instanceof Error ? error.message : "图片保存失败");
-		}
-	});
-}
-
 const accounts = [
 	{
 		title: "微信公众号",
@@ -67,22 +58,17 @@ function AccountCard({ title, path, icon: Icon }: (typeof accounts)[number]) {
 				<img src={path} alt={title} />
 				<div className="account-card-copy">
 					<h2>{title}</h2>
-					<p>点击查看大图，长按保存图片</p>
+					<p>点击查看大图，或点击右侧按钮保存</p>
 				</div>
 				<Icon className="account-card-icon" aria-hidden="true" />
-				<button
-					type="button"
-					className="community-icon-button"
-					aria-label={`下载${title}图片`}
-					onClick={(event) => {
-						event.stopPropagation();
-						saveImage({ src: path, alt: title });
-					}}
+				<div
+					className="account-save-control"
+					onClick={(event) => event.stopPropagation()}
 					onPointerDown={(event) => event.stopPropagation()}
 					onContextMenu={(event) => event.stopPropagation()}
 				>
-					<FiDownload aria-hidden="true" />
-				</button>
+					<ImageSaveButton image={{ src: path, alt: title }} variant="icon" />
+				</div>
 			</article>
 		</ImagePreview>
 	);
@@ -149,13 +135,7 @@ function TutoringPage() {
 						家教/家长双评论，信息透明
 					</p>
 				</div>
-				<button
-					type="button"
-					className="community-button tutoring-save"
-					onClick={() => saveImage(image)}
-				>
-					<FiDownload aria-hidden="true" /> 保存图片至相册
-				</button>
+				<ImageSaveButton image={image} variant="community" />
 			</section>
 		</Shell>
 	);

@@ -7,13 +7,20 @@ import {
 	type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { FiCopy, FiDownload, FiZoomIn, FiZoomOut } from "react-icons/fi";
+import {
+	FiCopy,
+	FiExternalLink,
+	FiZoomIn,
+	FiZoomOut,
+	FiX,
+} from "react-icons/fi";
 import Lightbox from "yet-another-react-lightbox";
 import Counter from "yet-another-react-lightbox/plugins/counter";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import "./image-preview.css";
-import { downloadPreviewImage } from "./image-download";
+import ImageSaveButton from "./ImageSaveButton";
+import { scanPreviewImage, qrWebUrl } from "./image-qr";
 import { createPortal } from "react-dom";
 
 export interface PreviewImage {
@@ -22,94 +29,63 @@ export interface PreviewImage {
 	name?: string;
 }
 
-declare global {
-	interface Window {
-		flutter_inappwebview?: {
-			callHandler(name: string, ...args: unknown[]): Promise<unknown>;
-		};
-		BarcodeDetector?: new (options: { formats: string[] }) => {
-			detect(source: ImageBitmap): Promise<Array<{ rawValue?: string }>>;
-		};
-	}
-}
-
-async function scanImage(image: PreviewImage): Promise<string[]> {
-	if (window.flutter_inappwebview) {
-		const value = await window.flutter_inappwebview.callHandler(
-			"scanWebImageQr",
-			new URL(image.src, window.location.href).href,
-		);
-		return Array.isArray(value)
-			? value.filter((item): item is string => typeof item === "string")
-			: [];
-	}
-	if (!window.BarcodeDetector)
-		throw new Error("当前浏览器不支持图片二维码识别");
-	const response = await fetch(image.src);
-	const bitmap = await createImageBitmap(await response.blob());
-	try {
-		const result = await new window.BarcodeDetector({
-			formats: ["qr_code"],
-		}).detect(bitmap);
-		return [
-			...new Set(
-				result
-					.map((item) => item.rawValue?.trim())
-					.filter((item): item is string => Boolean(item)),
-			),
-		];
-	} finally {
-		bitmap.close();
-	}
-}
-
 function ActionSheet({
 	image,
+	images,
 	onClose,
 }: {
 	image: PreviewImage;
+	images: PreviewImage[];
 	onClose: () => void;
 }) {
 	const [codes, setCodes] = useState<string[]>([]);
-	const [state, setState] = useState<"loading" | "done" | "error">("loading");
-	const [saving, setSaving] = useState(false);
+
 	const [notice, setNotice] = useState("");
 	useEffect(() => {
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		const closeOnEscape = (event: KeyboardEvent) => {
+			if (event.key === "Escape") onClose();
+		};
+		document.addEventListener("keydown", closeOnEscape);
+		return () => {
+			document.body.style.overflow = previousOverflow;
+			document.removeEventListener("keydown", closeOnEscape);
+		};
+	}, [onClose]);
+	useEffect(() => {
 		let alive = true;
+		setCodes([]);
+		const controller = new AbortController();
 		const timer = window.setTimeout(() => {
-			void scanImage(image)
+			void scanPreviewImage(image, controller.signal)
 				.then((value) => {
-					if (alive) {
-						setCodes(value);
-						setState("done");
-					}
+					if (alive && value.length) setCodes(value);
 				})
-				.catch(() => {
-					if (alive) setState("error");
-				});
+				.catch(() => {});
 		}, 280);
 		return () => {
 			alive = false;
+			controller.abort();
 			window.clearTimeout(timer);
 		};
 	}, [image]);
-	const save = async () => {
-		setSaving(true);
-		try {
-			await downloadPreviewImage(image);
-			setNotice("图片已保存到相册");
-		} catch (error) {
-			setNotice(error instanceof Error ? error.message : "保存失败");
-		} finally {
-			setSaving(false);
-		}
-	};
 	const useCode = async (code: string) => {
-		if (window.flutter_inappwebview)
-			await window.flutter_inappwebview.callHandler("handleWebQr", [code]);
-		else if (/^https?:\/\//i.test(code))
-			window.open(code, "_blank", "noopener,noreferrer");
-		else await navigator.clipboard?.writeText(code);
+		const url = qrWebUrl(code);
+		if (url) {
+			window.location.assign(url);
+			return;
+		}
+		try {
+			if (!navigator.clipboard?.writeText)
+				throw new Error("当前环境无法复制，请手动选择二维码内容");
+			await navigator.clipboard.writeText(code);
+			setNotice("二维码内容已复制");
+		} catch (error) {
+			setNotice(
+				error instanceof Error ? error.message : "复制失败，请手动选择内容",
+			);
+		}
 	};
 	return typeof document !== "undefined"
 		? createPortal(
@@ -118,11 +94,22 @@ function ActionSheet({
 						className="image-preview-sheet"
 						role="dialog"
 						aria-modal="true"
+						aria-label="图片操作"
 						initial={{ opacity: 0 }}
 						animate={{ opacity: 1 }}
 						exit={{ opacity: 0 }}
-						onClick={onClose}
 					>
+						<button
+							type="button"
+							className="image-preview-backdrop"
+							aria-label="关闭图片操作"
+							onPointerDown={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onClose();
+							}}
+							onClick={onClose}
+						/>
 						<motion.div
 							className="image-preview-sheet-panel"
 							initial={{ y: "100%" }}
@@ -133,28 +120,32 @@ function ActionSheet({
 						>
 							<div className="image-preview-handle" />
 							<div className="image-preview-actions">
-								{state === "loading" && <p>正在识别二维码…</p>}
-								{state === "error" && <p>二维码识别暂不可用</p>}
-								{state === "done" && !codes.length && <p>未识别到二维码</p>}
 								{codes.map((code) => (
 									<button
 										className="image-preview-qr"
 										key={code}
 										onClick={() => void useCode(code)}
 									>
-										<FiCopy />
+										{qrWebUrl(code) ? <FiExternalLink /> : <FiCopy />}
 										<span>
-											<strong>扫一扫图中二维码</strong>
+											<strong>
+												{qrWebUrl(code) ? "打开二维码链接" : "复制二维码内容"}
+											</strong>
 											<small>{code}</small>
 										</span>
 									</button>
 								))}
+								<ImageSaveButton image={image} />
+								{images.length > 1 && (
+									<ImageSaveButton image={image} images={images} />
+								)}
 								<button
-									className="image-preview-save"
-									disabled={saving}
-									onClick={() => void save()}
+									type="button"
+									className="image-preview-cancel"
+									onClick={onClose}
 								>
-									<FiDownload /> {saving ? "保存中…" : "保存图片"}
+									<FiX />
+									取消
 								</button>
 								{notice && <p role="status">{notice}</p>}
 							</div>
@@ -181,6 +172,7 @@ export default function ImagePreview({
 	const [actions, setActions] = useState(false);
 	const [index, setIndex] = useState(initialIndex);
 	const timer = useRef<number | undefined>(undefined);
+	const pressOrigin = useRef<{ x: number; y: number } | null>(null);
 	const longPressed = useRef(false);
 	useEffect(
 		() => () => {
@@ -203,6 +195,9 @@ export default function ImagePreview({
 		return Number.isFinite(next) ? next : fallback;
 	};
 	const startLongPress = (event: PointerEvent) => {
+		endLongPress();
+		if (!event.isPrimary || event.button !== 0) return;
+		pressOrigin.current = { x: event.clientX, y: event.clientY };
 		const pressedIndex = getEventIndex(event);
 		longPressed.current = false;
 		timer.current = window.setTimeout(() => {
@@ -213,6 +208,16 @@ export default function ImagePreview({
 	};
 	const endLongPress = () => {
 		if (timer.current) window.clearTimeout(timer.current);
+		timer.current = undefined;
+		pressOrigin.current = null;
+	};
+	const moveLongPress = (event: PointerEvent) => {
+		const origin = pressOrigin.current;
+		if (
+			origin &&
+			Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 10
+		)
+			endLongPress();
 	};
 	const openViewer = (event?: MouseEvent) => {
 		if (!longPressed.current) {
@@ -229,8 +234,13 @@ export default function ImagePreview({
 				onPointerDown={startLongPress}
 				onPointerUp={endLongPress}
 				onPointerCancel={endLongPress}
+				onPointerMove={moveLongPress}
+				onPointerLeave={endLongPress}
+				onDragStart={(event) => event.preventDefault()}
 				onContextMenu={(event) => {
 					event.preventDefault();
+					endLongPress();
+					longPressed.current = true;
 					setIndex(getEventIndex(event));
 					setActions(true);
 				}}
@@ -288,18 +298,27 @@ export default function ImagePreview({
 					imageFit: "contain",
 					imageProps: () => ({
 						className: "image-preview-slide",
+						draggable: false,
 						onPointerDown: startLongPress,
 						onPointerUp: endLongPress,
 						onPointerCancel: endLongPress,
+						onPointerMove: moveLongPress,
+						onPointerLeave: endLongPress,
 						onContextMenu: (event) => {
 							event.preventDefault();
+							endLongPress();
+							longPressed.current = true;
 							setActions(true);
 						},
 					}),
 				}}
 			/>
 			{actions && (
-				<ActionSheet image={image} onClose={() => setActions(false)} />
+				<ActionSheet
+					image={image}
+					images={images}
+					onClose={() => setActions(false)}
+				/>
 			)}
 		</>
 	);

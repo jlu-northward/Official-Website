@@ -1,3 +1,4 @@
+import { readHostAccessToken, subscribeHostAuth } from "../lib/host-bridge";
 export interface WebSession {
 	accessToken: string | null;
 	uid: number | null;
@@ -12,18 +13,9 @@ let pending: Promise<WebSession> | undefined;
 let sessionVersion = 0;
 let observedToken: string | null | undefined;
 let provider: WebAuthProvider = {
-	readAccessToken: () => window.northwardAuth?.accessToken?.trim() || null,
-	subscribe: (listener) => {
-		window.addEventListener("northwardAuthChanged", listener);
-		return () => window.removeEventListener("northwardAuthChanged", listener);
-	},
+	readAccessToken: readHostAccessToken,
+	subscribe: subscribeHostAuth,
 };
-
-declare global {
-	interface Window {
-		northwardAuth?: { accessToken?: string | null };
-	}
-}
 
 export function setWebAuthProvider(next: WebAuthProvider) {
 	provider = next;

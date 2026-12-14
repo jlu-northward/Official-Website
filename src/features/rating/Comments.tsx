@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiMessageCircle, FiStar, FiSmile, FiUser } from "react-icons/fi";
+import {
+	FiMessageCircle,
+	FiStar,
+	FiSmile,
+	FiUser,
+	FiEdit2,
+	FiTrash2,
+} from "react-icons/fi";
 import { MdThumbUp, MdThumbUpOffAlt } from "react-icons/md";
 import { EMOJI_MAP } from "../share/emojis";
 import EmojiText from "../../components/ui/EmojiText";
@@ -401,17 +408,41 @@ export function CommentCard({
 							) : null}
 						</div>
 					</div>
-					<button
-						type="button"
-						aria-label={liked ? "取消点赞" : "点赞"}
-						aria-pressed={Boolean(liked)}
-						className={`rate-comment-like ${liked ? "liked" : ""}`}
-						disabled={busy || readOnly}
-						onClick={like}
-					>
-						{liked ? <MdThumbUp /> : <MdThumbUpOffAlt />}
-						{count || ""}
-					</button>
+					<div className="rate-comment-controls">
+						{comment.is_owner && !readOnly && (
+							<>
+								<button
+									type="button"
+									className="rate-comment-icon"
+									aria-label="编辑评价"
+									title="编辑"
+									onClick={() => onEdit(comment)}
+								>
+									<FiEdit2 />
+								</button>
+								<button
+									type="button"
+									className="rate-comment-icon"
+									aria-label="删除评价"
+									title="删除"
+									onClick={() => setRemove(true)}
+								>
+									<FiTrash2 />
+								</button>
+							</>
+						)}
+						<button
+							type="button"
+							aria-label={liked ? "取消点赞" : "点赞"}
+							aria-pressed={Boolean(liked)}
+							className={`rate-comment-like ${liked ? "liked" : ""}`}
+							disabled={busy || readOnly}
+							onClick={like}
+						>
+							{liked ? <MdThumbUp /> : <MdThumbUpOffAlt />}
+							{count || ""}
+						</button>
+					</div>
 				</div>
 				{(comment.content || comment.replyToName) && (
 					<p
@@ -457,18 +488,6 @@ export function CommentCard({
 								</button>
 							))}
 						</ImagePreview>
-					</div>
-				)}
-				{comment.is_owner && !readOnly && (
-					<div className="rate-comment-actions">
-						<span>
-							{comment.is_owner && !readOnly && (
-								<>
-									<button onClick={() => onEdit(comment)}>编辑</button>
-									<button onClick={() => setRemove(true)}>删除</button>
-								</>
-							)}
-						</span>
 					</div>
 				)}
 				{error && <ErrorMessage error={error} />}

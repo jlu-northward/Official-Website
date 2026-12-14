@@ -11,6 +11,7 @@ import ThemeButton from "@/components/ui/ThemeButton";
 import { cn } from "@/lib/utils";
 import { squareContent } from "./content/square";
 import "./square.css";
+import { supportsHostCapability } from "../../lib/host-bridge";
 import { openSquareSection } from "./navigation";
 
 const featureIcons: Record<string, IconType> = {
@@ -110,7 +111,7 @@ export default function SquarePage() {
 								className="square-shortcut"
 								onClick={(event) => {
 									if (
-										!window.flutter_inappwebview ||
+										!supportsHostCapability("squareSections") ||
 										event.metaKey ||
 										event.ctrlKey ||
 										event.shiftKey ||

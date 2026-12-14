@@ -1255,36 +1255,30 @@ body.page-rating {
 	height: 80px;
 	max-width: 100%;
 }
-.rate-comment-actions {
+.rate-comment-controls {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	margin-top: 6px;
+	flex-shrink: 0;
+	gap: 4px;
+	margin-left: auto;
 	color: var(--rate-muted);
 }
-.rate-comment-actions > span {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 14px;
-}
-.rate-comment-actions button {
+.rate-comment-icon {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 5px;
-	font-size: 12px;
-	min-width: 44px;
-	min-height: 44px;
-	padding: 5px 0;
+	min-width: 36px;
+	min-height: 32px;
+	padding: 0;
+	color: var(--rate-muted);
+	font-size: 18px;
 }
 .rate-comment-like {
 	display: inline-flex;
 	align-items: center;
-	justify-content: flex-end;
+	justify-content: center;
 	gap: 4px;
-	margin-left: auto;
-	order: 1;
-	min-width: 44px;
+	min-width: 36px;
 	min-height: 32px;
 	padding: 0;
 	color: var(--rate-muted);
