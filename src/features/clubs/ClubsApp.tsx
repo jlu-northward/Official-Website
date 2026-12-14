@@ -206,6 +206,7 @@ function ClubsAppContent() {
 		};
 	}, [view, selected, detailRetry]);
 	const busy = useRef(false);
+	const listGeneration = useRef(0);
 	const lastListRequest = useRef({ next: 1, reset: true });
 	useEffect(() => {
 		setCreateHidden(false);
@@ -231,7 +232,11 @@ function ClubsAppContent() {
 	const selectedImage = selectedImageIsDefault
 		? DEFAULT_CLUB_BACKGROUND
 		: selected?.profileBackgroundUrl || DEFAULT_CLUB_BACKGROUND;
-	const load = async (next = 1, reset = true) => {
+	const load = async (
+		next = 1,
+		reset = true,
+		generation = listGeneration.current,
+	) => {
 		if (busy.current) return;
 		busy.current = true;
 		lastListRequest.current = { next, reset };
@@ -241,6 +246,7 @@ function ClubsAppContent() {
 				page: next,
 				size: 20,
 			});
+			if (generation !== listGeneration.current) return;
 			setClubs((current) =>
 				reset
 					? page.records
@@ -256,17 +262,20 @@ function ClubsAppContent() {
 			setTotal(page.total);
 			setError("");
 		} catch (e) {
-			setError(
-				e instanceof Error && e.message === "Failed to fetch"
-					? "网络连接失败，请检查 API 服务后重试"
-					: e instanceof Error
-						? e.message
-						: "加载失败",
-			);
+			if (generation === listGeneration.current)
+				setError(
+					e instanceof Error && e.message === "Failed to fetch"
+						? "网络连接失败，请检查 API 服务后重试"
+						: e instanceof Error
+							? e.message
+							: "加载失败",
+				);
 		} finally {
 			busy.current = false;
-			setLoading(false);
-			setHasLoaded(true);
+			if (generation === listGeneration.current) {
+				setLoading(false);
+				setHasLoaded(true);
+			}
 		}
 	};
 	useEffect(() => {
@@ -281,6 +290,7 @@ function ClubsAppContent() {
 		};
 		window.addEventListener("popstate", onPopState);
 		const initialize = () => {
+			const generation = ++listGeneration.current;
 			setCurrentUid(null);
 			setTotal(0);
 			setHasLoaded(false);
@@ -289,7 +299,7 @@ function ClubsAppContent() {
 				.then((session) => {
 					if (!active) return;
 					setCurrentUid(session.uid);
-					return load(1, true);
+					return load(1, true, generation);
 				})
 				.catch((e) => {
 					if (!active) return;
@@ -390,7 +400,7 @@ function ClubsAppContent() {
 						<button type="button" aria-label="返回" onClick={leaveView}>
 							<FiArrowLeft />
 						</button>
-						<h1>{view === "create" ? "创建社团" : "编辑社团"}</h1>
+						<h1>{view === "create" ? "注册社团" : "编辑社团"}</h1>
 						<span aria-hidden="true" />
 					</header>
 					<ClubForm
@@ -611,7 +621,7 @@ function ClubsAppContent() {
 						<div className="community-empty">
 							<FiUsers />
 							<p>暂时还没有社团</p>
-							<p className="community-note">欢迎创建第一个社团</p>
+							<p className="community-note">欢迎注册第一个社团</p>
 						</div>
 					) : (
 						<div className="club-grid">
@@ -706,7 +716,7 @@ function ClubsAppContent() {
 					tabIndex={createHidden ? -1 : 0}
 					onClick={() => enterView("create")}
 				>
-					<FiPlus /> 创建社团
+					<FiPlus /> 注册社团
 				</button>
 			)}
 		</Shell>

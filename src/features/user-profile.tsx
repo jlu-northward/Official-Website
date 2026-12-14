@@ -1,6 +1,6 @@
 import {
-	supportsHostCapability,
-	requestHostNavigation,
+	navigate,
+	supportsAppPage,
 	subscribeHostReady,
 } from "../lib/host-bridge";
 import { useEffect, useState, type ReactNode } from "react";
@@ -10,13 +10,13 @@ export function canOpenUserProfile(uid: number | null | undefined) {
 	return (
 		Number.isSafeInteger(uid) &&
 		Number(uid) > 0 &&
-		supportsHostCapability("userProfile")
+		supportsAppPage("userProfile")
 	);
 }
 
 export async function openUserProfile(uid: number) {
 	if (!canOpenUserProfile(uid)) return false;
-	return requestHostNavigation("userProfile", uid);
+	return navigate({ target: "app", page: "userProfile", params: { uid } });
 }
 
 export default function UserProfileLink({
@@ -44,12 +44,7 @@ export default function UserProfileLink({
 			className={className}
 			aria-label={`查看${name}主页`}
 			onClick={async () => {
-				try {
-					if (await openUserProfile(uid!)) return;
-				} catch {
-					// bridge 拒绝或执行异常时也给出明确反馈。
-				}
-				window.alert("暂时无法打开用户主页，请重试");
+				await openUserProfile(uid!);
 			}}
 		>
 			{children}

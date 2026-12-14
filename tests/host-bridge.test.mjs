@@ -12,11 +12,46 @@ after(async () => {
 	await server.close();
 });
 const {
-	requestHostNavigation,
+	openAppPage,
+	navigate,
 	requestHostImageSave,
 	readHostAccessToken,
 	subscribeHostAuth,
 } = await server.ssrLoadModule("/src/lib/host-bridge/index.ts");
+
+test("统一导航在内嵌 WebView 中用客户端页面，在官网 Web 中使用网页地址", async () => {
+	const calls = [];
+	globalThis.window = {
+		northwardWebsiteTheme: { isEmbedded: () => true },
+		northwardCapabilities: {
+			appNavigation: { version: 1, pages: ["userProfile"] },
+		},
+		flutter_inappwebview: {
+			callHandler: async (...args) => {
+				calls.push(args);
+				return { ok: true };
+			},
+		},
+		location: { assign: () => assert.fail("内嵌端不应打开网页") },
+	};
+	assert.equal(
+		await navigate({
+			target: "auto",
+			page: "userProfile",
+			params: { uid: 42 },
+		}),
+		true,
+	);
+	assert.deepEqual(calls, [
+		["openAppPage", { version: 1, page: "userProfile", params: { uid: 42 } }],
+	]);
+	globalThis.window = {
+		northwardWebsiteTheme: { isEmbedded: () => false },
+		location: { assign: (href) => calls.push([href]) },
+	};
+	assert.equal(await navigate({ target: "auto", href: "/users/42" }), true);
+	assert.deepEqual(calls.at(-1), ["/users/42"]);
+});
 
 test("旧客户端存在 Flutter 对象但未声明能力时不调用接口", async () => {
 	globalThis.window = {
@@ -26,22 +61,23 @@ test("旧客户端存在 Flutter 对象但未声明能力时不调用接口", as
 			},
 		},
 	};
-	assert.equal(await requestHostNavigation("userProfile", 42), false);
-	assert.equal(await requestHostNavigation("squareSections", "rating"), false);
+	assert.equal(await openAppPage("userProfile", { uid: 42 }), false);
 });
 
 test("导航超时和非布尔响应返回失败，不阻塞网页", async () => {
 	globalThis.window = {
-		northwardCapabilities: { userProfile: true },
+		northwardCapabilities: {
+			appNavigation: { version: 1, pages: ["userProfile"] },
+		},
 		flutter_inappwebview: { callHandler: () => new Promise(() => {}) },
 	};
-	assert.equal(await requestHostNavigation("userProfile", 42, 10), false);
+	assert.equal(await openAppPage("userProfile", { uid: 42 }, 10), false);
 	window.flutter_inappwebview.callHandler = async () => "true";
-	assert.equal(await requestHostNavigation("userProfile", 42), false);
+	assert.equal(await openAppPage("userProfile", { uid: 42 }), false);
 	window.flutter_inappwebview.callHandler = async () => {
 		throw Error("missing");
 	};
-	assert.equal(await requestHostNavigation("userProfile", 42), false);
+	assert.equal(await openAppPage("userProfile", { uid: 42 }), false);
 });
 
 test("登录读取及订阅在适配层处理且可取消", () => {
@@ -51,6 +87,7 @@ test("登录读取及订阅在适配层处理且可取消", () => {
 	assert.equal(readHostAccessToken(), "token");
 	let events = 0;
 	const stop = subscribeHostAuth(() => events++);
+	window.northwardAuth.accessToken = "next-token";
 	window.dispatchEvent(new Event("northwardAuthChanged"));
 	stop();
 	window.dispatchEvent(new Event("northwardAuthChanged"));

@@ -43,11 +43,13 @@ test("浏览器及旧客户端不调用未知接口，头像没有可点击语�
 test("新版客户端仅接受有效 UID，透传目标并处理客户端拒绝", async () => {
 	const calls = [];
 	globalThis.window = {
-		northwardCapabilities: { userProfile: true },
+		northwardCapabilities: {
+			appNavigation: { version: 1, pages: ["userProfile"] },
+		},
 		flutter_inappwebview: {
 			callHandler: async (...args) => {
 				calls.push(args);
-				return calls.length === 1;
+				return { ok: calls.length === 1 };
 			},
 		},
 	};
@@ -58,7 +60,7 @@ test("新版客户端仅接受有效 UID，透传目标并处理客户端拒绝"
 	assert.equal(await openUserProfile(1001), true);
 	assert.equal(await openUserProfile(1002), false);
 	assert.deepEqual(calls, [
-		["openUserProfile", 1001],
-		["openUserProfile", 1002],
+		["openAppPage", { version: 1, page: "userProfile", params: { uid: 1001 } }],
+		["openAppPage", { version: 1, page: "userProfile", params: { uid: 1002 } }],
 	]);
 });

@@ -16,17 +16,17 @@ for (const [name, supported, handler, expected, expectedCalls] of [
 		"老客户端直接回退且不调用未知接口",
 		false,
 		() => new Promise(() => {}),
-		["/rating/"],
+		[],
 		0,
 	],
-	["接口拒绝时回退网页", true, async () => false, ["/rating/"], 1],
+	["接口拒绝时静默", true, async () => false, [], 1],
 	[
-		"接口异常时回退网页",
+		"接口异常时静默",
 		true,
 		async () => {
 			throw Error("failed");
 		},
-		["/rating/"],
+		[],
 		1,
 	],
 ]) {
@@ -35,11 +35,15 @@ for (const [name, supported, handler, expected, expectedCalls] of [
 		const destinations = [];
 		let calls = 0;
 		globalThis.window = {
-			northwardCapabilities: supported ? { squareSections: true } : undefined,
+			northwardTheme: { mode: "light" },
+			northwardWebsiteTheme: { isEmbedded: () => true },
+			northwardCapabilities: supported
+				? { appNavigation: { version: 1, pages: ["squareSection"] } }
+				: undefined,
 			flutter_inappwebview: {
 				callHandler: (...args) => {
 					calls++;
-					return handler(...args);
+					return Promise.resolve(handler(...args)).then((ok) => ({ ok }));
 				},
 			},
 			location: { assign: (href) => destinations.push(href) },
@@ -53,3 +57,33 @@ for (const [name, supported, handler, expected, expectedCalls] of [
 		}
 	});
 }
+
+test("工具箱入口使用官网协议中的 tools 分区名", async () => {
+	const original = globalThis.window;
+	const calls = [];
+	globalThis.window = {
+		northwardTheme: { mode: "light" },
+		northwardWebsiteTheme: { isEmbedded: () => true },
+		northwardCapabilities: {
+			appNavigation: { version: 1, pages: ["squareSection"] },
+		},
+		flutter_inappwebview: {
+			callHandler: async (...args) => {
+				calls.push(args);
+				return { ok: true };
+			},
+		},
+		location: { assign() { assert.fail("内嵌端不应跳网页"); } },
+	};
+	try {
+		await openSquareSection("tools", "/tools/");
+		assert.deepEqual(calls, [
+			[
+				"openAppPage",
+				{ version: 1, page: "squareSection", params: { section: "tools" } },
+			],
+		]);
+	} finally {
+		globalThis.window = original;
+	}
+});
