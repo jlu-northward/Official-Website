@@ -17,6 +17,7 @@ import { connect, request, upload } from "./api";
 import type { Club, ClubPage } from "./types";
 import DirectoryDrawer from "../../components/ui/DirectoryDrawer";
 import ImagePreview from "../../components/ui/ImagePreview";
+import UserProfileLink from "../user-profile";
 
 type ClubsView = "list" | "detail" | "create" | "edit";
 const DEFAULT_CLUB_BACKGROUND = "/community/default-club-background.svg";
@@ -505,10 +506,18 @@ export default function ClubsApp() {
 						<section className="club-detail-section club-members-section">
 							<h2>社团主要成员</h2>
 							<div className="club-member">
-								<img
-									src={selected.ownerAvatar || "/community/default-avatar.svg"}
-									alt=""
-								/>
+								<UserProfileLink
+									uid={selected.ownerUid}
+									name={selected.ownerNickname || "社长"}
+									className="club-member-avatar"
+								>
+									<img
+										src={
+											selected.ownerAvatar || "/community/default-avatar.svg"
+										}
+										alt=""
+									/>
+								</UserProfileLink>
 								<div>
 									<strong>{selected.ownerNickname || "未知"}</strong>
 									<span>社长</span>

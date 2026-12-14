@@ -537,6 +537,7 @@
 	gap: 12px;
 }
 .club-member img {
+	display: block;
 	width: 48px;
 	height: 48px;
 	border-radius: 50%;
@@ -547,6 +548,13 @@
 .club-member div {
 	display: grid;
 	gap: 3px;
+}
+.club-member-avatar {
+	padding: 0;
+	border: 0;
+	background: none;
+	flex-shrink: 0;
+	border-radius: 50%;
 }
 .club-member strong {
 	font-weight: 700;

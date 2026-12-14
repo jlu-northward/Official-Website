@@ -6,6 +6,7 @@ import EmojiText from "../../components/ui/EmojiText";
 import PublishTime from "../../components/ui/PublishTime";
 import ImagePreview from "../../components/ui/ImagePreview";
 import { currentSession } from "../web-auth";
+import UserProfileLink from "../user-profile";
 import { request } from "./api";
 import { ratingCopy, ratingImages, scoreOptions } from "./content";
 import { buildCommentBody } from "./comment-form";
@@ -347,10 +348,10 @@ export function CommentCard({
 			: (comment.user_score ?? comment.score);
 	return (
 		<article className={`rate-comment ${compact ? "compact" : ""}`}>
-			<button
+			<UserProfileLink
 				className="rate-avatar-button"
-				disabled={!comment.userId || Boolean(comment.is_anonymous)}
-				aria-label={`查看${name}主页`}
+				uid={comment.is_anonymous ? null : comment.userId}
+				name={name}
 			>
 				<Cover
 					src={comment.is_anonymous ? null : comment.authorAvatar}
@@ -361,7 +362,7 @@ export function CommentCard({
 					}
 					title={name}
 				/>
-			</button>
+			</UserProfileLink>
 			<div
 				className="rate-comment-body"
 				onClick={(event) => {

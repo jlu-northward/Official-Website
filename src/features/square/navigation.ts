@@ -1,6 +1,6 @@
 declare global {
 	interface Window {
-		northwardCapabilities?: { squareSections?: boolean };
+		northwardCapabilities?: { squareSections?: boolean; userProfile?: boolean };
 	}
 }
 
