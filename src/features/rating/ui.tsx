@@ -16,24 +16,8 @@ import {
 } from "./types";
 import { uploadImages } from "./upload";
 
-export function ErrorMessage({
-	error,
-	retry,
-}: {
-	error: string;
-	retry?: () => void;
-}) {
-	return (
-		<div className="rate-error" role="alert">
-			<p>{error}</p>
-			{retry && (
-				<button type="button" onClick={retry}>
-					重新加载
-				</button>
-			)}
-		</div>
-	);
-}
+import ErrorMessage from "../../components/ui/RequestError";
+export { ErrorMessage };
 export function Loading() {
 	return (
 		<div className="rate-loading" role="status">

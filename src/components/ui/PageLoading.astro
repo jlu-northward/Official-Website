@@ -1,36 +1,60 @@
-<div class="page-startup" role="status">
-	<p>正在加载页面…</p>
-	<small>若长时间没有显示内容，请重新加载。</small>
-	<button type="button" onclick="window.location.reload()">重新加载</button>
-</div>
-<style>
-	.page-startup {
-		min-height: 55svh;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 14px;
-		padding: 24px;
-		color: #626872;
-		font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+---
+import "./request-error.css";
+const { title = "页面", timeoutMs = 10000 } = Astro.props;
+---
+
+<northward-page-startup
+	class="failure-page"
+	data-timeout-ms={timeoutMs}
+	style="display:block"
+>
+	<header class="failure-header">
+		<a href="/square/" aria-label="返回广场">←</a><h1>{title}</h1><span></span>
+	</header>
+	<div class="request-error startup-pending" role="status">
+		<p data-startup-message>正在加载页面…</p><button
+			type="button"
+			hidden
+			onclick="window.location.reload()">重新加载</button
+		>
+	</div>
+</northward-page-startup>
+<script is:inline>
+	if (!customElements.get("northward-page-startup")) {
+		customElements.define(
+			"northward-page-startup",
+			class extends HTMLElement {
+				timer;
+				connectedCallback() {
+					this.querySelector("a").onclick = async (event) => {
+						const bridge = window.flutter_inappwebview;
+						if (!window.northwardCapabilities?.squareSections || !bridge)
+							return;
+						event.preventDefault();
+						try {
+							if (
+								(await bridge.callHandler("openSquareSection", "square")) ===
+								true
+							)
+								return;
+						} catch {}
+						window.location.assign("/square/");
+					};
+					this.timer = setTimeout(
+						() => {
+							const message = this.querySelector("[data-startup-message]");
+							if (message) message.textContent = "页面启动超时，请重新加载";
+							this.querySelector("[role]")?.setAttribute("role", "alert");
+							this.querySelector("[role]")?.classList.remove("startup-pending");
+							this.querySelector("button").hidden = false;
+						},
+						Number(this.dataset.timeoutMs) || 10000,
+					);
+				}
+				disconnectedCallback() {
+					clearTimeout(this.timer);
+				}
+			},
+		);
 	}
-	.page-startup p {
-		margin: 0;
-		font-size: 15px;
-	}
-	.page-startup small {
-		font-size: 12px;
-	}
-	.page-startup button {
-		border: 0;
-		border-radius: 8px;
-		padding: 10px 18px;
-		background: #0092ff;
-		color: white;
-		cursor: pointer;
-	}
-	:global(.dark) .page-startup {
-		color: #b6bbc4;
-	}
-</style>
+</script>

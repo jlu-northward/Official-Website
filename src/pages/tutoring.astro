@@ -1,4 +1,5 @@
 ---
+import PageLoading from "../components/ui/PageLoading.astro";
 import CommunityApp from "../features/community/CommunityApp";
 import "../features/community/community.css";
 import ReactPageLayout from "../layouts/ReactPageLayout.astro";
@@ -9,5 +10,7 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	description="连接家教需求与同学的碎片时间。"
 	clientPalette
 	pageClass="page-tutoring"
-	><CommunityApp client:only="react" mode="tutoring" /></ReactPageLayout
+	><CommunityApp client:only="react" mode="tutoring"
+		><PageLoading slot="fallback" title="学伴家教" /></CommunityApp
+	></ReactPageLayout
 >

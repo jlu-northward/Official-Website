@@ -1,4 +1,5 @@
 ---
+import PageLoading from "../components/ui/PageLoading.astro";
 import CommunityApp from "../features/community/CommunityApp";
 import "../features/community/community.css";
 import ReactPageLayout from "../layouts/ReactPageLayout.astro";
@@ -9,5 +10,7 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	description="关注向北在各个平台的动态。"
 	clientPalette
 	pageClass="page-official"
-	><CommunityApp client:only="react" mode="official" /></ReactPageLayout
+	><CommunityApp client:only="react" mode="official"
+		><PageLoading slot="fallback" title="向北社群" /></CommunityApp
+	></ReactPageLayout
 >

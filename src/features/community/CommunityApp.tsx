@@ -1,3 +1,4 @@
+import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import FeatureHeading from "../../components/ui/FeatureHeading";
 import type { ReactNode } from "react";
 import {
@@ -161,5 +162,9 @@ function TutoringPage() {
 }
 
 export default function CommunityApp({ mode }: { mode: Mode }) {
-	return mode === "official" ? <OfficialPage /> : <TutoringPage />;
+	return (
+		<PageErrorBoundary title={mode === "official" ? "向北社群" : "学伴家教"}>
+			{mode === "official" ? <OfficialPage /> : <TutoringPage />}
+		</PageErrorBoundary>
+	);
 }

@@ -810,8 +810,7 @@ body.page-rating {
 	color: var(--rate-muted);
 	padding: 20px 0;
 }
-.rate-footer button,
-.rate-error button {
+.rate-footer button {
 	color: var(--rate-accent);
 	padding: 8px 16px;
 	border-radius: 5px;
@@ -823,19 +822,6 @@ body.page-rating {
 	padding: 30px 12px;
 	color: var(--rate-muted);
 	font-size: 14px;
-}
-.rate-error {
-	margin: 12px 0;
-	padding: 14px;
-	background: var(--rate-card);
-	border: 1px solid var(--rate-border);
-	border-radius: 8px;
-	text-align: center;
-	font-size: 13px;
-	color: #d15a50;
-}
-.rate-error button {
-	margin-top: 8px;
 }
 .rate-actionbar {
 	position: fixed;

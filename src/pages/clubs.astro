@@ -10,6 +10,7 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	description="发现并加入吉大校园里的社团。"
 	clientPalette
 	pageClass="page-clubs"
-	><ClubsApp client:only="react"><PageLoading slot="fallback" /></ClubsApp
+	><ClubsApp client:only="react"
+		><PageLoading slot="fallback" title="社团大厅" /></ClubsApp
 	></ReactPageLayout
 >

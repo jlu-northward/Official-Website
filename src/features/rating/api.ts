@@ -33,8 +33,9 @@ export async function request<T>(
 	params: Params = {},
 	method = "GET",
 	providedToken?: string,
+	timeoutMs = 10000,
 ): Promise<T> {
 	if (preview)
 		return preview("request", { path, params, method }) as Promise<T>;
-	return webRequest<T>(path, params, method, providedToken);
+	return webRequest<T>(path, params, method, providedToken, timeoutMs);
 }

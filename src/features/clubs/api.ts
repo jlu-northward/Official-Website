@@ -11,8 +11,9 @@ export async function request<T>(
 	path: string,
 	params: Record<string, unknown> = {},
 	method = "GET",
+	timeoutMs = 10000,
 ): Promise<T> {
-	return webRequest<T>(path, params, method);
+	return webRequest<T>(path, params, method, undefined, timeoutMs);
 }
 
 export async function upload(

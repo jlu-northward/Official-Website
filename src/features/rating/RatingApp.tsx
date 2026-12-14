@@ -1,3 +1,4 @@
+import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import { useEffect, useState } from "react";
 import { connect, request, routeChanged } from "./api";
 import { readRoute, type Rank } from "./types";
@@ -7,7 +8,7 @@ import { CreateSubject } from "./CreateSubject";
 import { ErrorMessage, Loading, PageHeader } from "./ui";
 import "./rating.css";
 
-export default function RatingApp() {
+function RatingAppContent() {
 	const [route, setRoute] = useState(readRoute);
 	const [ready, setReady] = useState(false);
 	const [error, setError] = useState("");
@@ -162,5 +163,13 @@ export default function RatingApp() {
 				)}
 			{view}
 		</main>
+	);
+}
+
+export default function RatingApp() {
+	return (
+		<PageErrorBoundary title="向北评分榜">
+			<RatingAppContent />
+		</PageErrorBoundary>
 	);
 }

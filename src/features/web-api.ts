@@ -27,11 +27,12 @@ export async function webRequest<T>(
 	params: Record<string, unknown> = {},
 	method = "GET",
 	providedToken?: string,
+	timeoutMs = 10000,
 ): Promise<T> {
 	const session = await waitForWebSession();
 	const version = currentSession();
 	const controller = new AbortController();
-	const timeout = setTimeout(() => controller.abort(), 20000);
+	const timeout = setTimeout(() => controller.abort(), timeoutMs);
 	const stopWatching = watchWebSession(() => {
 		if (currentSession() !== version) controller.abort();
 	});

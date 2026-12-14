@@ -1,3 +1,6 @@
+import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
+import FailurePage from "../../components/ui/FailurePage";
+import RequestError from "../../components/ui/RequestError";
 import FeatureHeading from "../../components/ui/FeatureHeading";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -155,7 +158,7 @@ function ClubForm({ club, onDone }: { club?: Club; onDone: () => void }) {
 	);
 }
 
-export default function ClubsApp() {
+function ClubsAppContent() {
 	const [directoryOpen, setDirectoryOpen] = useState(false);
 	const [createHidden, setCreateHidden] = useState(false);
 	const [refreshingDetail, setRefreshingDetail] = useState(false);
@@ -165,6 +168,7 @@ export default function ClubsApp() {
 	const [editing, setEditing] = useState<Club>();
 	const [currentUid, setCurrentUid] = useState<number | null>(null);
 	const [error, setError] = useState("");
+	const [retry, setRetry] = useState(0);
 	const [page, setPage] = useState(0);
 	const [pages, setPages] = useState(1);
 	const [total, setTotal] = useState(0);
@@ -183,7 +187,6 @@ export default function ClubsApp() {
 		if (!Number.isSafeInteger(id) || id <= 0) return;
 		let active = true;
 		setDetailLoading(true);
-		setDetailError("");
 		request<Club>(`clubs/${id}`)
 			.then((club) => {
 				if (active) setSelected(club);
@@ -202,6 +205,7 @@ export default function ClubsApp() {
 		};
 	}, [view, selected, detailRetry]);
 	const busy = useRef(false);
+	const lastListRequest = useRef({ next: 1, reset: true });
 	useEffect(() => {
 		setCreateHidden(false);
 		if (view !== "list") return;
@@ -234,6 +238,7 @@ export default function ClubsApp() {
 	const load = async (next = 1, reset = true) => {
 		if (busy.current) return;
 		busy.current = true;
+		lastListRequest.current = { next, reset };
 		setLoading(true);
 		try {
 			const page = await request<ClubPage<Club>>("clubs", {
@@ -284,7 +289,6 @@ export default function ClubsApp() {
 			setTotal(0);
 			setHasLoaded(false);
 			setLoading(true);
-			setError("");
 			void connect()
 				.then((session) => {
 					if (!active) return;
@@ -306,7 +310,7 @@ export default function ClubsApp() {
 			window.removeEventListener("popstate", onPopState);
 			window.removeEventListener("northwardAuthChanged", onAuthChanged);
 		};
-	}, []);
+	}, [retry]);
 	const refreshDetail = async () => {
 		if (!selected || detailRequest.current) return;
 		const id = selected.clubId;
@@ -362,33 +366,25 @@ export default function ClubsApp() {
 		);
 		void load(1, true);
 	};
+	if (view === "list" && error && !clubs.length)
+		return (
+			<FailurePage
+				title="社团大厅"
+				error={error}
+				retry={() => setRetry((value) => value + 1)}
+				busy={loading}
+			/>
+		);
 	if (view === "detail" && !selected)
 		return (
-			<Shell mainClassName="community-main--club-detail">
-				<header className="club-detail-toolbar">
-					<button type="button" aria-label="返回社团大厅" onClick={leaveView}>
-						<FiArrowLeft />
-					</button>
-					<h1>社团详情</h1>
-					<span />
-				</header>
-				<div
-					className="community-empty"
-					role={detailError && !detailLoading ? "alert" : "status"}
-				>
-					<p>
-						{detailLoading || !detailError ? "正在加载社团详情…" : detailError}
-					</p>
-					{detailError && !detailLoading && (
-						<button
-							className="community-button"
-							onClick={() => setDetailRetry((value) => value + 1)}
-						>
-							重新加载
-						</button>
-					)}
-				</div>
-			</Shell>
+			<FailurePage
+				title="社团详情"
+				error={detailError}
+				loadingText="正在加载社团详情…"
+				retry={() => setDetailRetry((value) => value + 1)}
+				busy={detailLoading || !detailError}
+				onBack={leaveView}
+			/>
 		);
 	if (view === "create" || view === "edit")
 		return (
@@ -435,9 +431,11 @@ export default function ClubsApp() {
 							</button>
 						</header>
 						{error && (
-							<p className="community-error" role="alert">
-								{error}
-							</p>
+							<RequestError
+								error={error}
+								retry={() => void refreshDetail()}
+								busy={refreshingDetail}
+							/>
 						)}
 						<ImagePreview
 							images={
@@ -600,18 +598,19 @@ export default function ClubsApp() {
 					</button>
 				</FeatureHeading>
 				<div className="club-view-panel club-view-panel--list" key="list">
-					{error ? (
-						<div className="community-empty">
-							<FiImage />
-							<p>{error}</p>
-							<button
-								className="community-button"
-								onClick={() => window.location.reload()}
-							>
-								重新加载
-							</button>
-						</div>
-					) : clubs.length === 0 && !loading ? (
+					{error && (
+						<RequestError
+							error={error}
+							retry={() =>
+								void load(
+									lastListRequest.current.next,
+									lastListRequest.current.reset,
+								)
+							}
+							busy={loading}
+						/>
+					)}
+					{clubs.length === 0 && !loading ? (
 						<div className="community-empty">
 							<FiUsers />
 							<p>暂时还没有社团</p>
@@ -714,5 +713,13 @@ export default function ClubsApp() {
 				</button>
 			)}
 		</Shell>
+	);
+}
+
+export default function ClubsApp() {
+	return (
+		<PageErrorBoundary title="社团大厅">
+			<ClubsAppContent />
+		</PageErrorBoundary>
 	);
 }
