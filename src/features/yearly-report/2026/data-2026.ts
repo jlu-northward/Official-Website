@@ -12,9 +12,10 @@ export const yearlyReport2026 = {
 		caption: "夜色落在南岭，灵感还亮着。",
 	},
 	study: {
-		minutes: 12640,
+		courseCount: 12,
+		totalClassMinutes: 12640,
+		classMinutesExceededUserPercentage: 72,
 		building: "逸夫教学楼",
-		classes: 142,
 		caption: "把一周一周，走成了自己的地图。",
 	},
 	creation: {
