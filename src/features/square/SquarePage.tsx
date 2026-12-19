@@ -111,6 +111,7 @@ export default function SquarePage() {
 								className="square-shortcut"
 								onClick={(event) => {
 									if (
+										!item.section ||
 										!isEmbeddedEnvironment() ||
 										event.metaKey ||
 										event.ctrlKey ||

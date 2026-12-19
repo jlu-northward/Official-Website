@@ -1,6 +1,7 @@
 import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import { useEffect, useState } from "react";
-import { connect, request, routeChanged } from "./api";
+import { connect, isPreview, request } from "./api";
+import { waitForWebSession } from "../web-auth";
 import { readRoute, type Rank } from "./types";
 import { Overview, RankView } from "./RankViews";
 import { SubjectView } from "./SubjectView";
@@ -25,7 +26,6 @@ function RatingAppContent() {
 			"",
 		);
 		const change = () => {
-			routeChanged();
 			// 哈希链接新建的历史项没有 state；原生返回则恢复已有的深度。
 			depth = window.history.state?.ratingDepth ?? depth + 1;
 			window.history.replaceState(
@@ -52,13 +52,26 @@ function RatingAppContent() {
 		let active = true;
 		setReady(false);
 		setError("");
-		connect()
-			.then(async (session) => {
+		const loadAll = async () => {
+			if (isPreview()) {
+				const session = await connect();
 				if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
-				const [ranks, campuses] = await Promise.all([
+				return Promise.all([
 					request<Rank[]>("rate/ranks"),
 					request<string[]>("users/campus"),
 				]);
+			}
+			await waitForWebSession();
+			const [session, ranks, campuses] = await Promise.all([
+				connect(),
+				request<Rank[]>("rate/ranks"),
+				request<string[]>("users/campus"),
+			]);
+			if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
+			return [ranks, campuses] as const;
+		};
+		loadAll()
+			.then(([ranks, campuses]) => {
 				if (active) {
 					setRanks(ranks);
 					setCampuses(campuses);

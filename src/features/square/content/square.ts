@@ -1,3 +1,10 @@
+export interface SquareShortcut {
+	name: string;
+	icon: string;
+	section?: string;
+	href: string;
+}
+
 export const squareContent = {
 	title: "向北广场｜吉林大学校园社区",
 	description:
@@ -27,15 +34,13 @@ export const squareContent = {
 		{
 			name: "向北社群",
 			icon: "comments",
-			section: "official",
 			href: "/official/",
 		},
 		{
 			name: "学伴家教",
 			icon: "tutoring",
-			section: "tutoring",
 			href: "/tutoring/",
 		},
 		{ name: "工具箱", icon: "tools", section: "tools", href: "/tools/" },
-	],
+	] as SquareShortcut[],
 };

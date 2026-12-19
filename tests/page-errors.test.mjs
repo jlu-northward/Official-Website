@@ -79,6 +79,7 @@ test("React 未启动时 10 秒显示超时，挂载成功移除兜底时清理�
 		new URL("../src/components/ui/PageLoading.astro", import.meta.url),
 		"utf8",
 	);
+	assert.doesNotMatch(source, /failure-header/);
 	const script = source.match(/<script is:inline>([\s\S]*?)<\/script>/)[1];
 	let Startup, callback, delay, cleared;
 	const retryButton = { hidden: true };

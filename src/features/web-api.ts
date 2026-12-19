@@ -26,7 +26,6 @@ export async function webRequest<T>(
 	path: string,
 	params: Record<string, unknown> = {},
 	method = "GET",
-	providedToken?: string,
 	timeoutMs = 10000,
 ): Promise<T> {
 	const session = await waitForWebSession();
@@ -42,7 +41,7 @@ export async function webRequest<T>(
 			window.location.origin,
 		);
 		const headers: Record<string, string> = { Accept: "application/json" };
-		const token = providedToken || session.accessToken;
+		const token = session.accessToken;
 		if (token) headers.Authorization = `Bearer ${token}`;
 		const init: RequestInit = {
 			method,
@@ -86,4 +85,11 @@ export async function webRequest<T>(
 		clearTimeout(timeout);
 		stopWatching();
 	}
+}
+
+export async function fetchCurrentUserUid(): Promise<number | null> {
+	const profile = await webRequest<{ uid?: number | null }>("users/me");
+	return typeof profile?.uid === "number" && profile.uid > 0
+		? profile.uid
+		: null;
 }

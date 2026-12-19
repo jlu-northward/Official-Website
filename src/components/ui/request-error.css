@@ -99,3 +99,9 @@ html[data-embedded] .failure-header > a[href="/square/"] {
 	visibility: hidden;
 	pointer-events: none;
 }
+[data-embedded] .failure-header {
+	display: none;
+}
+[data-embedded] northward-page-startup .startup-pending {
+	visibility: hidden;
+}

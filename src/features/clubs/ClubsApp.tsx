@@ -297,16 +297,12 @@ function ClubsAppContent() {
 			setLoading(true);
 			void connect()
 				.then((session) => {
-					if (!active) return;
-					setCurrentUid(session.uid);
-					return load(1, true, generation);
+					if (active && generation === listGeneration.current) {
+						setCurrentUid(session.uid);
+					}
 				})
-				.catch((e) => {
-					if (!active) return;
-					setError(e instanceof Error ? e.message : "加载失败");
-					setLoading(false);
-					setHasLoaded(true);
-				});
+				.catch(() => {});
+			void load(1, true, generation);
 		};
 		const onAuthChanged = () => initialize();
 		const stopAuth = subscribeHostAuth(onAuthChanged);

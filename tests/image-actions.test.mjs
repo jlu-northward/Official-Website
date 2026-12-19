@@ -11,7 +11,7 @@ after(() => server.close());
 const { fetchPreviewImage, downloadImageUrl } = await server.ssrLoadModule(
 	"/src/components/ui/image-download.ts",
 );
-const { qrWebUrl } = await server.ssrLoadModule(
+const { qrWebUrl, scanPreviewImage } = await server.ssrLoadModule(
 	"/src/components/ui/image-qr.ts",
 );
 
@@ -126,20 +126,77 @@ test("评分榜为图片抽屉提供主题 token，缺少二维码和识别失�
 		new URL("../src/components/ui/ImagePreview.tsx", import.meta.url),
 		"utf8",
 	);
+	const viewer = readFileSync(
+		new URL("../src/components/ui/LightboxViewer.tsx", import.meta.url),
+		"utf8",
+	);
 	assert.match(route, /clientPalette/);
-	assert.doesNotMatch(preview, /未识别到二维码|二维码识别失败|正在识别二维码/);
-	const community = readFileSync(
-		new URL("../src/features/community/CommunityApp.tsx", import.meta.url),
+	assert.match(preview, /lazy\(\(\) => import\("\.\/LightboxViewer"\)\)/);
+	assert.doesNotMatch(viewer, /未识别到二维码|二维码识别失败|正在识别二维码/);
+	const officialCard = readFileSync(
+		new URL("../src/features/community/OfficialAccountCard.tsx", import.meta.url),
+		"utf8",
+	);
+	const tutoringQr = readFileSync(
+		new URL("../src/features/community/TutoringQrSection.tsx", import.meta.url),
 		"utf8",
 	);
 	const saveButton = readFileSync(
 		new URL("../src/components/ui/ImageSaveButton.tsx", import.meta.url),
 		"utf8",
 	);
-	assert.match(community, /variant="icon"/);
-	assert.match(community, /variant="community"/);
+	assert.match(officialCard, /variant="icon"/);
+	assert.match(tutoringQr, /variant="community"/);
 	assert.doesNotMatch(
 		saveButton,
 		/navigator\.share|fetchPreviewImage|下载图片|已请求浏览器|浏览器中保存/,
 	);
+});
+
+test("扫码优先使用原生 BarcodeDetector 并对二维码内容去重", async () => {
+	const originalFetch = globalThis.fetch;
+	const originalImage = globalThis.Image;
+	const originalCreateObjectURL = URL.createObjectURL;
+	const originalRevokeObjectURL = URL.revokeObjectURL;
+	const originalBarcodeDetector = globalThis.BarcodeDetector;
+	let revoked = "";
+	globalThis.fetch = async () =>
+		new Response(new Uint8Array([1, 2, 3]), {
+			headers: { "content-type": "image/png", "content-length": "3" },
+		});
+	URL.createObjectURL = () => "blob:mock-qr";
+	URL.revokeObjectURL = (value) => {
+		revoked = value;
+	};
+	globalThis.Image = class {
+		src = "";
+		async decode() {}
+	};
+	globalThis.BarcodeDetector = class {
+		static async getSupportedFormats() {
+			return ["qr_code"];
+		}
+		async detect() {
+			return [
+				{ rawValue: " https://northward.zone " },
+				{ rawValue: "https://northward.zone" },
+				{ rawValue: "" },
+				{ rawValue: "join-code" },
+			];
+		}
+	};
+	try {
+		const codes = await scanPreviewImage(
+			{ src: "/qr.png" },
+			new AbortController().signal,
+		);
+		assert.deepEqual(codes, ["https://northward.zone", "join-code"]);
+		assert.equal(revoked, "blob:mock-qr");
+	} finally {
+		globalThis.fetch = originalFetch;
+		globalThis.Image = originalImage;
+		URL.createObjectURL = originalCreateObjectURL;
+		URL.revokeObjectURL = originalRevokeObjectURL;
+		globalThis.BarcodeDetector = originalBarcodeDetector;
+	}
 });

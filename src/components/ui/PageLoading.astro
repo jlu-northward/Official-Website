@@ -1,6 +1,6 @@
 ---
 import "./request-error.css";
-const { title = "页面", timeoutMs = 10000 } = Astro.props;
+const { timeoutMs = 10000 } = Astro.props;
 ---
 
 <northward-page-startup
@@ -8,9 +8,6 @@ const { title = "页面", timeoutMs = 10000 } = Astro.props;
 	data-timeout-ms={timeoutMs}
 	style="display:block"
 >
-	<header class="failure-header">
-		<a href="/square/" aria-label="返回广场">←</a><h1>{title}</h1><span></span>
-	</header>
 	<div class="request-error startup-pending" role="status">
 		<p data-startup-message>正在加载页面…</p><button
 			type="button"
@@ -43,26 +40,4 @@ const { title = "页面", timeoutMs = 10000 } = Astro.props;
 			},
 		);
 	}
-</script>
-
-<script>
-	import { openSquareSection } from "../../features/square/navigation";
-	document.addEventListener("click", (event) => {
-		const target = event.target;
-		if (
-			!(target instanceof Element) ||
-			!target.closest("northward-page-startup a")
-		)
-			return;
-		if (
-			event.button !== 0 ||
-			event.metaKey ||
-			event.ctrlKey ||
-			event.shiftKey ||
-			event.altKey
-		)
-			return;
-		event.preventDefault();
-		void openSquareSection("square", "/square/");
-	});
 </script>

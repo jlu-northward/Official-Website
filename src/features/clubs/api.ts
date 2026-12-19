@@ -1,19 +1,18 @@
-import { webRequest } from "../web-api";
+import { fetchCurrentUserUid, webRequest } from "../web-api";
 import { uploadImages } from "../web-upload";
 import type { ClubUpload } from "./types";
 
 export async function connect(): Promise<{ uid: number | null }> {
-	const response = await request<{ uid: number }>("api/users/me");
-	return { uid: response.uid };
+	return { uid: await fetchCurrentUserUid() };
 }
 
-export async function request<T>(
+export function request<T>(
 	path: string,
 	params: Record<string, unknown> = {},
 	method = "GET",
 	timeoutMs = 10000,
 ): Promise<T> {
-	return webRequest<T>(path, params, method, undefined, timeoutMs);
+	return webRequest<T>(path, params, method, timeoutMs);
 }
 
 export async function upload(

@@ -9,6 +9,9 @@ after(() => server.close());
 const { openSquareSection } = await server.ssrLoadModule(
 	"/src/features/square/navigation.ts",
 );
+const { squareContent } = await server.ssrLoadModule(
+	"/src/features/square/content/square.ts",
+);
 
 for (const [name, supported, handler, expected, expectedCalls] of [
 	["新客户端切换 tab", true, async () => true, [], 1],
@@ -86,4 +89,15 @@ test("工具箱入口使用官网协议中的 tools 分区名", async () => {
 	} finally {
 		globalThis.window = original;
 	}
+});
+
+test("广场快捷入口仅 Tab 保留 section，向北社群与学伴家教作为独立页面打开", () => {
+	const byHref = new Map(
+		squareContent.shortcuts.map((item) => [item.href, item]),
+	);
+	assert.equal(byHref.get("/rating/")?.section, "rating");
+	assert.equal(byHref.get("/clubs/")?.section, "clubs");
+	assert.equal(byHref.get("/tools/")?.section, "tools");
+	assert.equal(byHref.get("/official/")?.section, undefined);
+	assert.equal(byHref.get("/tutoring/")?.section, undefined);
 });
