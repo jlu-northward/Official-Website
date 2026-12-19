@@ -17,7 +17,7 @@ export const squareContent = {
 	backHome: "返回官网",
 	yearlyReport: {
 		// 年度报告入口开关；修改后重新构建、发布官网生效。
-		enabled: true,
+		enabled: false,
 		title: "你的向北年度回顾",
 		description: "看看这一年，你在向北留下的足迹",
 		action: "查看我的年度报告",
