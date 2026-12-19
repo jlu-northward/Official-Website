@@ -51,7 +51,7 @@ const accounts = [
 						</a>
 					</article>
 					{accounts.map((item) => (
-						<OfficialAccountCard client:load {...item} />
+						<OfficialAccountCard client:idle {...item} />
 					))}
 				</div>
 			</div>

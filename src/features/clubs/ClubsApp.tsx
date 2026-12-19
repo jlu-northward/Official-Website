@@ -237,7 +237,7 @@ function ClubsAppContent() {
 		reset = true,
 		generation = listGeneration.current,
 	) => {
-		if (busy.current) return;
+		if (!reset && busy.current) return;
 		busy.current = true;
 		lastListRequest.current = { next, reset };
 		setLoading(true);
@@ -271,8 +271,8 @@ function ClubsAppContent() {
 							: "加载失败",
 				);
 		} finally {
-			busy.current = false;
 			if (generation === listGeneration.current) {
+				busy.current = false;
 				setLoading(false);
 				setHasLoaded(true);
 			}

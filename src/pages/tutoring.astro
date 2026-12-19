@@ -25,7 +25,7 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 			<section class="community-page-content community-page-content--tutoring tutoring-page">
 				<h1>学伴家教</h1>
 				<p class="tutoring-subtitle">吉大学子自研平台</p>
-				<TutoringQrPreview client:load />
+				<TutoringQrPreview client:idle />
 				<div class="tutoring-features">
 					<p>
 						<span>
@@ -46,7 +46,7 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 						家教/家长双评论，信息透明
 					</p>
 				</div>
-				<TutoringQrSection client:load />
+				<TutoringQrSection client:idle />
 			</section>
 		</main>
 	</div>
