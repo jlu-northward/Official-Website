@@ -13,6 +13,7 @@ after(async () => {
 });
 const {
 	openAppPage,
+	supportsAppPage,
 	navigate,
 	requestHostImageSave,
 	readHostAccessToken,
@@ -61,6 +62,28 @@ test("旧客户端存在 Flutter 对象但未声明能力时不调用接口", as
 			},
 		},
 	};
+	assert.equal(await openAppPage("userProfile", { uid: 42 }), false);
+});
+
+test("appNavigation 协议版本不是 1 时不宣告支持也不调用接口", async () => {
+	globalThis.window = {
+		northwardCapabilities: {
+			appNavigation: { pages: ["userProfile"] },
+		},
+		flutter_inappwebview: {
+			callHandler() {
+				assert.fail("缺少版本号时不应调用");
+			},
+		},
+	};
+	assert.equal(supportsAppPage("userProfile"), false);
+	assert.equal(await openAppPage("userProfile", { uid: 42 }), false);
+
+	window.northwardCapabilities.appNavigation = {
+		version: 2,
+		pages: ["userProfile"],
+	};
+	assert.equal(supportsAppPage("userProfile"), false);
 	assert.equal(await openAppPage("userProfile", { uid: 42 }), false);
 });
 

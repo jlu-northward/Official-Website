@@ -49,10 +49,13 @@ export function supportsHostCapability(capability: Capability): boolean {
 }
 
 export function supportsAppPage(page: AppPage): boolean {
+	const nav =
+		typeof window === "undefined"
+			? undefined
+			: window.northwardCapabilities?.appNavigation;
 	return (
-		typeof window !== "undefined" &&
-		window.northwardCapabilities?.appNavigation?.pages?.includes(page) ===
-			true &&
+		nav?.version === 1 &&
+		nav.pages?.includes(page) === true &&
 		typeof window.flutter_inappwebview?.callHandler === "function"
 	);
 }
