@@ -41,6 +41,6 @@ export const squareContent = {
 			icon: "tutoring",
 			href: "/tutoring/",
 		},
-		{ name: "工具箱", icon: "tools", section: "tools", href: "/tools/" },
+		{ name: "工具箱", icon: "tools", href: "/tools/" },
 	] as SquareShortcut[],
 };

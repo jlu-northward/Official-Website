@@ -112,7 +112,7 @@ callHandler("openAppPage", {
 | `schedule`        | `{}`                                              | 打开课表 Tab                                                                             |
 | `messages`        | `{}`                                              | 打开消息 Tab                                                                             |
 | `profile`         | `{}`                                              | 打开个人中心 Tab                                                                         |
-| `squareSection`   | `{ section: "rating" }`                          | `section` 可取 `square`、`rating`、`clubs` 或 `tools`                                    |
+| `squareSection`   | `{ section: "rating" }`                          | `section` 可取 `square`、`rating` 或 `clubs`                                             |
 | `settings`        | `{}`                                              | 打开设置                                                                                 |
 | `about`           | `{}`                                              | 打开关于页面                                                                             |
 | `search`          | `{ type: 0 }`                                     | `type` 可取 `0` 或 `1`                                                                   |

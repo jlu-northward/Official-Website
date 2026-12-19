@@ -119,7 +119,7 @@ function pageFromHref(href: string): {
 			if (
 				tab === "square" &&
 				section &&
-				["square", "rating", "clubs", "tools"].includes(section)
+				["square", "rating", "clubs"].includes(section)
 			)
 				return { page: "squareSection", params: { section } };
 			if (
