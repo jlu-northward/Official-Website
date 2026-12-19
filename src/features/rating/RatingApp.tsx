@@ -1,13 +1,15 @@
+import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import { useEffect, useState } from "react";
 import { connect, request, routeChanged } from "./api";
 import { readRoute, type Rank } from "./types";
 import { Overview, RankView } from "./RankViews";
 import { SubjectView } from "./SubjectView";
 import { CreateSubject } from "./CreateSubject";
-import { ErrorMessage, Loading, PageHeader } from "./ui";
+import { ErrorMessage, PageHeader } from "./ui";
+import FailurePage from "../../components/ui/FailurePage";
 import "./rating.css";
 
-export default function RatingApp() {
+function RatingAppContent() {
 	const [route, setRoute] = useState(readRoute);
 	const [ready, setReady] = useState(false);
 	const [error, setError] = useState("");
@@ -86,25 +88,12 @@ export default function RatingApp() {
 		);
 	else if (!ready)
 		view = (
-			<>
-				<PageHeader title="向北评分榜" />
-				{error ? (
-					<>
-						<ErrorMessage
-							error={error}
-							retry={() => setRetry((value) => value + 1)}
-						/>
-						<a
-							className="rate-open-app"
-							href="https://northward.zone/download/"
-						>
-							获取向北 App
-						</a>
-					</>
-				) : (
-					<Loading />
-				)}
-			</>
+			<FailurePage
+				title="向北评分榜"
+				error={error}
+				retry={() => setRetry((value) => value + 1)}
+				busy={!error}
+			/>
 		);
 	else if (!parts.length) view = <Overview ranks={ranks} campuses={campuses} />;
 	else if (parts[0] === "ranks") {
@@ -162,5 +151,13 @@ export default function RatingApp() {
 				)}
 			{view}
 		</main>
+	);
+}
+
+export default function RatingApp() {
+	return (
+		<PageErrorBoundary title="向北评分榜">
+			<RatingAppContent />
+		</PageErrorBoundary>
 	);
 }

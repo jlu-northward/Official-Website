@@ -1,11 +1,11 @@
 /* Stop viewport rubber-banding at either vertical boundary without locking scroll. */
 .react-page-root,
-.tools-page {
+.react-page-theme {
 	overscroll-behavior-y: none;
 }
 
-/* Keep shadcn tokens local to React pages so the existing website keeps its theme. */
-.tools-page {
+/* Client-aligned tokens are opt-in per React route, never inherited by the site. */
+.react-page-theme {
 	--background: 48 20% 97%;
 	--foreground: 165 22% 14%;
 	--card: 0 0% 100%;
@@ -34,7 +34,7 @@
 	-webkit-font-smoothing: antialiased;
 }
 
-.dark .tools-page {
+.dark .react-page-theme {
 	--background: 164 15% 8%;
 	--foreground: 145 15% 92%;
 	--card: 164 12% 11%;
@@ -56,41 +56,93 @@
 	--ring: 155 38% 65%;
 }
 
-:where(.tools-page *, .tools-page *::before, .tools-page *::after) {
+/* Opt-in palette aligned with AppTheme; other React pages keep their own colors. */
+.react-page-theme[data-client-palette="app"] {
+	--background: 216 33% 97.5%;
+	--foreground: 220 11% 10%;
+	--card: 0 0% 100%;
+	--card-foreground: 220 11% 10%;
+	--popover: 0 0% 100%;
+	--popover-foreground: 220 11% 10%;
+	--primary: 206 100% 50%;
+	--primary-foreground: 0 0% 100%;
+	--secondary: 216 20% 95%;
+	--secondary-foreground: 220 11% 10%;
+	--muted: 216 20% 95%;
+	--muted-foreground: 218 8% 42%;
+	--accent: 216 20% 95%;
+	--accent-foreground: 220 11% 10%;
+	--destructive: 0 100% 56%;
+	--destructive-foreground: 0 0% 100%;
+	--border: 216 14% 87%;
+	--input: 216 20% 95%;
+	--ring: 206 100% 50%;
+	--nw-feature-highlight: #dceeff;
+}
+
+.dark .react-page-theme[data-client-palette="app"] {
+	--background: 220 5% 7%;
+	--foreground: 228 9% 96%;
+	--card: 225 6% 12%;
+	--card-foreground: 228 9% 96%;
+	--popover: 225 6% 12%;
+	--popover-foreground: 228 9% 96%;
+	--primary: 206 100% 50%;
+	--primary-foreground: 0 0% 100%;
+	--secondary: 220 7% 16%;
+	--secondary-foreground: 228 9% 96%;
+	--muted: 220 7% 16%;
+	--muted-foreground: 218 9% 74%;
+	--accent: 220 7% 16%;
+	--accent-foreground: 228 9% 96%;
+	--destructive: 0 100% 56%;
+	--destructive-foreground: 0 0% 100%;
+	--border: 225 6% 24%;
+	--input: 225 8% 15%;
+	--ring: 206 100% 50%;
+	--nw-feature-highlight: #c9e5ff;
+}
+
+:where(
+	.react-page-theme *,
+	.react-page-theme *::before,
+	.react-page-theme *::after
+) {
 	border-color: hsl(var(--border));
 }
 
-.tools-page ::selection {
+.react-page-theme ::selection {
 	background: hsl(var(--primary) / 0.18);
 }
 
-.tools-page input[type="number"] {
+.page-tools input[type="number"] {
 	-moz-appearance: textfield;
 }
 
-.tools-page input::-webkit-inner-spin-button,
-.tools-page input::-webkit-outer-spin-button {
+.page-tools input::-webkit-inner-spin-button,
+.page-tools input::-webkit-outer-spin-button {
 	-webkit-appearance: none;
 	margin: 0;
 }
 
-.tools-category-scroll {
+.page-tools .tools-category-scroll {
 	scrollbar-width: none;
 }
 
-.tools-category-scroll::-webkit-scrollbar {
+.page-tools .tools-category-scroll::-webkit-scrollbar {
 	display: none;
 }
 
-.tools-dot-grid {
+.page-tools .tools-dot-grid,
+.page-square .tools-dot-grid {
 	background-image: radial-gradient(currentColor 0.75px, transparent 0.75px);
 	background-size: 16px 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.tools-page *,
-	.tools-page *::before,
-	.tools-page *::after {
+	.react-page-theme *,
+	.react-page-theme *::before,
+	.react-page-theme *::after {
 		animation-duration: 0.01ms !important;
 		transition-duration: 0.01ms !important;
 	}

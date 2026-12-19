@@ -2,5 +2,37 @@
 import { umami } from "../../config/analytics";
 ---
 
-<script is:inline async src={umami.src} data-website-id={umami.websiteId}
-></script>
+<script
+	is:inline
+	data-analytics-src={umami.src}
+	data-analytics-website-id={umami.websiteId}
+>
+	(() => {
+		const source = document.currentScript;
+		const analyticsSrc = source?.dataset.analyticsSrc;
+		const websiteId = source?.dataset.analyticsWebsiteId;
+		if (!analyticsSrc || !websiteId) return;
+		const loadAnalytics = () => {
+			if (document.querySelector("script[data-northward-analytics]")) return;
+			const script = document.createElement("script");
+			script.async = true;
+			script.src = analyticsSrc;
+			script.dataset.websiteId = websiteId;
+			script.dataset.northwardAnalytics = "true";
+			script.onerror = () => script.remove();
+			document.head.appendChild(script);
+		};
+		const schedule = () => {
+			if ("requestIdleCallback" in window) {
+				window.requestIdleCallback(loadAnalytics, { timeout: 3000 });
+			} else {
+				window.setTimeout(loadAnalytics, 1000);
+			}
+		};
+		if (document.readyState === "loading") {
+			document.addEventListener("DOMContentLoaded", schedule, { once: true });
+		} else {
+			schedule();
+		}
+	})();
+</script>

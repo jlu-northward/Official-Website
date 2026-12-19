@@ -1,0 +1,29 @@
+import { Fragment } from "react";
+import { EMOJI_MAP } from "../../features/share/emojis";
+import "./emoji-text.css";
+
+/** 复用 App 表情短代码；未知标记、换行和普通文本由 React 原样安全输出。 */
+export default function EmojiText({ text }: { text: string }) {
+	return (
+		<>
+			{text.split(/(\[[^\]\r\n]+\])/g).map((part, index) => {
+				const name = Object.prototype.hasOwnProperty.call(EMOJI_MAP, part)
+					? EMOJI_MAP[part]
+					: null;
+				return name ? (
+					<img
+						key={index}
+						className="app-inline-emoji"
+						src={`/emojis/${name}.png`}
+						alt={part}
+						title={part}
+						loading="lazy"
+						draggable={false}
+					/>
+				) : (
+					<Fragment key={index}>{part}</Fragment>
+				);
+			})}
+		</>
+	);
+}

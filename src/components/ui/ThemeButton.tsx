@@ -1,3 +1,8 @@
+import {
+	isEmbeddedEnvironment,
+	setThemePreference,
+	subscribeThemeChanges,
+} from "../../lib/host-bridge";
 import { useEffect, useState } from "react";
 import { FiMoon, FiSun } from "react-icons/fi";
 import { Button } from "@/components/ui/button";
@@ -8,11 +13,10 @@ export default function ThemeButton() {
 	useEffect(() => {
 		const sync = () => {
 			setDark(document.documentElement.classList.contains("dark"));
-			setEmbedded(window.northwardWebsiteTheme?.isEmbedded() ?? false);
+			setEmbedded(isEmbeddedEnvironment());
 		};
 		sync();
-		window.addEventListener("websiteThemeChanged", sync);
-		return () => window.removeEventListener("websiteThemeChanged", sync);
+		return subscribeThemeChanges(sync);
 	}, []);
 	if (embedded) return null;
 	return (
@@ -22,7 +26,7 @@ export default function ThemeButton() {
 			className="h-10 w-10 rounded-full text-muted-foreground"
 			aria-label={dark ? "切换为浅色主题" : "切换为深色主题"}
 			onClick={() => {
-				window.northwardWebsiteTheme?.setPreference(dark ? "light" : "dark");
+				setThemePreference(dark ? "light" : "dark");
 			}}
 		>
 			{dark ? (

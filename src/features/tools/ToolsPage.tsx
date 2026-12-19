@@ -356,13 +356,11 @@ export default function ToolsPage() {
 		default: ComponentType<{ active: boolean }>;
 	} | null>(null);
 	const [gpaLoadFailed, setGpaLoadFailed] = useState(false);
-	const [gpaLoadAttempt, setGpaLoadAttempt] = useState(0);
 	const [classroomRequested, setClassroomRequested] = useState(false);
 	const [classroomModule, setClassroomModule] = useState<{
 		default: ComponentType<{ active: boolean }>;
 	} | null>(null);
 	const [classroomLoadFailed, setClassroomLoadFailed] = useState(false);
-	const [classroomLoadAttempt, setClassroomLoadAttempt] = useState(0);
 	const workspace = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (!gpaRequested) return;
@@ -372,13 +370,14 @@ export default function ToolsPage() {
 			.then((module) => {
 				if (!cancelled) setCalculatorModule(module);
 			})
-			.catch(() => {
+			.catch((error) => {
+				console.error("绩点计算模块加载失败", error);
 				if (!cancelled) setGpaLoadFailed(true);
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [gpaRequested, gpaLoadAttempt]);
+	}, [gpaRequested]);
 	useEffect(() => {
 		if (!classroomRequested) return;
 		let cancelled = false;
@@ -387,13 +386,14 @@ export default function ToolsPage() {
 			.then((module) => {
 				if (!cancelled) setClassroomModule(module);
 			})
-			.catch(() => {
+			.catch((error) => {
+				console.error("教室查询模块加载失败", error);
 				if (!cancelled) setClassroomLoadFailed(true);
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [classroomRequested, classroomLoadAttempt]);
+	}, [classroomRequested]);
 	useEffect(() => {
 		const sync = () => {
 			const hash = window.location.hash;
@@ -537,14 +537,14 @@ export default function ToolsPage() {
 					<button
 						type="button"
 						onClick={() => selectTab("gpa", "hero")}
-						className="group relative isolate overflow-hidden rounded-[20px] bg-[#244e43] p-4 text-left text-white outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:rounded-[24px] sm:p-7 lg:min-h-[255px] lg:p-8"
+						className="group relative isolate overflow-hidden rounded-[20px] bg-primary p-4 text-left text-white outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:rounded-[24px] sm:p-7 lg:min-h-[255px] lg:p-8"
 						aria-label="打开吉大绩点计算工具"
 					>
 						<div className="tools-dot-grid pointer-events-none absolute inset-0 -z-10 text-white/10" />
 						<div className="pointer-events-none absolute -right-9 -top-14 -z-10 h-64 w-64 rounded-full border border-white/[0.07]" />
 						<div className="pointer-events-none absolute -right-1 -top-6 -z-10 h-48 w-48 rounded-full border border-white/[0.08]" />
 						<span className="hidden sm:block">
-							<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[10px] tracking-wide text-[#d5e8d9]">
+							<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[10px] tracking-wide text-[var(--nw-feature-highlight)]">
 								<FiGrid className="h-3 w-3" />
 								吉大绩点计算
 							</span>
@@ -588,6 +588,7 @@ export default function ToolsPage() {
 								<TabsTrigger
 									id="tools-tab-navigation"
 									value="navigation"
+									onClick={() => selectTab("navigation", "tabs")}
 									className="h-10 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground sm:gap-2 sm:px-5 sm:text-[13px]"
 								>
 									<FiCompass className="h-4 w-4" />
@@ -599,6 +600,7 @@ export default function ToolsPage() {
 								<TabsTrigger
 									id="tools-tab-gpa"
 									value="gpa"
+									onClick={() => selectTab("gpa", "tabs")}
 									className="h-10 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground sm:gap-2 sm:px-5 sm:text-[13px]"
 								>
 									<FiGrid className="h-4 w-4" />
@@ -607,6 +609,7 @@ export default function ToolsPage() {
 								<TabsTrigger
 									id="tools-tab-classrooms"
 									value="classrooms"
+									onClick={() => selectTab("classrooms", "tabs")}
 									className="h-10 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground sm:gap-2 sm:px-5 sm:text-[13px]"
 								>
 									<FiMapPin className="h-4 w-4" />
@@ -645,9 +648,7 @@ export default function ToolsPage() {
 											<Button
 												variant="outline"
 												className="mt-4"
-												onClick={() =>
-													setGpaLoadAttempt((attempt) => attempt + 1)
-												}
+												onClick={() => window.location.reload()}
 											>
 												重新加载
 											</Button>
@@ -677,9 +678,7 @@ export default function ToolsPage() {
 											<Button
 												variant="outline"
 												className="mt-4"
-												onClick={() =>
-													setClassroomLoadAttempt((attempt) => attempt + 1)
-												}
+												onClick={() => window.location.reload()}
 											>
 												重新加载
 											</Button>

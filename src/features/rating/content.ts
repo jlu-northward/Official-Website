@@ -1,5 +1,4 @@
 export const ratingCopy = {
-	overviewTitle: "向北评分榜",
 	directoryLabel: "全部榜单",
 	rankFallback: "看看大家心里的排名",
 	searchPlaceholder: "搜索店铺、地点、课程",
@@ -27,6 +26,8 @@ export const ratingCopy = {
 // 沿用原 App 评分页的本地素材。
 export const ratingImages = {
 	empty: "/rating/empty.webp",
+	defaultAvatar: "/rating/default-avatar.svg",
+	anonymousAvatar: "/rating/anonymous-avatar.svg",
 };
 
 export const scoreOptions = [

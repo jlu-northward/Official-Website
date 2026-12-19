@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
 const source = readFileSync(
-	new URL("../src/lib/theme-script.js", import.meta.url),
+	new URL("../src/lib/host-bridge/theme-script.js", import.meta.url),
 	"utf8",
 );
 
@@ -19,6 +19,7 @@ function page({ saved = null, app, dark = false, blocked = false } = {}) {
 				enabled ? classes.add(name) : classes.delete(name),
 		},
 		style: {},
+		toggleAttribute() {},
 	};
 	window.matchMedia = () => media;
 	if (app) window.northwardTheme = { mode: app };

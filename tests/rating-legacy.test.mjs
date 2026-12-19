@@ -124,7 +124,8 @@ test("历史匿名评价保留日期、正文、图片、点赞和编辑入口",
 	const html = render(CommentCard, { comment: legacyComment, ...callbacks });
 	assert.match(html, /匿名同学/);
 	assert.match(html, /旧评价第一行\n第二行也要保留/);
-	assert.match(html, /2025-06-01 12:30/);
+	assert.match(html, /<time dateTime="2025-06-01T/);
+	assert.ok(html.indexOf("<time") < html.indexOf('class="rate-comment-stars"'));
 	assert.match(html, /legacy-photo\.jpg/);
 	assert.match(html, /aria-label="7分"/);
 	assert.match(html, /取消点赞/);
@@ -140,7 +141,8 @@ test("编辑历史评价初始化保留奇数分、换行、匿名和原图片",
 		onClose() {},
 		onSaved() {},
 	});
-	assert.match(html, />7分<\/span>/);
+	assert.doesNotMatch(html, /rate-score-feedback/);
+	assert.equal(buildCommentBody(editFields()).score, legacyComment.score);
 	assert.match(html, /旧评价第一行\n第二行也要保留/);
 	assert.match(html, /legacy-photo\.jpg/);
 	assert.match(html, /type="checkbox"[^>]*checked/);
@@ -201,6 +203,79 @@ test("匿名评价的回复弹层不暴露作者名，且不显示根评分选�
 		onSaved() {},
 	});
 	assert.match(html, /回复 匿名同学/);
-	assert.match(html, /旧评价第一行/);
-	assert.doesNotMatch(html, /不应展示的实名|选择评分/);
+	assert.match(html, /placeholder="回复 匿名同学："/);
+	assert.doesNotMatch(
+		html,
+		/不应展示的实名|选择评分|rate-composer-quote|旧评价第一行/,
+	);
+});
+
+test("评论头部将身份时间和点赞分列，全部回复使用按钮而非页面链接", () => {
+	const html = render(CommentCard, {
+		comment: { ...legacyComment, replyCount: 2 },
+		...callbacks,
+		onViewReplies() {},
+	});
+	assert.match(html, /rate-comment-heading/);
+	assert.match(html, /rate-comment-identity/);
+	assert.match(html, /<button[^>]*class="rate-reply-preview"/);
+	assert.match(html, /查看全部 2 条回复/);
+	assert.doesNotMatch(html, /href="[^"]*replies/);
+	assert.ok(
+		html.indexOf("rate-comment-rating") < html.indexOf("rate-comment-like"),
+	);
+});
+
+test("评分评论和回复预览复用 App 表情，未知代码与 HTML 保持纯文本", () => {
+	const html = render(CommentCard, {
+		comment: {
+			...legacyComment,
+			content: "你好[送花]\n[未知]<script>bad()</script>",
+			replyCount: 1,
+			replies: [{ ...legacyComment, rateId: 12345, content: "[狗头]" }],
+		},
+		...callbacks,
+	});
+	assert.match(html, /src="\/emojis\/emoji_rose.png"/);
+	assert.match(html, /src="\/emojis\/emoji_doge.png"/);
+	assert.match(html, /\[未知\]&lt;script&gt;/);
+	assert.doesNotMatch(html, /<script>/);
+	const quote = render(Composer, {
+		subjectId: 1,
+		target: { reply: { ...legacyComment, content: "[加油]" } },
+		onClose() {},
+		onSaved() {},
+	});
+	assert.doesNotMatch(quote, /rate-composer-quote|emoji_fighting.png/);
+	assert.match(quote, /rate-composer-toolbar/);
+	assert.match(quote, /placeholder="回复 匿名同学："/);
+});
+
+test("新增对象预填当前榜单并使用自定义下拉，字段集中且顺序正确", async () => {
+	const { CreateSubject } = await server.ssrLoadModule(
+		"/src/features/rating/CreateSubject.tsx",
+	);
+	const html = render(CreateSubject, {
+		ranks: [{ ...legacyRank, status: 1 }],
+		campuses: [],
+		initialRankId: legacyRank.id,
+	});
+	assert.match(html, /role="combobox"/);
+	assert.ok(html.includes(legacyRank.title));
+	assert.doesNotMatch(html, /请选择榜单/);
+	assert.equal((html.match(/class="rate-form-card"/g) || []).length, 1);
+	const labels = [
+		"选择榜单",
+		"对象封面图",
+		"对象名称",
+		"简介",
+		"类型标签（选填）",
+	];
+	let previous = -1;
+	for (const label of labels) {
+		const index = html.indexOf(label, previous + 1);
+		assert.ok(index > previous);
+		previous = index;
+	}
+	assert.ok(html.indexOf("提交审核") > html.indexOf("</fieldset>"));
 });

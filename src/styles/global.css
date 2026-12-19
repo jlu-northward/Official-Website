@@ -3,6 +3,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* App 内由页面提供图片预览和保存，避免浏览器的图片拖动与长按菜单。 */
+html[data-embedded] img {
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-user-drag: none;
+}
+
 /* 产品舞台仅在移动端启用；背景模糊不随整张卡片逐帧重新合成。 */
 @media (max-width: 1023px) {
 	.product-stage-visual {
