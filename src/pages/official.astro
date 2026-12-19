@@ -1,0 +1,60 @@
+---
+import { FiArrowLeft, FiExternalLink, FiGlobe } from "react-icons/fi";
+import FeatureHeading from "../components/ui/FeatureHeading";
+import OfficialAccountCard from "../features/community/OfficialAccountCard";
+import "../features/community/community.css";
+import ReactPageLayout from "../layouts/ReactPageLayout.astro";
+
+const accounts = [
+	{
+		title: "微信公众号",
+		path: "/community/wx-gongzhonghao.jpg",
+		icon: "at" as const,
+	},
+	{ title: "小红书", path: "/community/xhs.jpg", icon: "book" as const },
+	{ title: "抖音", path: "/community/dy.jpg", icon: "music" as const },
+];
+---
+
+<ReactPageLayout
+	title="向北社群｜向北"
+	description="关注向北在各个平台的动态。"
+	clientPalette
+	pageClass="page-official"
+>
+	<div class="community-shell community-shell--official">
+		<header class="community-header">
+			<a href="/" aria-label="返回官网">
+				<FiArrowLeft /> <span>向北</span>
+			</a>
+			<strong>向北社群</strong>
+			<span></span>
+		</header>
+		<main class="community-main community-main--official">
+			<div class="community-page-content community-page-content--official">
+				<FeatureHeading description="关注向北在各个平台的动态，认识更多同学" />
+				<div class="community-list">
+					<article class="community-card account-card">
+						<img src="/brand/logo.png" alt="向北官网" />
+						<div class="account-card-copy">
+							<h2>向北官网</h2>
+							<p class="website-url">https://northward.zone</p>
+							<p>点击右侧按钮跳转官网</p>
+						</div>
+						<FiGlobe className="account-card-icon" aria-hidden="true" />
+						<a
+							class="community-icon-button"
+							href="/"
+							aria-label="跳转向北官网"
+						>
+							<FiExternalLink />
+						</a>
+					</article>
+					{accounts.map((item) => (
+						<OfficialAccountCard client:idle {...item} />
+					))}
+				</div>
+			</div>
+		</main>
+	</div>
+</ReactPageLayout>

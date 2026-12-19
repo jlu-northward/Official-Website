@@ -1,0 +1,43 @@
+---
+import "./request-error.css";
+const { timeoutMs = 10000 } = Astro.props;
+---
+
+<northward-page-startup
+	class="failure-page"
+	data-timeout-ms={timeoutMs}
+	style="display:block"
+>
+	<div class="request-error startup-pending" role="status">
+		<p data-startup-message>正在加载页面…</p><button
+			type="button"
+			hidden
+			onclick="window.location.reload()">重新加载</button
+		>
+	</div>
+</northward-page-startup>
+<script is:inline>
+	if (!customElements.get("northward-page-startup")) {
+		customElements.define(
+			"northward-page-startup",
+			class extends HTMLElement {
+				timer;
+				connectedCallback() {
+					this.timer = setTimeout(
+						() => {
+							const message = this.querySelector("[data-startup-message]");
+							if (message) message.textContent = "页面启动超时，请重新加载";
+							this.querySelector("[role]")?.setAttribute("role", "alert");
+							this.querySelector("[role]")?.classList.remove("startup-pending");
+							this.querySelector("button").hidden = false;
+						},
+						Number(this.dataset.timeoutMs) || 10000,
+					);
+				}
+				disconnectedCallback() {
+					clearTimeout(this.timer);
+				}
+			},
+		);
+	}
+</script>

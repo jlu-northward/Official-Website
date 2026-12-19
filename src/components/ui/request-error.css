@@ -1,0 +1,103 @@
+.request-error {
+	margin: 12px 0;
+	padding: 14px;
+	background: var(--rate-card, #fff);
+	border: 1px solid var(--rate-border, #e7e9ed);
+	border-radius: 8px;
+	text-align: center;
+	font-size: 13px;
+	color: #d15a50;
+}
+.request-error p {
+	margin: 0;
+}
+.startup-pending {
+	color: #6b7380;
+}
+.request-error button {
+	margin-top: 8px;
+	color: var(--rate-accent, #0092ff);
+	padding: 8px 16px;
+	border: 0;
+	border-radius: 5px;
+	background: var(--rate-tint, #edf7ff);
+	font: inherit;
+	cursor: pointer;
+}
+.request-error button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.dark .request-error {
+	background: var(--rate-card, #191d23);
+	border-color: var(--rate-border, #30353d);
+}
+.failure-page {
+	max-width: 680px;
+	min-height: 100svh;
+	margin: auto;
+	padding: 0 12px 40px;
+	background: #f5f7fa;
+	color: #17191d;
+	font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.failure-header {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr) 40px;
+	align-items: center;
+	min-height: 48px;
+	margin: 0 -12px;
+	padding: 2px 8px;
+	background: #fff;
+}
+.failure-header h1 {
+	margin: 0;
+	text-align: center;
+	font-size: 17px;
+	font-weight: 650;
+}
+.failure-header a,
+.failure-header button {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	text-decoration: none;
+	font-size: 21px;
+}
+.dark .failure-page {
+	background: #111214;
+	color: #e8ecf2;
+}
+.dark .failure-header {
+	background: #191d23;
+}
+
+.failure-loading {
+	padding: 30px 12px;
+	text-align: center;
+	color: #6b7380;
+	font-size: 14px;
+}
+
+.request-error button[hidden] {
+	display: none;
+}
+.dark .request-error button {
+	color: var(--rate-accent, #69baff);
+	background: var(--rate-tint, #162b3a);
+}
+html[data-embedded] .rate-open-app {
+	display: none;
+}
+/* App 根 Tab 的失败页隐藏返回广场顶栏；详情页带 onBack 按钮的顶栏保留。 */
+html[data-embedded] .failure-header:has(> a[href="/square/"]) {
+	display: none;
+}
+[data-embedded] northward-page-startup .startup-pending {
+	visibility: hidden;
+}

@@ -863,14 +863,14 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 					className="scroll-mt-6 space-y-4 lg:sticky lg:top-6"
 					aria-label="计算结果"
 				>
-					<div className="relative overflow-hidden rounded-2xl bg-[#244e43] p-5 text-white sm:p-6">
+					<div className="relative overflow-hidden rounded-2xl bg-primary p-5 text-white sm:p-6">
 						<div className="tools-dot-grid pointer-events-none absolute -right-6 -top-5 h-36 w-36 text-white/[0.08]" />
 						<div className="flex items-center justify-between">
 							<h3 className="text-xs font-medium text-white/75">
 								加权平均绩点
 							</h3>
-							<span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[9px] text-[#d5e8d9]">
-								<span className="h-1 w-1 rounded-full bg-[#c2dcb0]" />
+							<span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[9px] text-[var(--nw-feature-highlight)]">
+								<span className="h-1 w-1 rounded-full bg-[var(--nw-feature-highlight)]" />
 								{ruleInfo.name}
 							</span>
 						</div>
@@ -881,7 +881,7 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 						>
 							<output
 								aria-label="加权平均绩点结果"
-								className="font-mono text-[42px] font-light tracking-[-0.07em] text-[#d7ebc2] sm:text-[46px]"
+							className="font-mono text-[42px] font-light tracking-[-0.07em] text-[var(--nw-feature-highlight)] sm:text-[46px]"
 							>
 								{result.gpa === null ? "—.—————" : result.gpa.toFixed(5)}
 							</output>

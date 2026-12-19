@@ -1,13 +1,16 @@
+import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import { useEffect, useState } from "react";
-import { connect, request, routeChanged } from "./api";
+import { connect, isPreview, request } from "./api";
+import { waitForWebSession } from "../web-auth";
 import { readRoute, type Rank } from "./types";
 import { Overview, RankView } from "./RankViews";
 import { SubjectView } from "./SubjectView";
 import { CreateSubject } from "./CreateSubject";
-import { ErrorMessage, Loading, PageHeader } from "./ui";
+import { ErrorMessage, PageHeader } from "./ui";
+import FailurePage from "../../components/ui/FailurePage";
 import "./rating.css";
 
-export default function RatingApp() {
+function RatingAppContent() {
 	const [route, setRoute] = useState(readRoute);
 	const [ready, setReady] = useState(false);
 	const [error, setError] = useState("");
@@ -23,7 +26,6 @@ export default function RatingApp() {
 			"",
 		);
 		const change = () => {
-			routeChanged();
 			// 哈希链接新建的历史项没有 state；原生返回则恢复已有的深度。
 			depth = window.history.state?.ratingDepth ?? depth + 1;
 			window.history.replaceState(
@@ -50,13 +52,26 @@ export default function RatingApp() {
 		let active = true;
 		setReady(false);
 		setError("");
-		connect()
-			.then(async (session) => {
+		const loadAll = async () => {
+			if (isPreview()) {
+				const session = await connect();
 				if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
-				const [ranks, campuses] = await Promise.all([
+				return Promise.all([
 					request<Rank[]>("rate/ranks"),
 					request<string[]>("users/campus"),
 				]);
+			}
+			await waitForWebSession();
+			const [session, ranks, campuses] = await Promise.all([
+				connect(),
+				request<Rank[]>("rate/ranks"),
+				request<string[]>("users/campus"),
+			]);
+			if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
+			return [ranks, campuses] as const;
+		};
+		loadAll()
+			.then(([ranks, campuses]) => {
 				if (active) {
 					setRanks(ranks);
 					setCampuses(campuses);
@@ -86,25 +101,12 @@ export default function RatingApp() {
 		);
 	else if (!ready)
 		view = (
-			<>
-				<PageHeader title="向北评分榜" />
-				{error ? (
-					<>
-						<ErrorMessage
-							error={error}
-							retry={() => setRetry((value) => value + 1)}
-						/>
-						<a
-							className="rate-open-app"
-							href="https://northward.zone/download/"
-						>
-							获取向北 App
-						</a>
-					</>
-				) : (
-					<Loading />
-				)}
-			</>
+			<FailurePage
+				title="向北评分榜"
+				error={error}
+				retry={() => setRetry((value) => value + 1)}
+				busy={!error}
+			/>
 		);
 	else if (!parts.length) view = <Overview ranks={ranks} campuses={campuses} />;
 	else if (parts[0] === "ranks") {
@@ -162,5 +164,13 @@ export default function RatingApp() {
 				)}
 			{view}
 		</main>
+	);
+}
+
+export default function RatingApp() {
+	return (
+		<PageErrorBoundary title="向北评分榜">
+			<RatingAppContent />
+		</PageErrorBoundary>
 	);
 }

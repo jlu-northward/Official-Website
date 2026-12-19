@@ -1,0 +1,53 @@
+---
+import { FiArrowLeft, FiClock, FiMessageSquare, FiUsers } from "react-icons/fi";
+import TutoringQrSection, {
+	TutoringQrPreview,
+} from "../features/community/TutoringQrSection";
+import "../features/community/community.css";
+import ReactPageLayout from "../layouts/ReactPageLayout.astro";
+---
+
+<ReactPageLayout
+	title="学伴家教｜向北"
+	description="连接家教需求与同学的碎片时间。"
+	clientPalette
+	pageClass="page-tutoring"
+>
+	<div class="community-shell community-shell--tutoring">
+		<header class="community-header">
+			<a href="/" aria-label="返回官网">
+				<FiArrowLeft /> <span>向北</span>
+			</a>
+			<strong>学伴家教</strong>
+			<span></span>
+		</header>
+		<main class="community-main">
+			<section class="community-page-content community-page-content--tutoring tutoring-page">
+				<h1>学伴家教</h1>
+				<p class="tutoring-subtitle">吉大学子自研平台</p>
+				<TutoringQrPreview client:idle />
+				<div class="tutoring-features">
+					<p>
+						<span>
+							<FiUsers />
+						</span>
+						订单充足，收益稳定
+					</p>
+					<p>
+						<span>
+							<FiClock />
+						</span>
+						碎片时间变现金
+					</p>
+					<p>
+						<span>
+							<FiMessageSquare />
+						</span>
+						家教/家长双评论，信息透明
+					</p>
+				</div>
+				<TutoringQrSection client:idle />
+			</section>
+		</main>
+	</div>
+</ReactPageLayout>

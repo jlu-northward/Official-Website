@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import SelectField from "../../components/ui/SelectField";
 import { request } from "./api";
 import {
 	cleanTags,
@@ -47,7 +48,11 @@ export function CreateSubject({
 	async function submit(event: React.FormEvent) {
 		event.preventDefault();
 		if (submitting.current || uploading) return;
-		if (!rank || !title.trim() || !description.trim() || !images.length) {
+		if (!rank) {
+			setError("请先选择榜单");
+			return;
+		}
+		if (!title.trim() || !description.trim() || !images.length) {
 			setError("请选择榜单，填写名称、简介并上传封面");
 			return;
 		}
@@ -115,7 +120,11 @@ export function CreateSubject({
 			setBusy(false);
 		}
 	}
-	const back = rankId ? `/ranks/${rankId}` : "/";
+	const back = rankId
+		? `/ranks/${rankId}`
+		: initialRankId
+			? `/ranks/${initialRankId}`
+			: "/";
 	if (success)
 		return (
 			<>
@@ -134,25 +143,38 @@ export function CreateSubject({
 		<>
 			<PageHeader title="新增评分对象" back={back} />
 			<form className="rate-create" onSubmit={submit}>
-				<fieldset disabled={busy || uploading}>
-					<section className="rate-form-card">
+				<fieldset className="rate-form-card" disabled={busy || uploading}>
+					<section className="rate-form-section">
 						<label>
 							选择榜单
-							<select
-								required
+							<SelectField
+								label="选择榜单"
+								name="rankListId"
 								value={rankId}
-								onChange={(event) => setRankId(event.target.value)}
-							>
-								<option value="">请选择榜单</option>
-								{available.map((rank) => (
-									<option key={rank.id} value={rank.id}>
-										{rank.title}
-									</option>
-								))}
-							</select>
+								options={available.map((rank) => ({
+									value: String(rank.id),
+									label: rank.title,
+								}))}
+								placeholder="选择榜单"
+								disabled={busy || uploading}
+								onValueChange={(value) => {
+									setRankId(value);
+									setError("");
+								}}
+							/>
 						</label>
 					</section>
-					<section className="rate-form-card">
+					<section className="rate-form-section">
+						<h2>对象封面图</h2>
+						<ImagesInput
+							images={images}
+							onChange={setImages}
+							max={1}
+							disabled={busy}
+							onBusy={setUploading}
+						/>
+					</section>
+					<section className="rate-form-section">
 						<label>
 							对象名称
 							<input
@@ -164,7 +186,7 @@ export function CreateSubject({
 							/>
 						</label>
 					</section>
-					<section className="rate-form-card">
+					<section className="rate-form-section">
 						<label>
 							简介
 							<textarea
@@ -178,21 +200,40 @@ export function CreateSubject({
 						</label>
 						<span className="rate-counter">{description.length}/500</span>
 					</section>
-					<section className="rate-form-card">
-						<h2>上传封面图</h2>
-						<ImagesInput
-							images={images}
-							onChange={setImages}
-							max={1}
-							disabled={busy}
-							onBusy={setUploading}
-						/>
+
+					<section className="rate-form-section">
+						<label>
+							类型标签（选填）
+							<input
+								value={tags}
+								onChange={(event) => setTags(event.target.value)}
+								maxLength={247}
+								placeholder="用中文逗号分隔，如：室内，羽毛球"
+							/>
+						</label>
+						{typeTags[kind] && (
+							<div className="rate-chips">
+								{typeTags[kind]?.map((tag) => (
+									<button
+										type="button"
+										className="rate-chip"
+										key={tag}
+										onClick={() =>
+											setTags(cleanTags(`${tags},${tag}`).join("，"))
+										}
+									>
+										{tag} +
+									</button>
+								))}
+							</div>
+						)}
+						<p className="rate-muted rate-small">
+							最多 8 个标签，方便同学按类型寻找。
+						</p>
 					</section>
 					{rank && kind !== "general" && (
-						<section className="rate-form-card">
-							<h2>
-								位置 <small>选填</small>
-							</h2>
+						<section className="rate-form-section">
+							<h2>位置（选填）</h2>
 							<div className="rate-fields">
 								<label>
 									校区
@@ -263,10 +304,8 @@ export function CreateSubject({
 						</section>
 					)}
 					{kind === "photography" && (
-						<section className="rate-form-card">
-							<h2>
-								推荐拍摄月份 <small>选填</small>
-							</h2>
+						<section className="rate-form-section">
+							<h2>推荐拍摄月份（选填）</h2>
 							<div className="rate-chips">
 								{Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
 									<button
@@ -288,41 +327,10 @@ export function CreateSubject({
 							</div>
 						</section>
 					)}
-					<section className="rate-form-card">
-						<label>
-							类型标签 <small>选填</small>
-							<input
-								value={tags}
-								onChange={(event) => setTags(event.target.value)}
-								maxLength={247}
-								placeholder="用逗号分隔，如：室内，羽毛球"
-							/>
-						</label>
-						{typeTags[kind] && (
-							<div className="rate-chips">
-								{typeTags[kind]?.map((tag) => (
-									<button
-										type="button"
-										className="rate-chip"
-										key={tag}
-										onClick={() =>
-											setTags(cleanTags(`${tags},${tag}`).join("，"))
-										}
-									>
-										{tag} +
-									</button>
-								))}
-							</div>
-						)}
-						<p className="rate-muted rate-small">
-							最多 8 个标签，方便同学按类型寻找。
-						</p>
-					</section>
+
 					{kind === "food" && (
-						<section className="rate-form-card">
-							<h2>
-								招牌单品 <small>选填</small>
-							</h2>
+						<section className="rate-form-section">
+							<h2>招牌单品（选填）</h2>
 							{products.map((product, index) => (
 								<div key={index} className="rate-product-fields">
 									<label>

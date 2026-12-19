@@ -1,3 +1,9 @@
+import {
+	getThemePreference,
+	isEmbeddedEnvironment,
+	setThemePreference,
+	subscribeThemeChanges,
+} from "../../lib/host-bridge";
 import { motion } from "framer-motion";
 import { memo, useEffect, useState } from "react";
 import { FiMonitor, FiMoon, FiSun } from "react-icons/fi";
@@ -17,13 +23,12 @@ const ThemeToggle = () => {
 
 	useEffect(() => {
 		const sync = () => {
-			setTheme(window.northwardWebsiteTheme?.getPreference() ?? "system");
-			setEmbedded(window.northwardWebsiteTheme?.isEmbedded() ?? false);
+			setTheme(getThemePreference());
+			setEmbedded(isEmbeddedEnvironment());
 			setMounted(true);
 		};
 		sync();
-		window.addEventListener("websiteThemeChanged", sync);
-		return () => window.removeEventListener("websiteThemeChanged", sync);
+		return subscribeThemeChanges(sync);
 	}, []);
 
 	if (embedded) return null;
@@ -41,7 +46,7 @@ const ThemeToggle = () => {
 				<motion.button
 					key={key}
 					onClick={() => {
-						window.northwardWebsiteTheme?.setPreference(key);
+						setThemePreference(key);
 					}}
 					className={`relative cursor-pointer rounded-full p-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
 						theme === key

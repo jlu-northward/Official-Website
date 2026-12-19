@@ -9,9 +9,17 @@ interface Props {
 	title: string;
 	description: string;
 	keywords?: string[];
+	clientPalette?: boolean;
+	pageClass: string;
 }
 
-const { title, description, keywords } = Astro.props;
+const {
+	title,
+	description,
+	keywords,
+	clientPalette = false,
+	pageClass,
+} = Astro.props;
 const canonical = new URL(
 	Astro.url.pathname,
 	Astro.site ?? "https://northward.zone",
@@ -24,7 +32,7 @@ const canonical = new URL(
 		<meta charset="UTF-8" />
 		<meta
 			name="viewport"
-			content="width=device-width, initial-scale=1, viewport-fit=cover"
+			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
 		/>
 		<title>{title}</title>
 		<meta name="description" content={description} />
@@ -32,12 +40,12 @@ const canonical = new URL(
 		<SiteHead keywords={keywords} />
 		<meta
 			name="theme-color"
-			content="#f9f8f6"
+			content={clientPalette ? "#F5F7FA" : "#f9f8f6"}
 			media="(prefers-color-scheme: light)"
 		/>
 		<meta
 			name="theme-color"
-			content="#111715"
+			content={clientPalette ? "#111214" : "#111715"}
 			media="(prefers-color-scheme: dark)"
 		/>
 		<meta property="og:title" content={title} />
@@ -51,7 +59,10 @@ const canonical = new URL(
 		<Analytics />
 		<ThemeScript />
 	</head>
-	<body class="tools-page min-w-[320px]">
+	<body
+		class={`min-w-[320px] ${clientPalette ? "react-page-theme" : ""} ${pageClass}`}
+		data-client-palette={clientPalette ? "app" : undefined}
+	>
 		<slot />
 	</body>
 </html>
