@@ -50,9 +50,9 @@ export default function ImageSaveButton({
 
 	const buttonClass =
 		variant === "icon"
-			? "community-icon-button"
+			? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/75 bg-card text-foreground transition-colors hover:border-primary/40 hover:text-primary active:scale-95 disabled:opacity-50"
 			: variant === "community"
-				? "community-button tutoring-save"
+				? "inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 active:scale-[0.99] disabled:opacity-50"
 				: "image-preview-save";
 
 	return (
@@ -69,11 +69,18 @@ export default function ImageSaveButton({
 				onPointerDown={(event) => event.stopPropagation()}
 				onContextMenu={(event) => event.stopPropagation()}
 			>
-				<FiDownload aria-hidden="true" />
+				<FiDownload className="h-4 w-4" aria-hidden="true" />
 				{variant !== "icon" &&
-					(images ? `保存所有图片（${images.length}张）` : "保存图片")}
+					(images ? `保存所有图片（${images.length}张）` : "保存二维码到相册")}
 			</button>
-			{notice && <p role="status">{notice}</p>}
+			{notice && (
+				<p
+					role="status"
+					className="mt-2 text-center text-xs text-muted-foreground"
+				>
+					{notice}
+				</p>
+			)}
 		</div>
 	);
 }

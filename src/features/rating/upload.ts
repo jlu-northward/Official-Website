@@ -7,9 +7,9 @@ export async function uploadImages(
 	signal: AbortSignal,
 ): Promise<Upload[]> {
 	if (isPreview()) {
-		return files.map((_, index) => ({
-			objectKey: `preview-${index}`,
-			url: new URL("/brand/logo.png", location.origin).href,
+		return files.map((file, index) => ({
+			objectKey: `preview-${Date.now()}-${index}`,
+			url: URL.createObjectURL(file),
 		}));
 	}
 	return uploadWithIntent(files, "rate_image", request, { signal });

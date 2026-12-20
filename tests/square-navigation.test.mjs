@@ -61,43 +61,16 @@ for (const [name, supported, handler, expected, expectedCalls] of [
 	});
 }
 
-test("社团入口使用官网协议中的 clubs 分区名", async () => {
-	const original = globalThis.window;
-	const calls = [];
-	globalThis.window = {
-		northwardTheme: { mode: "light" },
-		northwardWebsiteTheme: { isEmbedded: () => true },
-		northwardCapabilities: {
-			appNavigation: { version: 1, pages: ["squareSection"] },
-		},
-		flutter_inappwebview: {
-			callHandler: async (...args) => {
-				calls.push(args);
-				return { ok: true };
-			},
-		},
-		location: { assign() { assert.fail("内嵌端不应跳网页"); } },
-	};
-	try {
-		await openSquareSection("clubs", "/clubs/");
-		assert.deepEqual(calls, [
-			[
-				"openAppPage",
-				{ version: 1, page: "squareSection", params: { section: "clubs" } },
-			],
-		]);
-	} finally {
-		globalThis.window = original;
+test("广场所有入口（含评分榜与社团大厅）统一作为普通网页链接打开，不再依赖 Tab", () => {
+	const hrefs = squareContent.shortcuts.map((item) => item.href);
+	assert.deepEqual(hrefs, [
+		"/rating/",
+		"/clubs/",
+		"/tools/",
+		"/official/",
+		"/tutoring/",
+	]);
+	for (const item of squareContent.shortcuts) {
+		assert.equal("section" in item ? item.section : undefined, undefined);
 	}
-});
-
-test("广场快捷入口仅 Tab 保留 section，向北社群、学伴家教与工具箱作为普通网页打开", () => {
-	const byHref = new Map(
-		squareContent.shortcuts.map((item) => [item.href, item]),
-	);
-	assert.equal(byHref.get("/rating/")?.section, "rating");
-	assert.equal(byHref.get("/clubs/")?.section, "clubs");
-	assert.equal(byHref.get("/official/")?.section, undefined);
-	assert.equal(byHref.get("/tutoring/")?.section, undefined);
-	assert.equal(byHref.get("/tools/")?.section, undefined);
 });

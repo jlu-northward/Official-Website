@@ -145,3 +145,55 @@ test("限流与非 JSON 服务错误显示可识别的提示", async () => {
 	});
 	await assert.rejects(api.request("rate/ranks"), /服务暂时不可用（502）/);
 });
+
+test("上传兼容 image/jpg 与空 MIME，并在 OSS 报错时透出错误码", async () => {
+	const intentBodies = [];
+	globalThis.fetch = async (url, options) => {
+		if (String(url).endsWith("/api/files/upload-intents")) {
+			intentBodies.push(JSON.parse(options.body));
+			return {
+				ok: true,
+				json: async () => ({
+					success: true,
+					data: {
+						bucket: "test-bucket",
+						endpoint: "https://oss-cn-beijing.aliyuncs.com",
+						expiresAt: "2099-01-01T00:00:00Z",
+						credentials: {
+							accessKeyId: "id",
+							accessKeySecret: "secret",
+							securityToken: "token",
+						},
+						targets: [
+							{
+								objectKey: "rates/42/a.jpg",
+								cdnUrl: "https://cdn.example/rates/42/a.jpg",
+							},
+							{
+								objectKey: "rates/42/b.png",
+								cdnUrl: "https://cdn.example/rates/42/b.png",
+							},
+						],
+					},
+				}),
+			};
+		}
+		return {
+			ok: false,
+			status: 403,
+			text: async () =>
+				"<Error><Code>AccessDenied</Code><Message>CORS blocked</Message></Error>",
+		};
+	};
+
+	const jpgAlias = new File(["img1"], "photo.JPG", { type: "image/jpg" });
+	const emptyMime = new File(["img2"], "shot.png", { type: "" });
+	await assert.rejects(
+		uploadImages([jpgAlias, emptyMime], new AbortController().signal),
+		/403 AccessDenied：CORS blocked/,
+	);
+	assert.deepEqual(
+		intentBodies[0].files.map((item) => item.contentType),
+		["image/jpeg", "image/png"],
+	);
+});

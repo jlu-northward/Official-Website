@@ -5,7 +5,7 @@ import {
 } from "../../lib/host-bridge";
 import { useEffect, useState } from "react";
 import { FiMoon, FiSun } from "react-icons/fi";
-import { Button } from "@/components/ui/button";
+import { Button } from "./button";
 
 export default function ThemeButton() {
 	const [dark, setDark] = useState(false);

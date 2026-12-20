@@ -1,35 +1,44 @@
-import { FiArrowLeft, FiArrowRight } from "react-icons/fi";
+import { useEffect, useState } from "react";
 import {
-	FaGraduationCap,
-	FaToolbox,
-	FaRankingStar,
-	FaPeopleGroup,
-	FaComments,
-} from "react-icons/fa6";
-import type { IconType } from "react-icons";
+	FiArrowLeft,
+	FiArrowRight,
+	FiArrowUpRight,
+	FiCompass,
+	FiStar,
+	FiUsers,
+} from "react-icons/fi";
 import ThemeButton from "@/components/ui/ThemeButton";
-import { cn } from "@/lib/utils";
 import { squareContent } from "./content/square";
 import "./square.css";
-import { isEmbeddedEnvironment } from "../../lib/host-bridge";
-import { openSquareSection } from "./navigation";
-
-const featureIcons: Record<string, IconType> = {
-	tutoring: FaGraduationCap,
-	tools: FaToolbox,
-	ranking: FaRankingStar,
-	people: FaPeopleGroup,
-	comments: FaComments,
-};
-
-const enter =
-	"animate-in fade-in-0 slide-in-from-bottom-3 fill-mode-backwards duration-500";
 
 export default function SquarePage() {
+	const [devPreview, setDevPreview] = useState(false);
+	useEffect(() => {
+		if (
+			import.meta.env.DEV &&
+			new URLSearchParams(window.location.search).get("preview") === "1"
+		) {
+			setDevPreview(true);
+		}
+	}, []);
+	const withPreview = (href: string) =>
+		devPreview && (href === "/rating/" || href === "/clubs/")
+			? `${href}?preview=1`
+			: href;
+
+	const spotlight = squareContent.shortcuts.find(
+		(item) => item.tier === "spotlight",
+	);
+	const clubs = squareContent.shortcuts.find((item) => item.icon === "people");
+	const tools = squareContent.shortcuts.find((item) => item.icon === "tools");
+	const listItems = squareContent.shortcuts.filter(
+		(item) => item.tier === "list",
+	);
+
 	return (
-		<div className="flex min-h-svh flex-col">
-			<header className="border-b border-border/65 bg-background/90 embedded:hidden">
-				<div className="mx-auto flex h-16 max-w-[1248px] items-center justify-between gap-3 px-4 sm:h-[76px] sm:px-7 lg:px-10">
+		<div className="flex min-h-svh flex-col bg-background text-foreground">
+			<header className="sticky top-0 z-20 border-b border-border/60 bg-background/85 backdrop-blur-md embedded:hidden">
+				<div className="mx-auto flex h-14 max-w-[960px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
 					<a
 						href="/"
 						className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -38,130 +47,222 @@ export default function SquarePage() {
 						<img
 							src="/brand/logo.png"
 							alt=""
-							width="34"
-							height="34"
-							className="h-8 w-8 rounded-[10px] sm:h-[34px] sm:w-[34px]"
+							width="30"
+							height="30"
+							className="h-[30px] w-[30px] rounded-[8px]"
 						/>
-						<span className="hidden text-lg font-semibold tracking-tight sm:block">
+						<span className="hidden text-[15px] font-semibold tracking-tight sm:block">
 							向北
 						</span>
-						<span
-							className="mx-1 hidden text-border sm:block"
-							aria-hidden="true"
-						>
+						<span className="hidden text-border sm:block" aria-hidden="true">
 							/
 						</span>
-						<span className="text-base font-semibold sm:text-[13px] sm:font-normal sm:text-muted-foreground">
+						<span className="text-[15px] font-semibold tracking-tight sm:text-sm sm:font-medium sm:text-muted-foreground">
 							{squareContent.name}
 						</span>
 					</a>
-					<div className="flex items-center gap-2 sm:gap-5">
+					<div className="flex items-center gap-2 sm:gap-4">
 						<a
 							href="/"
-							className="hidden items-center gap-1.5 rounded-lg px-2 py-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex"
+							className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
 						>
-							<FiArrowLeft />
+							<FiArrowLeft className="h-3.5 w-3.5" />
 							{squareContent.backHome}
 						</a>
 						<ThemeButton />
 					</div>
 				</div>
 			</header>
-			<main className="mx-auto w-full max-w-xl flex-1 px-3 pb-16">
-				<section
-					className={cn("relative isolate", enter)}
-					aria-labelledby="square-title"
-				>
-					{/* 宽度不超过视口：iOS WebKit 不会用 body 的 overflow-x 拦住横向拖动，超宽会让整页可被横移。 */}
-					<div
-						className="pointer-events-none absolute -top-28 left-1/2 -z-10 hidden h-64 w-[min(36rem,100vw)] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,hsl(var(--primary)/0.12),transparent)] dark:block"
-						aria-hidden="true"
-					/>
-					<div className="square-status-row">
-						<p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-primary sm:text-[11px]">
-							<span className="h-1.5 w-1.5 rounded-full bg-primary" />
+
+			<main className="mx-auto w-full max-w-[600px] flex-1 px-4 pb-14 pt-6 embedded:pt-5 sm:px-6 sm:pt-10">
+				{/* Editorial Masthead */}
+				<section className="pb-5" aria-labelledby="square-title">
+					<div className="flex items-baseline justify-between gap-3">
+						<h1
+							id="square-title"
+							className="text-[26px] font-bold leading-none tracking-[-0.035em] text-foreground sm:text-[30px]"
+						>
+							{squareContent.heading}
+						</h1>
+						<span className="font-mono text-[10px] font-medium tracking-[0.18em] text-muted-foreground/80">
 							{squareContent.eyebrow}
-						</p>
-						<span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-secondary/70 px-2.5 py-1 text-[11px] font-medium text-secondary-foreground">
-							<span className="relative flex h-1.5 w-1.5">
-								<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/50 motion-reduce:hidden" />
-								<span className="relative h-1.5 w-1.5 rounded-full bg-primary" />
-							</span>
-							{squareContent.status}
 						</span>
 					</div>
-					<h1
-						id="square-title"
-						className="text-[28px] font-semibold leading-tight tracking-[-0.04em] sm:text-4xl"
-					>
-						{squareContent.heading}
-					</h1>
-					<p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">
+					<p className="mt-2 text-[13px] text-muted-foreground">
 						{squareContent.body}
 					</p>
 				</section>
 
-				<nav className="square-shortcuts" aria-label="广场快捷入口">
-					{squareContent.shortcuts.map((item) => {
-						const Icon = featureIcons[item.icon];
-						return (
-							<a
-								key={item.name}
-								href={item.href}
-								className="square-shortcut"
-								onClick={(event) => {
-									if (
-										!item.section ||
-										!isEmbeddedEnvironment() ||
-										event.metaKey ||
-										event.ctrlKey ||
-										event.shiftKey ||
-										event.altKey
-									)
-										return;
-									event.preventDefault();
-									void openSquareSection(item.section, item.href);
-								}}
-							>
-								<span
-									className={`square-shortcut-icon square-shortcut-icon--${item.icon}`}
-								>
-									<Icon aria-hidden="true" />
-								</span>
-								<span>{item.name}</span>
-							</a>
-						);
-					})}
-				</nav>
-				{squareContent.yearlyReport.enabled && (
-					<a
-						href={squareContent.yearlyReport.href}
-						className="square-yearly-report"
-					>
-						<span className="square-yearly-report-copy">
-							<strong>{squareContent.yearlyReport.title}</strong>
-							<span>{squareContent.yearlyReport.description}</span>
-						</span>
-						<span className="square-yearly-report-action">
-							{squareContent.yearlyReport.action}
-							<FiArrowRight
-								className="square-yearly-report-arrow"
+				<nav aria-label="广场快捷入口" className="space-y-3">
+					{/* 1. Dark-Ink Editorial Spotlight: Rating Board */}
+					{spotlight && (
+						<a
+							href={withPreview(spotlight.href)}
+							className="group relative isolate block overflow-hidden rounded-xl bg-zinc-950 p-5 text-white outline-none transition-[transform,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] dark:border dark:border-white/10 dark:bg-zinc-900"
+						>
+							{/* Subtle architectural hairline grid */}
+							<span
 								aria-hidden="true"
+								className="pointer-events-none absolute inset-0 -z-10 opacity-[0.18] [background-image:linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(135deg,transparent_25%,black)]"
 							/>
-						</span>
-					</a>
-				)}
-				<div className="square-upcoming" aria-hidden="true">
-					{[0, 1, 2].map((row) => (
-						<div className="square-upcoming-card" key={row}>
-							<span className="square-upcoming-cover" />
-							<div className="square-upcoming-lines">
-								<span />
-								<span />
+							<div className="flex items-center justify-between gap-3">
+								<span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber-400">
+									<FiStar className="h-3.5 w-3.5 fill-amber-400" />
+									CAMPUS RATING
+								</span>
+								<span className="inline-flex items-center gap-1 text-xs font-medium text-white/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-white">
+									进入榜单
+									<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+								</span>
 							</div>
+
+							<h2 className="mt-3.5 text-[22px] font-bold leading-snug tracking-[-0.025em] text-white sm:text-[24px]">
+								{spotlight.name}
+							</h2>
+							<p className="mt-1.5 max-w-[34ch] text-[13px] leading-relaxed text-zinc-400">
+								{spotlight.subtitle}
+							</p>
+
+							{spotlight.meta && (
+								<div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-[11.5px] text-zinc-400">
+									<span>{spotlight.meta}</span>
+									<span className="font-mono text-[11px] font-semibold tabular-nums text-amber-400">
+										TOP 5 榜单
+									</span>
+								</div>
+							)}
+						</a>
+					)}
+
+					{/* 2. Asymmetric 7:5 Split: Clubs & Toolbox */}
+					<div className="grid grid-cols-12 gap-3">
+						{clubs && (
+							<a
+								href={withPreview(clubs.href)}
+								className="group col-span-7 flex min-h-[136px] flex-col justify-between rounded-xl border border-border/75 bg-card p-4 outline-none transition-[transform,border-color] duration-200 hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]"
+							>
+								<div className="flex items-center justify-between gap-2">
+									<span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+										<FiUsers className="h-4 w-4" aria-hidden="true" />
+										<span>CLUBS</span>
+									</span>
+									<FiArrowUpRight
+										aria-hidden="true"
+										className="h-4 w-4 text-muted-foreground/70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+									/>
+								</div>
+								<div className="mt-4">
+									<h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
+										{clubs.name}
+									</h2>
+									<p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+										{clubs.subtitle}
+									</p>
+								</div>
+							</a>
+						)}
+
+						{tools && (
+							<a
+								href={withPreview(tools.href)}
+								className="group col-span-5 flex min-h-[136px] flex-col justify-between rounded-xl border border-primary/25 bg-primary/[0.06] p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-primary/45 hover:bg-primary/[0.09] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:bg-primary/[0.12]"
+							>
+								<div className="flex items-center justify-between gap-2">
+									<FiCompass
+										className="h-[18px] w-[18px] text-primary"
+										aria-hidden="true"
+									/>
+									<FiArrowUpRight
+										aria-hidden="true"
+										className="h-4 w-4 text-primary/70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+									/>
+								</div>
+								<div className="mt-4">
+									<h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
+										{tools.name}
+									</h2>
+									<p className="mt-1 text-[11.5px] leading-snug text-muted-foreground">
+										{tools.subtitle}
+									</p>
+								</div>
+							</a>
+						)}
+					</div>
+
+					{/* 3. Hairline 4-Column Quick Tools Index Strip */}
+					<div className="grid grid-cols-4 divide-x divide-border/60 border-y border-border/65 bg-card/50">
+						{squareContent.quickTools.map((tool) => (
+							<a
+								key={tool.name}
+								href={tool.href}
+								className="py-2.5 text-center text-[12px] font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-primary active:bg-muted"
+							>
+								{tool.name}
+							</a>
+						))}
+					</div>
+
+					{/* Optional Yearly Report */}
+					{squareContent.yearlyReport.enabled && (
+						<a
+							href={squareContent.yearlyReport.href}
+							className="group flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/[0.06] px-4 py-3.5 outline-none transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+						>
+							<div className="min-w-0">
+								<strong className="block text-[14.5px] font-semibold tracking-tight text-foreground">
+									{squareContent.yearlyReport.title}
+								</strong>
+								<span className="mt-0.5 block text-xs text-muted-foreground">
+									{squareContent.yearlyReport.description}
+								</span>
+							</div>
+							<span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+								{squareContent.yearlyReport.action}
+								<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+							</span>
+						</a>
+					)}
+
+					{/* 4. Borderless Numbered Editorial Service Rows */}
+					<section aria-label="官方服务" className="pt-4">
+						<div className="mb-1 flex items-center justify-between">
+							<h2 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+								MORE · 官方与服务
+							</h2>
 						</div>
-					))}
-				</div>
+						<div className="divide-y divide-border/65 border-b border-t border-border/65">
+							{listItems.map((item, idx) => (
+								<a
+									key={item.href}
+									href={withPreview(item.href)}
+									className="group flex items-center gap-3.5 py-3.5 outline-none transition-colors hover:bg-muted/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted/60"
+								>
+									<span className="w-6 shrink-0 font-mono text-xs font-semibold tabular-nums text-muted-foreground/70">
+										{String(idx + 1).padStart(2, "0")}
+									</span>
+									<div className="min-w-0 flex-1">
+										<h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+											{item.name}
+										</h3>
+										<p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+											{item.subtitle}
+										</p>
+									</div>
+									<FiArrowUpRight
+										aria-hidden="true"
+										className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+									/>
+								</a>
+							))}
+						</div>
+					</section>
+				</nav>
+
+				<footer className="mt-10 text-center">
+					<p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/55">
+						{squareContent.footerNote}
+					</p>
+				</footer>
 			</main>
 		</div>
 	);
