@@ -23,11 +23,11 @@
 	justify-content: space-between;
 	gap: 10px;
 	width: 100%;
-	min-height: 46px;
+	min-height: 44px;
 	padding: 10px 12px;
 	border: 1px solid var(--select-border);
 	border-radius: 8px;
-	background: var(--select-field);
+	background: hsl(var(--card));
 	color: var(--select-text);
 	font: inherit;
 	font-weight: 400;
@@ -54,7 +54,7 @@
 	max-height: min(248px, var(--radix-select-content-available-height));
 	overflow: hidden;
 	border: 1px solid var(--select-border);
-	border-radius: 10px;
+	border-radius: 12px;
 	background: var(--select-surface);
 	color: var(--select-text);
 	box-shadow: 0 8px 24px #0002;

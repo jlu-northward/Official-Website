@@ -1,10 +1,29 @@
 ---
-import { FiArrowLeft, FiClock, FiMessageSquare, FiUsers } from "react-icons/fi";
+import { FiArrowLeft } from "react-icons/fi";
+import ThemeButton from "../components/ui/ThemeButton";
 import TutoringQrSection, {
 	TutoringQrPreview,
 } from "../features/community/TutoringQrSection";
 import "../features/community/community.css";
 import ReactPageLayout from "../layouts/ReactPageLayout.astro";
+
+const highlights = [
+	{
+		no: "01",
+		title: "订单充足，收益稳定",
+		desc: "覆盖长春本地长期与短期家教需求，匹配更高效",
+	},
+	{
+		no: "02",
+		title: "碎片时间变现金",
+		desc: "按课表灵活接单，兼顾日常学习与稳定收入",
+	},
+	{
+		no: "03",
+		title: "家教 / 家长双评价",
+		desc: "真实口碑沉淀，信息公开透明更安心",
+	},
+];
 ---
 
 <ReactPageLayout
@@ -13,40 +32,102 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	clientPalette
 	pageClass="page-tutoring"
 >
-	<div class="community-shell community-shell--tutoring">
-		<header class="community-header">
-			<a href="/" aria-label="返回官网">
-				<FiArrowLeft /> <span>向北</span>
-			</a>
-			<strong>学伴家教</strong>
-			<span></span>
+	<div class="flex min-h-svh flex-col bg-background text-foreground">
+		<header
+			class="sticky top-0 z-20 border-b border-border/60 bg-background/85 backdrop-blur-md embedded:hidden"
+		>
+			<div
+				class="mx-auto flex h-14 max-w-[960px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6"
+			>
+				<a
+					href="/square/"
+					class="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					aria-label="返回广场"
+				>
+					<FiArrowLeft className="h-4 w-4" />
+					<span>广场</span>
+				</a>
+				<strong class="text-[15px] font-semibold tracking-tight"
+					>学伴家教</strong
+				>
+				<ThemeButton client:idle />
+			</div>
 		</header>
-		<main class="community-main">
-			<section class="community-page-content community-page-content--tutoring tutoring-page">
-				<h1>学伴家教</h1>
-				<p class="tutoring-subtitle">吉大学子自研平台</p>
+
+		<main
+			class="mx-auto w-full max-w-[540px] flex-1 px-4 pb-16 pt-6 embedded:pt-5 sm:px-6 sm:pt-10"
+		>
+			<!-- Editorial Left-Aligned Hero -->
+			<section class="pb-6">
+				<p
+					class="font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary"
+				>
+					JLU · 吉大学子自研平台
+				</p>
+				<h1
+					class="mt-2 text-[28px] font-bold leading-[1.2] tracking-[-0.035em] text-foreground sm:text-[32px]"
+				>
+					学伴家教
+				</h1>
+				<p class="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+					把课余碎片时间变成靠谱收益，连接长春本地家教需求与吉大同学。
+				</p>
+			</section>
+
+			<!-- Horizontal Split QR & Save Strip (No Giant Rounded Bubble) -->
+			<section
+				class="-mx-4 flex items-center gap-4 border-y border-border/70 bg-card px-4 py-5 sm:mx-0 sm:rounded-xl sm:border sm:px-5"
+			>
 				<TutoringQrPreview client:idle />
-				<div class="tutoring-features">
-					<p>
-						<span>
-							<FiUsers />
+				<div class="flex min-w-0 flex-1 flex-col justify-between gap-3">
+					<div>
+						<span
+							class="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-600 dark:text-emerald-400"
+						>
+							<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+							WECHAT MINI PROGRAM
 						</span>
-						订单充足，收益稳定
-					</p>
-					<p>
-						<span>
-							<FiClock />
-						</span>
-						碎片时间变现金
-					</p>
-					<p>
-						<span>
-							<FiMessageSquare />
-						</span>
-						家教/家长双评论，信息透明
-					</p>
+						<h2
+							class="mt-1 text-[16px] font-bold tracking-tight text-foreground"
+						>
+							微信扫码立即进入
+						</h2>
+						<p class="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+							轻点左侧二维码可放大查看，或直接保存至相册用微信扫一扫。
+						</p>
+					</div>
+					<TutoringQrSection client:idle />
 				</div>
-				<TutoringQrSection client:idle />
+			</section>
+
+			<!-- Numbered Editorial Value Rows -->
+			<section aria-label="平台特点" class="mt-7">
+				<h2
+					class="mb-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+				>
+					WHY XUEBAN · 为什么选择学伴
+				</h2>
+				<div
+					class="divide-y divide-border/65 border-b border-t border-border/65"
+				>
+					{
+						highlights.map(({ no, title, desc }) => (
+							<div class="flex items-start gap-4 py-4">
+								<span class="w-6 shrink-0 pt-0.5 font-mono text-xs font-bold tabular-nums text-primary">
+									{no}
+								</span>
+								<div class="min-w-0 flex-1">
+									<h3 class="text-[15px] font-semibold leading-snug text-foreground">
+										{title}
+									</h3>
+									<p class="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+										{desc}
+									</p>
+								</div>
+							</div>
+						))
+					}
+				</div>
 			</section>
 		</main>
 	</div>

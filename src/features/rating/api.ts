@@ -24,7 +24,11 @@ export async function request<T>(
 	method = "GET",
 	timeoutMs = 10000,
 ): Promise<T> {
-	if (preview)
-		return preview("request", { path, params, method }) as Promise<T>;
+	if (preview) {
+		const envelope = (await preview("request", { path, params, method })) as {
+			data: T;
+		};
+		return envelope.data;
+	}
 	return webRequest<T>(path, params, method, timeoutMs);
 }

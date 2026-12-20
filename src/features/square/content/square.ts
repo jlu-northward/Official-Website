@@ -1,8 +1,10 @@
 export interface SquareShortcut {
 	name: string;
-	icon: string;
-	section?: string;
+	subtitle: string;
+	meta?: string;
+	icon: "ranking" | "people" | "tools" | "comments" | "tutoring";
 	href: string;
+	tier: "spotlight" | "split" | "list";
 }
 
 export const squareContent = {
@@ -11,36 +13,62 @@ export const squareContent = {
 		"在向北广场发现校园新鲜事，探索评分榜、社团、社群、学伴家教和校园工具箱。新的内容和玩法持续上新。",
 	name: "广场",
 	eyebrow: "NORTHWARD · SQUARE",
-	status: "持续上新",
-	heading: "发现校园新鲜事",
-	body: "校园里的实用工具、有趣去处，都在这里\n新的内容和玩法，也会陆续见面～",
+	heading: "校园广场",
+	body: "评分、社团、校园工具与官方社群，一处直达。",
 	backHome: "返回官网",
+	quickTools: [
+		{ name: "空教室", href: "/tools/" },
+		{ name: "绩点计算", href: "/tools/" },
+		{ name: "蹭课查询", href: "/tools/" },
+		{ name: "校园导航", href: "/tools/" },
+	],
+	footerNote: "NORTHWARD · 吉林大学校园社区",
 	yearlyReport: {
 		// 年度报告入口开关；修改后重新构建、发布官网生效。
 		enabled: false,
 		title: "你的向北年度回顾",
 		description: "看看这一年，你在向北留下的足迹",
-		action: "查看我的年度报告",
+		action: "查看报告",
 		href: "/2026-yearly-report",
 	},
 	shortcuts: [
 		{
 			name: "向北评分榜",
+			subtitle: "美食、风景、自习与课程，来自吉大同学的真实锐评",
+			meta: "美食 · 风景 · 运动 · 自习 · 课程",
 			icon: "ranking",
-			section: "rating",
 			href: "/rating/",
+			tier: "spotlight",
 		},
-		{ name: "社团大厅", icon: "people", section: "clubs", href: "/clubs/" },
+		{
+			name: "社团大厅",
+			subtitle: "发现志趣相投的吉大社团",
+			meta: "兴趣 · 招新 · 组织",
+			icon: "people",
+			href: "/clubs/",
+			tier: "split",
+		},
+		{
+			name: "工具箱",
+			subtitle: "高频校园效率工具",
+			meta: "日常必备",
+			icon: "tools",
+			href: "/tools/",
+			tier: "split",
+		},
 		{
 			name: "向北社群",
+			subtitle: "官网、微信公众号、小红书与抖音",
 			icon: "comments",
 			href: "/official/",
+			tier: "list",
 		},
 		{
 			name: "学伴家教",
+			subtitle: "吉大学子自研家教互助平台",
 			icon: "tutoring",
 			href: "/tutoring/",
+			tier: "list",
 		},
-		{ name: "工具箱", icon: "tools", href: "/tools/" },
 	] as SquareShortcut[],
 };

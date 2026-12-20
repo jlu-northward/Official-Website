@@ -1,5 +1,16 @@
 import { useRef, useState } from "react";
+import {
+	FiCheck,
+	FiCheckCircle,
+	FiChevronDown,
+	FiPlus,
+	FiTrash2,
+} from "react-icons/fi";
 import SelectField from "../../components/ui/SelectField";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Textarea } from "../../components/ui/textarea";
+import { cn } from "../../lib/utils";
 import { request } from "./api";
 import {
 	cleanTags,
@@ -8,7 +19,7 @@ import {
 	type Rank,
 	type Upload,
 } from "./types";
-import { ErrorMessage, ImagesInput, PageHeader } from "./ui";
+import { ErrorMessage, ImagesInput } from "./ui";
 
 export function CreateSubject({
 	ranks,
@@ -45,6 +56,16 @@ export function CreateSubject({
 	const [uploading, setUploading] = useState(false);
 	const [success, setSuccess] = useState(false);
 	const submitting = useRef(false);
+
+	const activeTags = cleanTags(tags);
+
+	function toggleTag(tag: string) {
+		const next = activeTags.includes(tag)
+			? activeTags.filter((item) => item !== tag)
+			: cleanTags(`${tags},${tag}`);
+		setTags(next.join("，"));
+	}
+
 	async function submit(event: React.FormEvent) {
 		event.preventDefault();
 		if (submitting.current || uploading) return;
@@ -120,40 +141,66 @@ export function CreateSubject({
 			setBusy(false);
 		}
 	}
+
 	const back = rankId
 		? `/ranks/${rankId}`
 		: initialRankId
 			? `/ranks/${initialRankId}`
 			: "/";
+
 	if (success)
 		return (
-			<>
-				<PageHeader title="提交成功" back={back} />
-				<div className="rate-success">
-					<span>✓</span>
-					<h1>已提交，等待审核</h1>
-					<p>审核通过后，其他同学就能看到并参与评分。</p>
-					<button className="rate-primary" onClick={() => navigateBack(back)}>
-						返回榜单
-					</button>
+			<div className="py-16 text-center">
+				<div className="bg-primary/12 mx-auto mb-4 grid h-14 w-14 place-items-center rounded-xl text-primary">
+					<FiCheckCircle className="h-7 w-7" />
 				</div>
-			</>
+				<h1 className="text-[21px] font-bold tracking-tight text-foreground">
+					已提交，等待审核
+				</h1>
+				<p className="mx-auto mt-2 max-w-[260px] text-[13.5px] leading-relaxed text-muted-foreground">
+					审核通过后，其他同学就能在榜单中看到并参与评分。
+				</p>
+				<Button
+					type="button"
+					className="mt-7 h-11 w-full max-w-[220px] rounded-lg font-semibold"
+					onClick={() => navigateBack(back)}
+				>
+					返回榜单
+				</Button>
+			</div>
 		);
+
 	return (
-		<>
-			<PageHeader title="新增评分对象" back={back} />
-			<form className="rate-create" onSubmit={submit}>
-				<fieldset className="rate-form-card" disabled={busy || uploading}>
-					<section className="rate-form-section">
-						<label>
-							选择榜单
+		<form className="pb-24 pt-5" onSubmit={submit}>
+			{/* Editorial Lead */}
+			<div className="pb-5">
+				<h1 className="text-[22px] font-bold leading-tight tracking-[-0.03em] text-foreground">
+					新增评分对象
+				</h1>
+				<p className="mt-1.5 text-[13px] text-muted-foreground">
+					填写基本信息与实拍封面，审核通过后即公开展示在对应榜单中。
+				</p>
+			</div>
+
+			<fieldset className="rate-form-card" disabled={busy || uploading}>
+				<div className="divide-y divide-border/65 border-t border-border/65">
+					{/* Section 01: Rank & Cover */}
+					<section className="space-y-4 py-5">
+						<p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary">
+							01 · 榜单与封面
+						</p>
+
+						<label className="block space-y-1.5">
+							<span className="text-sm font-medium text-foreground">
+								选择榜单
+							</span>
 							<SelectField
 								label="选择榜单"
 								name="rankListId"
 								value={rankId}
-								options={available.map((rank) => ({
-									value: String(rank.id),
-									label: rank.title,
+								options={available.map((item) => ({
+									value: String(item.id),
+									label: item.title,
 								}))}
 								placeholder="选择榜单"
 								disabled={busy || uploading}
@@ -163,181 +210,281 @@ export function CreateSubject({
 								}}
 							/>
 						</label>
+
+						<div className="space-y-1.5">
+							<div className="flex items-center justify-between">
+								<h3 className="text-sm font-medium text-foreground">
+									对象封面图
+								</h3>
+								<span className="text-[11px] font-medium text-primary">
+									必填
+								</span>
+							</div>
+							<ImagesInput
+								images={images}
+								onChange={setImages}
+								max={1}
+								variant="cover"
+								disabled={busy}
+								onBusy={setUploading}
+							/>
+						</div>
 					</section>
-					<section className="rate-form-section">
-						<h2>对象封面图</h2>
-						<ImagesInput
-							images={images}
-							onChange={setImages}
-							max={1}
-							disabled={busy}
-							onBusy={setUploading}
-						/>
-					</section>
-					<section className="rate-form-section">
-						<label>
-							对象名称
-							<input
+
+					{/* Section 02: Identity & Tags */}
+					<section className="space-y-4 py-5">
+						<p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary">
+							02 · 基本信息
+						</p>
+
+						<div className="space-y-1.5">
+							<div className="flex items-center justify-between">
+								<label
+									htmlFor="rate-create-title"
+									className="text-sm font-medium text-foreground"
+								>
+									对象名称
+								</label>
+								<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+									{title.length}/20
+								</span>
+							</div>
+							<Input
+								id="rate-create-title"
 								required
 								maxLength={20}
 								value={title}
 								onChange={(event) => setTitle(event.target.value)}
 								placeholder="请输入名称（20字以内）"
+								className="h-11 rounded-lg border-border/80 bg-card text-[15px] shadow-none"
 							/>
-						</label>
-					</section>
-					<section className="rate-form-section">
-						<label>
-							简介
-							<textarea
+						</div>
+
+						<div className="space-y-1.5">
+							<div className="flex items-center justify-between">
+								<label
+									htmlFor="rate-create-desc"
+									className="text-sm font-medium text-foreground"
+								>
+									简介
+								</label>
+								<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+									{description.length}/500
+								</span>
+							</div>
+							<Textarea
+								id="rate-create-desc"
 								required
 								maxLength={500}
 								rows={4}
 								value={description}
 								onChange={(event) => setDescription(event.target.value)}
-								placeholder="介绍一下这个评分对象，让其他人更好地了解它"
+								placeholder="介绍一下特色亮点或实用贴士，帮助同学快速了解"
+								className="rounded-lg border-border/80 bg-card leading-relaxed shadow-none"
 							/>
-						</label>
-						<span className="rate-counter">{description.length}/500</span>
-					</section>
+						</div>
 
-					<section className="rate-form-section">
-						<label>
-							类型标签（选填）
-							<input
+						<div className="space-y-2">
+							<div className="flex items-center justify-between">
+								<label
+									htmlFor="rate-create-tags"
+									className="text-sm font-medium text-foreground"
+								>
+									类型标签（选填）
+								</label>
+								<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+									{activeTags.length}/8
+								</span>
+							</div>
+							<Input
+								id="rate-create-tags"
 								value={tags}
 								onChange={(event) => setTags(event.target.value)}
 								maxLength={247}
 								placeholder="用中文逗号分隔，如：室内，羽毛球"
+								className="h-10 rounded-lg border-border/80 bg-card shadow-none"
 							/>
-						</label>
-						{typeTags[kind] && (
-							<div className="rate-chips">
-								{typeTags[kind]?.map((tag) => (
-									<button
-										type="button"
-										className="rate-chip"
-										key={tag}
-										onClick={() =>
-											setTags(cleanTags(`${tags},${tag}`).join("，"))
-										}
-									>
-										{tag} +
-									</button>
-								))}
-							</div>
-						)}
-						<p className="rate-muted rate-small">
-							最多 8 个标签，方便同学按类型寻找。
-						</p>
+							{typeTags[kind] && (
+								<div className="flex flex-wrap gap-1.5 pt-0.5">
+									{typeTags[kind]?.map((tag) => {
+										const selected = activeTags.includes(tag);
+										return (
+											<button
+												type="button"
+												key={tag}
+												aria-pressed={selected}
+												onClick={() => toggleTag(tag)}
+												className={cn(
+													"inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors active:scale-95",
+													selected
+														? "bg-primary/12 border-primary/40 text-primary"
+														: "border-border/75 bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+												)}
+											>
+												{selected && <FiCheck className="h-3 w-3" />}
+												{tag}
+											</button>
+										);
+									})}
+								</div>
+							)}
+						</div>
 					</section>
+
+					{/* Section 03: Location (Non-general ranks) */}
 					{rank && kind !== "general" && (
-						<section className="rate-form-section">
-							<h2>位置（选填）</h2>
-							<div className="rate-fields">
-								<label>
-									校区
-									<select
+						<section className="space-y-4 py-5">
+							<p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary">
+								03 · 位置信息（选填）
+							</p>
+
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<div className="space-y-1.5">
+									<span className="block text-sm font-medium text-foreground">
+										校区
+									</span>
+									<SelectField
+										label="校区"
 										value={campus}
-										onChange={(event) => {
-											setCampus(event.target.value);
+										options={[
+											{ value: "__none__", label: "暂不填写" },
+											...campuses.map((name, code) => ({
+												value: String(code),
+												label: name,
+											})),
+										]}
+										placeholder="选择校区"
+										disabled={busy || uploading}
+										onValueChange={(value) => {
+											setCampus(value === "__none__" ? "" : value);
 											setBuilding("");
 										}}
-									>
-										<option value="">暂不填写</option>
-										{campuses.map((name, code) => (
-											<option key={code} value={code}>
-												{name}
-											</option>
-										))}
-									</select>
-								</label>
-								<label>
-									楼栋或地点
-									<input
+									/>
+								</div>
+								<label className="block space-y-1.5 text-sm font-medium text-foreground">
+									<span>楼栋或地点</span>
+									<Input
 										maxLength={60}
 										value={building}
 										onChange={(event) => setBuilding(event.target.value)}
 										placeholder="如：日新楼、逸夫教学楼"
+										className="h-11 rounded-lg border-border/80 bg-card shadow-none"
 									/>
 								</label>
 							</div>
-							<label>
-								详细地址
-								<input
+
+							<label className="block space-y-1.5 text-sm font-medium text-foreground">
+								<span>详细地址</span>
+								<Input
 									maxLength={200}
 									value={address}
 									onChange={(event) => setAddress(event.target.value)}
-									placeholder="如楼层、窗口或场馆位置"
+									placeholder="如楼层、窗口或具体场馆位置"
+									className="h-11 rounded-lg border-border/80 bg-card shadow-none"
 								/>
 							</label>
-							<details>
-								<summary>补充地图坐标（选填）</summary>
-								<p className="rate-muted rate-small">
-									填写高德地图坐标，可直接定位；不填也可按地址搜索。
-								</p>
-								<div className="rate-fields">
-									<label>
-										纬度
-										<input
-											type="number"
-											min="-90"
-											max="90"
-											step="0.000001"
-											value={latitude}
-											onChange={(event) => setLatitude(event.target.value)}
-										/>
-									</label>
-									<label>
-										经度
-										<input
-											type="number"
-											min="-180"
-											max="180"
-											step="0.000001"
-											value={longitude}
-											onChange={(event) => setLongitude(event.target.value)}
-										/>
-									</label>
+
+							<details className="group border-y border-border/60">
+								<summary className="flex cursor-pointer list-none items-center justify-between py-3 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+									<span>补充高德地图坐标（选填）</span>
+									<FiChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180" />
+								</summary>
+								<div className="space-y-2.5 pb-4 pt-1">
+									<p className="text-[11.5px] text-muted-foreground">
+										填写经纬度可直接定位；留空则按地址自动检索。
+									</p>
+									<div className="grid grid-cols-2 gap-3">
+										<label className="block space-y-1 text-xs font-medium text-foreground">
+											<span>纬度</span>
+											<Input
+												type="number"
+												min="-90"
+												max="90"
+												step="0.000001"
+												value={latitude}
+												onChange={(event) => setLatitude(event.target.value)}
+												className="h-9 rounded-lg bg-card tabular-nums shadow-none"
+											/>
+										</label>
+										<label className="block space-y-1 text-xs font-medium text-foreground">
+											<span>经度</span>
+											<Input
+												type="number"
+												min="-180"
+												max="180"
+												step="0.000001"
+												value={longitude}
+												onChange={(event) => setLongitude(event.target.value)}
+												className="h-9 rounded-lg bg-card tabular-nums shadow-none"
+											/>
+										</label>
+									</div>
 								</div>
 							</details>
 						</section>
 					)}
+
+					{/* Section 04: Photography Months */}
 					{kind === "photography" && (
-						<section className="rate-form-section">
-							<h2>推荐拍摄月份（选填）</h2>
-							<div className="rate-chips">
-								{Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
-									<button
-										type="button"
-										key={month}
-										className={`rate-chip ${months.includes(month) ? "selected" : ""}`}
-										aria-pressed={months.includes(month)}
-										onClick={() =>
-											setMonths((current) =>
-												current.includes(month)
-													? current.filter((value) => value !== month)
-													: [...current, month].sort((a, b) => a - b),
-											)
-										}
-									>
-										{month}月
-									</button>
-								))}
+						<section className="space-y-3 py-5">
+							<p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary">
+								04 · 推荐拍摄月份（选填）
+							</p>
+							<div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+								{Array.from({ length: 12 }, (_, i) => i + 1).map((month) => {
+									const active = months.includes(month);
+									return (
+										<button
+											type="button"
+											key={month}
+											aria-pressed={active}
+											onClick={() =>
+												setMonths((current) =>
+													current.includes(month)
+														? current.filter((value) => value !== month)
+														: [...current, month].sort((a, b) => a - b),
+												)
+											}
+											className={cn(
+												"h-9 rounded-lg border text-xs font-medium tabular-nums transition-colors active:scale-95",
+												active
+													? "bg-primary/12 border-primary/40 font-semibold text-primary"
+													: "border-border/75 bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+											)}
+										>
+											{month}月
+										</button>
+									);
+								})}
 							</div>
 						</section>
 					)}
 
+					{/* Section 04: Food Signature Products */}
 					{kind === "food" && (
-						<section className="rate-form-section">
-							<h2>招牌单品（选填）</h2>
+						<section className="space-y-3 py-5">
+							<div className="flex items-center justify-between">
+								<p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-primary">
+									04 · 招牌单品（选填）
+								</p>
+								{products.length > 0 && (
+									<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+										{products.length}/20
+									</span>
+								)}
+							</div>
+
 							{products.map((product, index) => (
-								<div key={index} className="rate-product-fields">
-									<label>
-										单品名称
-										<input
+								<div
+									key={index}
+									className="flex items-end gap-2 border-b border-border/50 pb-3 last:border-b-0"
+								>
+									<label className="min-w-0 flex-1 space-y-1 text-xs font-medium text-foreground">
+										<span>单品名称</span>
+										<Input
 											required
 											maxLength={60}
+											placeholder="如：招牌牛肉面"
 											value={product.name}
 											onChange={(event) =>
 												setProducts((items) =>
@@ -348,31 +495,40 @@ export function CreateSubject({
 													),
 												)
 											}
+											className="h-9 rounded-lg bg-card shadow-none"
 										/>
 									</label>
-									<label>
-										参考价格（元）
-										<input
-											type="number"
-											min="0"
-											max="99999.99"
-											step="0.01"
-											value={product.price}
-											placeholder="可留空"
-											onChange={(event) =>
-												setProducts((items) =>
-													items.map((item, i) =>
-														i === index
-															? { ...item, price: event.target.value }
-															: item,
-													),
-												)
-											}
-										/>
+									<label className="w-28 shrink-0 space-y-1 text-xs font-medium text-foreground">
+										<span>参考价</span>
+										<div className="relative">
+											<span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+												¥
+											</span>
+											<Input
+												type="number"
+												min="0"
+												max="99999.99"
+												step="0.01"
+												value={product.price}
+												placeholder="选填"
+												onChange={(event) =>
+													setProducts((items) =>
+														items.map((item, i) =>
+															i === index
+																? { ...item, price: event.target.value }
+																: item,
+														),
+													)
+												}
+												className="h-9 rounded-lg bg-card pl-6 tabular-nums shadow-none"
+											/>
+										</div>
 									</label>
-									<button
+									<Button
 										type="button"
-										className="rate-danger"
+										variant="ghost"
+										size="icon"
+										className="h-9 w-9 shrink-0 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 										aria-label={`删除单品 ${index + 1}`}
 										onClick={() =>
 											setProducts((items) =>
@@ -380,33 +536,44 @@ export function CreateSubject({
 											)
 										}
 									>
-										删除
-									</button>
+										<FiTrash2 className="h-4 w-4" />
+									</Button>
 								</div>
 							))}
+
 							{products.length < 20 && (
-								<button
+								<Button
 									type="button"
-									className="rate-chip"
+									variant="outline"
+									className="h-10 w-full rounded-lg border-dashed border-border bg-card text-xs font-medium text-muted-foreground shadow-none hover:border-primary/40 hover:text-primary"
 									onClick={() =>
 										setProducts((items) => [...items, { name: "", price: "" }])
 									}
 								>
-									＋ 添加单品
-								</button>
+									<FiPlus className="h-3.5 w-3.5" />
+									添加招牌单品
+								</Button>
 							)}
 						</section>
 					)}
-				</fieldset>
-				{error && <ErrorMessage error={error} />}
-				<button
+				</div>
+			</fieldset>
+
+			{error && (
+				<div className="mt-3">
+					<ErrorMessage error={error} />
+				</div>
+			)}
+
+			<div className="fixed bottom-0 left-1/2 z-20 w-full max-w-[680px] -translate-x-1/2 border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md">
+				<Button
 					type="submit"
-					className="rate-primary"
+					className="h-11 w-full rounded-lg text-[14.5px] font-semibold shadow-sm"
 					disabled={busy || uploading}
 				>
 					{busy ? "提交中…" : uploading ? "图片上传中…" : "提交审核"}
-				</button>
-			</form>
-		</>
+				</Button>
+			</div>
+		</form>
 	);
 }

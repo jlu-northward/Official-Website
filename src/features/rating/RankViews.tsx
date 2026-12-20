@@ -1,45 +1,62 @@
-import FeatureHeading from "../../components/ui/FeatureHeading";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+	FiChevronRight,
 	FiList,
 	FiPlus,
-	FiRefreshCw,
+	FiRotateCcw,
 	FiSearch,
-	FiChevronRight,
 	FiX,
 } from "react-icons/fi";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import {
+	Sheet,
+	SheetContent,
+	SheetDescription,
+	SheetHeader,
+	SheetTitle,
+} from "../../components/ui/sheet";
+import { cn } from "../../lib/utils";
 import { request } from "./api";
 import { ratingCopy, ratingImages } from "./content";
 import {
 	navigate,
+	safeImage,
 	typeTags,
-	type Rank,
-	type Subject,
 	type Page,
 	type Params,
-	safeImage,
+	type Rank,
+	type Subject,
 } from "./types";
 import {
+	Cover,
 	ErrorMessage,
 	Loading,
-	Modal,
-	PageHeader,
 	SubjectRow,
 	rankStyle,
-	Cover,
 	useInfiniteLoad,
 } from "./ui";
 
-function FilterIndicator({ id }: { id: string }) {
+function FilterIndicator({
+	id,
+	className,
+}: {
+	id: string;
+	className?: string;
+}) {
 	const reduceMotion = useReducedMotion();
 	return (
 		<motion.span
-			className="rate-filter-indicator"
 			aria-hidden="true"
 			layoutId={reduceMotion ? undefined : id}
 			initial={false}
 			transition={{ type: "spring", bounce: 0, duration: 0.28 }}
+			className={cn(
+				"pointer-events-none absolute inset-0 -z-10 rounded-full bg-card shadow-sm ring-1 ring-border/70",
+				className,
+			)}
 		/>
 	);
 }
@@ -52,6 +69,7 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 	const [failedCover, setFailedCover] = useState("");
 	const cover = safeImage(rank.coverUrl);
 	const hasCover = Boolean(cover && cover !== failedCover);
+
 	useEffect(() => {
 		let active = true;
 		setError("");
@@ -73,37 +91,76 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 			active = false;
 		};
 	}, [rank.id, retry]);
+
 	return (
-		<section
-			className={`rate-rank-card ${hasCover ? "has-cover" : ""}`}
+		<Card
+			className="rate-rank-card-perf overflow-hidden rounded-2xl border-border/70 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
 			style={rankStyle(rank.id)}
 		>
-			<a className="rate-rank-banner" href={`#/ranks/${rank.id}`}>
-				{hasCover && (
-					<img
-						className="rate-rank-cover"
-						src={cover}
-						alt={`${rank.title}封面`}
-						loading="lazy"
-						onError={() => setFailedCover(cover)}
+			<a
+				href={`#/ranks/${rank.id}`}
+				className={cn(
+					"group relative isolate flex min-h-[96px] flex-col justify-end overflow-hidden p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+					hasCover ? "min-h-[118px] text-white" : "rate-rank-banner--tonal",
+				)}
+			>
+				{hasCover ? (
+					<>
+						<img
+							className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+							src={cover}
+							alt={`${rank.title}封面`}
+							loading="lazy"
+							decoding="async"
+							onError={() => setFailedCover(cover)}
+						/>
+						<span
+							aria-hidden="true"
+							className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-black/25 via-black/45 to-black/75"
+						/>
+					</>
+				) : (
+					<span
+						aria-hidden="true"
+						className="pointer-events-none absolute -right-10 -top-10 -z-10 h-36 w-36 rounded-full bg-white/30 blur-2xl dark:bg-white/[0.06]"
 					/>
 				)}
-				<div className="rate-rank-copy">
-					<div className="rate-rank-titleline">
-						<h2>{rank.title}</h2>
-						<span className="rate-rank-count">
-							{total != null && `共${total}个打分对象`}
-							<FiChevronRight className="rate-rank-arrow" aria-hidden="true" />
-						</span>
-					</div>
-					<p>{rank.description || ratingCopy.rankFallback}</p>
+
+				<div className="flex items-start justify-between gap-3">
+					<h2 className="min-w-0 text-[19px] font-bold leading-snug tracking-tight">
+						{rank.title}
+					</h2>
+					<span
+						className={cn(
+							"inline-flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-sm",
+							hasCover
+								? "bg-white/15 text-white ring-1 ring-white/25"
+								: "bg-background/70 text-foreground/85 ring-1 ring-border/40 dark:bg-black/25 dark:text-white/90",
+						)}
+					>
+						{total != null ? `${total} 项` : "进入"}
+						<FiChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+					</span>
 				</div>
+				<p
+					className={cn(
+						"mt-1 line-clamp-2 text-[12.5px] leading-relaxed",
+						hasCover ? "text-white/85" : "opacity-80",
+					)}
+				>
+					{rank.description || ratingCopy.rankFallback}
+				</p>
 			</a>
-			<div className="rate-preview-list">
+
+			<div className="divide-y divide-border/50 bg-card">
 				{error ? (
-					<ErrorMessage error={error} retry={() => setRetry((n) => n + 1)} />
+					<div className="p-3.5">
+						<ErrorMessage error={error} retry={() => setRetry((n) => n + 1)} />
+					</div>
 				) : items === null ? (
-					<Loading />
+					<div className="px-3.5 py-2">
+						<Loading rows={3} />
+					</div>
 				) : items.length ? (
 					items.map((subject, index) => (
 						<SubjectRow
@@ -115,12 +172,25 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 						/>
 					))
 				) : (
-					<p className="rate-empty">还没有评分对象，来推荐第一个吧</p>
+					<p className="py-7 text-center text-xs text-muted-foreground">
+						还没有评分对象，来推荐第一个吧
+					</p>
 				)}
 			</div>
-		</section>
+
+			{items && items.length > 0 && (
+				<a
+					href={`#/ranks/${rank.id}`}
+					className="flex items-center justify-center gap-1 border-t border-border/50 bg-muted/25 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-primary active:bg-muted/70"
+				>
+					<span>查看全部{total != null ? ` ${total} 个` : ""}评分对象</span>
+					<FiChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+				</a>
+			)}
+		</Card>
 	);
 }
+
 export function Overview({
 	ranks,
 	campuses,
@@ -128,67 +198,134 @@ export function Overview({
 	ranks: Rank[];
 	campuses: string[];
 }) {
-	const [visible, setVisible] = useState(3);
+	const [visible, setVisible] = useState(4);
 	const [directoryOpen, setDirectoryOpen] = useState(false);
 	const load = useCallback(
-		() => setVisible((value) => Math.min(value + 3, ranks.length)),
+		() => setVisible((value) => Math.min(value + 4, ranks.length)),
 		[ranks.length],
 	);
 	const sentinel = useInfiniteLoad(load, visible < ranks.length);
+
 	return (
-		<>
-			<FeatureHeading description="真实体验，从夯到拉锐评">
-				<span>共 {ranks.length} 个榜单</span>
-				<button
-					type="button"
-					aria-label="打开全部榜单"
-					aria-haspopup="dialog"
-					aria-expanded={directoryOpen}
-					onClick={() => setDirectoryOpen(true)}
+		<div className="space-y-4 pt-3.5">
+			{/* Overview Header */}
+			<div className="flex items-center justify-between gap-3">
+				<p className="text-[13.5px] font-medium text-muted-foreground">
+					真实体验，从夯到拉锐评
+				</p>
+				<div className="flex shrink-0 items-center gap-1.5">
+					<Badge
+						variant="secondary"
+						className="rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums"
+					>
+						共 {ranks.length} 个榜单
+					</Badge>
+					<Button
+						type="button"
+						variant="outline"
+						size="icon"
+						className="h-8 w-8 rounded-full border-border/70 bg-card shadow-none"
+						aria-label="打开全部榜单"
+						aria-haspopup="dialog"
+						aria-expanded={directoryOpen}
+						onClick={() => setDirectoryOpen(true)}
+					>
+						<FiList className="h-4 w-4" aria-hidden="true" />
+					</Button>
+				</div>
+			</div>
+
+			{/* Quick-Jump Horizontal Rank Pills */}
+			{ranks.length > 1 && (
+				<nav
+					aria-label="快速切换榜单"
+					className="rate-scroll-fade scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-8 sm:-mx-6 sm:px-6"
 				>
-					<FiList aria-hidden="true" />
-				</button>
-			</FeatureHeading>
-			{directoryOpen && (
-				<Modal
-					title={ratingCopy.directoryLabel}
-					side="right"
-					className="rate-directory-drawer"
-					onClose={() => setDirectoryOpen(false)}
-				>
+					{ranks.map((rank) => (
+						<a
+							key={rank.id}
+							href={`#/ranks/${rank.id}`}
+							className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-primary/40 hover:text-primary active:scale-95"
+						>
+							{rank.title}
+						</a>
+					))}
+				</nav>
+			)}
+
+			{/* Directory Sheet */}
+			<Sheet open={directoryOpen} onOpenChange={setDirectoryOpen}>
+				<SheetContent side="right" className="p-0">
+					<SheetHeader>
+						<SheetTitle>{ratingCopy.directoryLabel}</SheetTitle>
+						<SheetDescription>共 {ranks.length} 个评分榜单</SheetDescription>
+					</SheetHeader>
 					<nav
-						className="rate-directory"
+						className="flex-1 overflow-y-auto px-2 py-2 pb-[calc(1rem+env(safe-area-inset-bottom))]"
 						aria-label={ratingCopy.directoryLabel}
 					>
 						{ranks.map((rank) => (
 							<a
 								key={rank.id}
-								className="rate-directory-item"
 								href={`#/ranks/${rank.id}`}
 								onClick={() => setDirectoryOpen(false)}
+								className="flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/70 active:bg-muted"
 							>
-								<span>{rank.title}</span>
-								<FiChevronRight aria-hidden="true" />
+								<div className="min-w-0">
+									<span className="block truncate">{rank.title}</span>
+									{rank.description && (
+										<span className="mt-0.5 block truncate text-[11.5px] font-normal text-muted-foreground">
+											{rank.description}
+										</span>
+									)}
+								</div>
+								<FiChevronRight
+									className="h-4 w-4 shrink-0 text-muted-foreground/70"
+									aria-hidden="true"
+								/>
 							</a>
 						))}
-						{!ranks.length && <p className="rate-empty">暂时还没有榜单</p>}
+						{!ranks.length && (
+							<p className="py-8 text-center text-xs text-muted-foreground">
+								暂时还没有榜单
+							</p>
+						)}
 					</nav>
-				</Modal>
-			)}
-			<div className="rate-ranks">
+				</SheetContent>
+			</Sheet>
+
+			{/* Rank Cards */}
+			<div className="space-y-4">
 				{ranks.slice(0, visible).map((rank) => (
 					<RankPreview key={rank.id} rank={rank} campuses={campuses} />
 				))}
 			</div>
-			{!ranks.length && <p className="rate-empty">暂时还没有榜单</p>}
-			<div ref={sentinel} className="rate-footer">
+
+			{!ranks.length && (
+				<Card className="border-dashed py-12 text-center text-sm text-muted-foreground shadow-none">
+					暂时还没有榜单
+				</Card>
+			)}
+
+			<div
+				ref={sentinel}
+				className="py-4 text-center text-xs text-muted-foreground"
+			>
 				{visible < ranks.length ? (
-					<button onClick={load}>加载更多榜单</button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="rounded-full px-5"
+						onClick={load}
+					>
+						加载更多榜单
+					</Button>
 				) : (
 					ranks.length > 0 && "已加载全部榜单"
 				)}
 			</div>
-		</>
+		</div>
 	);
 }
 
@@ -218,6 +355,7 @@ export function RankView({
 	const [error, setError] = useState("");
 	const [failedCover, setFailedCover] = useState("");
 	const cover = safeImage(rank.coverUrl);
+	const hasCover = Boolean(cover && cover !== failedCover);
 	const campusTabs = useRef<HTMLDivElement>(null);
 	const busy = useRef(false);
 	const version = useRef(0);
@@ -229,6 +367,7 @@ export function RankView({
 		...(month ? { month: Number(month) } : {}),
 	};
 	const filterKey = JSON.stringify(filters);
+
 	const load = useCallback(
 		async (next: number, reset = false) => {
 			if (busy.current && !reset) return;
@@ -270,10 +409,10 @@ export function RankView({
 		},
 		[rank.id, filterKey],
 	);
+
 	useEffect(() => {
 		version.current++;
 		busy.current = false;
-		// 筛选加载期间保留列表高度，避免空列表把页面滚动位置压回顶部。
 		setPage(0);
 		setPages(1);
 		setSearch(keyword);
@@ -282,13 +421,16 @@ export function RankView({
 			version.current++;
 		};
 	}, [load]);
+
 	const loadMore = useCallback(() => {
 		if (page < pages) void load(page + 1);
 	}, [page, pages, load]);
+
 	const sentinel = useInfiniteLoad(
 		loadMore,
 		!loading && !error && page > 0 && page < pages,
 	);
+
 	function update(changes: Record<string, string>) {
 		const params = new URLSearchParams(query);
 		params.delete("building");
@@ -298,7 +440,12 @@ export function RankView({
 		}
 		navigate(`/ranks/${rank.id}${params.size ? `?${params}` : ""}`, true);
 	}
-	const hasLocation = rank.subjectType && rank.subjectType !== "general";
+
+	const hasLocation = Boolean(
+		rank.subjectType && rank.subjectType !== "general",
+	);
+	const hasActiveFilters = Boolean(campus || keyword || tag || month);
+
 	useEffect(() => {
 		const tabs = campusTabs.current;
 		const selected = tabs?.querySelector<HTMLButtonElement>(
@@ -307,57 +454,90 @@ export function RankView({
 		if (!tabs || !selected) return;
 		const bounds = tabs.getBoundingClientRect();
 		const item = selected.getBoundingClientRect();
-		// 仅移动校区横条，避免重置或恢复筛选时把整页滚走。
 		if (item.left < bounds.left + 16) {
 			tabs.scrollLeft += item.left - bounds.left - 16;
 		} else if (item.right > bounds.right - 32) {
 			tabs.scrollLeft += item.right - bounds.right + 32;
 		}
 	}, [campus, campuses.length, rank.id, hasLocation]);
+
 	return (
 		<LayoutGroup id={filterScope}>
-			<PageHeader title={rank.title}>
-				<button
-					className="rate-icon"
-					aria-label="刷新榜单"
-					onClick={() => {
-						version.current++;
-						void load(1, true);
-					}}
-				>
-					<FiRefreshCw />
-				</button>
-			</PageHeader>
-			<section className="rate-rank-intro" style={rankStyle(rank.id)}>
-				{cover && cover !== failedCover && (
-					<Cover
-						src={cover}
-						title={rank.title}
-						onError={() => setFailedCover(cover)}
-					/>
+			{/* Rank Hero Card */}
+			<section
+				style={rankStyle(rank.id)}
+				className={cn(
+					"relative isolate mt-4 overflow-hidden rounded-2xl border border-border/60 p-4 shadow-sm sm:p-5",
+					hasCover ? "text-white" : "rate-rank-banner--tonal",
 				)}
-				<div>
-					<div className="rate-rank-heading">
-						<h2>{rank.title}</h2>
-						<span className="rate-result-label">
-							<strong>{loading && page === 0 ? "…" : total}</strong>
-							{ratingCopy.resultsUnit}
-							{ratingCopy.resultsLabel}
-						</span>
+			>
+				{hasCover && (
+					<>
+						<img
+							src={cover}
+							alt=""
+							className="absolute inset-0 -z-20 h-full w-full object-cover"
+							onError={() => setFailedCover(cover)}
+						/>
+						<span
+							aria-hidden="true"
+							className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/75 via-black/55 to-black/40"
+						/>
+					</>
+				)}
+				<div className="flex items-center gap-3.5">
+					{hasCover && (
+						<Cover
+							src={cover}
+							title={rank.title}
+							onError={() => setFailedCover(cover)}
+							className="h-14 w-14 rounded-xl ring-2 ring-white/25"
+						/>
+					)}
+					<div className="min-w-0 flex-1">
+						<div className="flex items-center justify-between gap-2">
+							<h2 className="truncate text-[20px] font-bold leading-snug tracking-tight">
+								{rank.title}
+							</h2>
+							<span
+								className={cn(
+									"inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums",
+									hasCover
+										? "bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-sm"
+										: "bg-background/70 text-foreground/85 ring-1 ring-border/40 dark:bg-black/25 dark:text-white/90",
+								)}
+							>
+								<strong>{loading && page === 0 ? "…" : total}</strong>
+								{ratingCopy.resultsUnit}
+								{ratingCopy.resultsLabel}
+							</span>
+						</div>
+						<p
+							className={cn(
+								"mt-1 text-[13px] leading-relaxed",
+								hasCover ? "text-white/85" : "opacity-80",
+							)}
+						>
+							{rank.description || ratingCopy.rankFallback}
+						</p>
 					</div>
-					<p>{rank.description || ratingCopy.rankFallback}</p>
 				</div>
 			</section>
-			<div className="rate-filters">
-				<div className="rate-search-row">
+
+			{/* Filter Controls */}
+			<div className="mt-3.5 space-y-2.5 pb-3">
+				<div className="flex items-center gap-2">
 					<form
-						className="rate-search"
+						className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/70 bg-card pl-3 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20"
 						onSubmit={(event) => {
 							event.preventDefault();
 							update({ keyword: search.trim() });
 						}}
 					>
-						<FiSearch aria-hidden="true" />
+						<FiSearch
+							className="h-4 w-4 shrink-0 text-muted-foreground"
+							aria-hidden="true"
+						/>
 						<input
 							ref={searchInput}
 							aria-label="搜索评分对象"
@@ -366,10 +546,10 @@ export function RankView({
 							maxLength={60}
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
+							className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
 						/>
 						{search && (
 							<button
-								className="rate-search-clear"
 								type="button"
 								aria-label="清空搜索"
 								onClick={() => {
@@ -377,81 +557,114 @@ export function RankView({
 									if (keyword) update({ keyword: "" });
 									searchInput.current?.focus();
 								}}
+								className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground"
 							>
-								<FiX aria-hidden="true" />
+								<FiX className="h-3.5 w-3.5" aria-hidden="true" />
 							</button>
 						)}
-						<button className="rate-search-submit" type="submit">
+						<button
+							type="submit"
+							className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+						>
 							搜索
 						</button>
 					</form>
 
+					{/* Segmented Sort Control */}
 					<div
-						className="rate-sort-options rate-rank-sort"
+						className="inline-flex h-10 shrink-0 items-center rounded-xl bg-muted/80 p-1"
 						role="group"
 						aria-label="排序"
 					>
-						{ratingCopy.sortOptions.map((option) => (
-							<button
-								key={option.value}
-								className={sort === option.value ? "selected" : ""}
-								aria-pressed={sort === option.value}
-								aria-label={option.accessibleLabel}
-								onClick={() => update({ sortType: option.value })}
-							>
-								{sort === option.value && <FilterIndicator id="sort" />}
-								{option.label}
-							</button>
-						))}
+						{ratingCopy.sortOptions.map((option) => {
+							const active = sort === option.value;
+							return (
+								<button
+									key={option.value}
+									type="button"
+									aria-pressed={active}
+									aria-label={option.accessibleLabel}
+									onClick={() => update({ sortType: option.value })}
+									className={cn(
+										"relative isolate h-8 rounded-lg px-2.5 text-xs font-medium transition-colors",
+										active
+											? "font-semibold text-foreground"
+											: "text-muted-foreground hover:text-foreground",
+									)}
+								>
+									{active && (
+										<FilterIndicator id="sort" className="rounded-lg" />
+									)}
+									{option.label}
+								</button>
+							);
+						})}
 					</div>
 				</div>
-				{(campus || keyword || tag || month) && (
-					<button
-						className="rate-reset"
-						aria-label="清除筛选"
-						onClick={() => {
-							campusTabs.current?.scrollTo({ left: 0 });
-							navigate(`/ranks/${rank.id}`, true);
-						}}
-					>
-						重置
-					</button>
-				)}
+
+				{/* Campus Filter Tabs */}
 				{hasLocation && (
 					<motion.div
 						ref={campusTabs}
 						layoutScroll
-						className="rate-campus-tabs"
+						className="rate-scroll-fade scrollbar-hide -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-0.5 pr-8 sm:-mx-6 sm:px-6"
 						role="group"
 						aria-label="校区筛选"
 					>
 						<button
-							className={!campus ? "selected" : ""}
+							type="button"
 							aria-pressed={!campus}
 							onClick={() => update({ campusCode: "" })}
+							className={cn(
+								"relative isolate shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+								!campus
+									? "font-semibold text-primary"
+									: "text-muted-foreground hover:text-foreground",
+							)}
 						>
 							{!campus && <FilterIndicator id="campus" />}
 							全部校区
 						</button>
-						{campuses.map((name, code) => (
-							<button
-								key={code}
-								className={campus === String(code) ? "selected" : ""}
-								aria-pressed={campus === String(code)}
-								onClick={() => update({ campusCode: String(code) })}
-							>
-								{campus === String(code) && <FilterIndicator id="campus" />}
-								{name}
-							</button>
-						))}
+						{campuses.map((name, code) => {
+							const active = campus === String(code);
+							return (
+								<button
+									key={code}
+									type="button"
+									aria-pressed={active}
+									onClick={() => update({ campusCode: String(code) })}
+									className={cn(
+										"relative isolate shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+										active
+											? "font-semibold text-primary"
+											: "text-muted-foreground hover:text-foreground",
+									)}
+								>
+									{active && <FilterIndicator id="campus" />}
+									{name}
+								</button>
+							);
+						})}
 					</motion.div>
 				)}
+
+				{/* Photography Month Filter */}
 				{rank.subjectType === "photography" && (
-					<div className="rate-month-tabs" role="group" aria-label="拍摄月份">
+					<div
+						className="rate-scroll-fade scrollbar-hide -mx-4 flex gap-1.5 overflow-x-auto px-4 pr-8 sm:-mx-6 sm:px-6"
+						role="group"
+						aria-label="拍摄月份"
+					>
 						<button
-							className={`rate-chip ${!month ? "selected" : ""}`}
+							type="button"
 							aria-pressed={!month}
 							onClick={() => update({ month: "" })}
+							className={cn(
+								"shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+								!month
+									? "bg-primary/12 font-semibold text-primary ring-1 ring-primary/25"
+									: "bg-muted/70 text-muted-foreground hover:text-foreground",
+							)}
 						>
 							全年
 						</button>
@@ -459,9 +672,15 @@ export function RankView({
 							(value) => (
 								<button
 									key={value}
-									className={`rate-chip ${month === value ? "selected" : ""}`}
+									type="button"
 									aria-pressed={month === value}
 									onClick={() => update({ month: value })}
+									className={cn(
+										"shrink-0 rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors",
+										month === value
+											? "bg-primary/12 font-semibold text-primary ring-1 ring-primary/25"
+											: "bg-muted/70 text-muted-foreground hover:text-foreground",
+									)}
 								>
 									{value}月
 								</button>
@@ -470,80 +689,141 @@ export function RankView({
 					</div>
 				)}
 
+				{/* Type Tag Filter */}
 				{(typeTags[rank.subjectType || "general"] || []).length > 0 && (
-					<div className="rate-chips" aria-label="类型筛选">
+					<div className="flex flex-wrap gap-1.5" aria-label="类型筛选">
 						<button
-							className={`rate-chip ${!tag ? "selected" : ""}`}
+							type="button"
 							aria-pressed={!tag}
 							onClick={() => update({ tag: "" })}
+							className={cn(
+								"rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+								!tag
+									? "bg-primary/12 font-semibold text-primary ring-1 ring-primary/25"
+									: "bg-muted/70 text-muted-foreground hover:text-foreground",
+							)}
 						>
 							全部类型
 						</button>
 						{typeTags[rank.subjectType || "general"]?.map((value) => (
 							<button
 								key={value}
-								className={`rate-chip ${value === tag ? "selected" : ""}`}
+								type="button"
 								aria-pressed={value === tag}
 								onClick={() => update({ tag: value })}
+								className={cn(
+									"rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+									value === tag
+										? "bg-primary/12 font-semibold text-primary ring-1 ring-primary/25"
+										: "bg-muted/70 text-muted-foreground hover:text-foreground",
+								)}
 							>
 								{value}
 							</button>
 						))}
 					</div>
 				)}
+
+				{hasActiveFilters && (
+					<div className="flex justify-end">
+						<button
+							type="button"
+							aria-label="清除筛选"
+							onClick={() => {
+								campusTabs.current?.scrollTo({ left: 0 });
+								navigate(`/ranks/${rank.id}`, true);
+							}}
+							className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+						>
+							<FiRotateCcw className="h-3 w-3" />
+							重置筛选
+						</button>
+					</div>
+				)}
 			</div>
-			<section
-				className="rate-full-list"
-				aria-busy={loading}
-				inert={loading && page === 0 ? true : undefined}
-			>
-				{items.map((subject, index) => (
-					<SubjectRow
-						key={subject.id}
-						subject={subject}
-						campuses={campuses}
-						index={index}
-					/>
-				))}
-			</section>
-			{error && (
-				<ErrorMessage
-					error={error}
-					retry={() => void load(page ? page + 1 : 1, page === 0)}
-				/>
+
+			{/* Subject List */}
+			{items.length > 0 && (
+				<Card className="overflow-hidden border-border/70">
+					<section
+						className="rate-full-list divide-y divide-border/50"
+						aria-busy={loading}
+						inert={loading && page === 0 ? true : undefined}
+					>
+						{items.map((subject, index) => (
+							<SubjectRow
+								key={subject.id}
+								subject={subject}
+								campuses={campuses}
+								index={index}
+							/>
+						))}
+					</section>
+				</Card>
 			)}
-			{loading && <Loading />}
-			{!loading && !error && !items.length && (
-				<div className="rate-empty">
-					<img
-						className="rate-empty-image"
-						src={ratingImages.empty}
-						alt=""
-						width={112}
-						height={112}
+
+			{error && (
+				<div className="mt-3">
+					<ErrorMessage
+						error={error}
+						retry={() => void load(page ? page + 1 : 1, page === 0)}
 					/>
-					<p>没有符合条件的对象，试试其他筛选</p>
 				</div>
 			)}
-			<div ref={sentinel} className="rate-footer">
+
+			{loading && (
+				<Card className="mt-3 px-3.5 py-2">
+					<Loading rows={items.length ? 2 : 5} />
+				</Card>
+			)}
+
+			{!loading && !error && !items.length && (
+				<Card className="mt-3 border-dashed py-12 text-center shadow-none">
+					<img
+						className="mx-auto mb-3 h-24 w-24 object-contain opacity-90"
+						src={ratingImages.empty}
+						alt=""
+						width={96}
+						height={96}
+					/>
+					<p className="text-sm font-medium text-muted-foreground">
+						没有符合条件的对象，试试其他筛选
+					</p>
+				</Card>
+			)}
+
+			<div
+				ref={sentinel}
+				className="py-5 text-center text-xs text-muted-foreground"
+			>
 				{!loading &&
 					!error &&
 					items.length > 0 &&
 					(page < pages ? (
-						<button onClick={loadMore}>加载更多</button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="rounded-full px-5"
+							onClick={loadMore}
+						>
+							加载更多
+						</Button>
 					) : (
 						"每一份体验，都让榜单更有参考"
 					))}
 			</div>
+
 			{rank.status === 1 && (
-				<div className="rate-actionbar">
-					<button
-						className="rate-floating"
+				<div className="fixed bottom-0 left-1/2 z-20 w-full max-w-[680px] -translate-x-1/2 border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md">
+					<Button
+						type="button"
+						className="h-11 w-full rounded-xl text-[14.5px] font-semibold shadow-sm"
 						onClick={() => navigate(`/create?rankId=${rank.id}`)}
 					>
-						<FiPlus />
+						<FiPlus className="h-4 w-4" />
 						添加评分对象
-					</button>
+					</Button>
 				</div>
 			)}
 		</LayoutGroup>

@@ -130,7 +130,7 @@ test("历史匿名评价保留日期、正文、图片、点赞和编辑入口",
 	assert.match(html, /aria-label="7分"/);
 	assert.match(html, /取消点赞/);
 	assert.match(html, />8<\/button>/);
-	assert.match(html, />编辑<\/button>/);
+	assert.match(html, /aria-label="编辑评价"/);
 	assert.deepEqual(legacyComment, before);
 });
 
@@ -218,7 +218,7 @@ test("评论头部将身份时间和点赞分列，全部回复使用按钮而�
 	});
 	assert.match(html, /rate-comment-heading/);
 	assert.match(html, /rate-comment-identity/);
-	assert.match(html, /<button[^>]*class="rate-reply-preview"/);
+	assert.match(html, /<button[^>]*class="[^"]*\brate-reply-preview\b/);
 	assert.match(html, /查看全部 2 条回复/);
 	assert.doesNotMatch(html, /href="[^"]*replies/);
 	assert.ok(
