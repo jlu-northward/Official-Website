@@ -6,36 +6,42 @@ import ThemeButton from "../../components/ui/ThemeButton";
 import { readHostAccessToken } from "../../lib/host-bridge";
 import EdgeSwipeBack from "../EdgeSwipeBack";
 import { waitForWebSession } from "../web-auth";
-import { clearWebCache, readWebCache, writeWebCache } from "../web-cache";
+import {
+	clearWebCache,
+	readWebCacheEntry,
+	writeWebCache,
+	type CacheEntry,
+} from "../web-cache";
 import { CreateSubject } from "./CreateSubject";
 import { Overview, RankView, clearRankViewMemoryCache } from "./RankViews";
 import { SubjectView } from "./SubjectView";
-import { connect, isPreview, request } from "./api";
+import { clearRatingRequestCache, connect, isPreview, request } from "./api";
 import "./rating.css";
 import { navigateBack, readRoute, type Rank } from "./types";
 import { ErrorMessage } from "./ui";
 
 const RATING_BOOTSTRAP_CACHE_KEY = "rating.bootstrap";
 const RATING_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const RATING_BOOTSTRAP_FRESH_MS = 2 * 60 * 1000;
 
 interface RatingBootstrapCache {
 	ranks: Rank[];
 	campuses: string[];
 }
 
-function readBootstrapCache(): RatingBootstrapCache | null {
+function readBootstrapCacheEntry(): CacheEntry<RatingBootstrapCache> | null {
 	if (isPreview() || !readHostAccessToken()) return null;
-	const cached = readWebCache<RatingBootstrapCache>(
+	const entry = readWebCacheEntry<RatingBootstrapCache>(
 		RATING_BOOTSTRAP_CACHE_KEY,
 		RATING_CACHE_TTL_MS,
 	);
 	if (
-		!cached ||
-		!Array.isArray(cached.ranks) ||
-		!Array.isArray(cached.campuses)
+		!entry ||
+		!Array.isArray(entry.data.ranks) ||
+		!Array.isArray(entry.data.campuses)
 	)
 		return null;
-	return cached;
+	return entry;
 }
 
 const useIsomorphicLayoutEffect =
@@ -46,11 +52,11 @@ function RatingAppContent() {
 	const scrollPositions = useRef(new Map<number, number>());
 	const currentDepthRef = useRef(0);
 	const pendingScrollRef = useRef<number | null>(null);
-	const initialCache = useRef<RatingBootstrapCache | null | undefined>(
-		undefined,
-	);
+	const initialCache = useRef<
+		CacheEntry<RatingBootstrapCache> | null | undefined
+	>(undefined);
 	if (initialCache.current === undefined) {
-		initialCache.current = readBootstrapCache();
+		initialCache.current = readBootstrapCacheEntry();
 	}
 	const [ready, setReady] = useState(() => Boolean(initialCache.current));
 	const readyRef = useRef(ready);
@@ -59,10 +65,10 @@ function RatingAppContent() {
 	const [sessionChanged, setSessionChanged] = useState(false);
 	const [retry, setRetry] = useState(0);
 	const [ranks, setRanks] = useState<Rank[]>(
-		() => initialCache.current?.ranks ?? [],
+		() => initialCache.current?.data.ranks ?? [],
 	);
 	const [campuses, setCampuses] = useState<string[]>(
-		() => initialCache.current?.campuses ?? [],
+		() => initialCache.current?.data.campuses ?? [],
 	);
 
 	useEffect(() => {
@@ -124,11 +130,13 @@ function RatingAppContent() {
 		const changed = () => {
 			clearWebCache("rating.");
 			clearRankViewMemoryCache();
+			clearRatingRequestCache();
 			setSessionChanged(true);
 		};
 		const authRequired = () => {
 			clearWebCache("rating.");
 			clearRankViewMemoryCache();
+			clearRatingRequestCache();
 		};
 		window.addEventListener("rating-session-changed", changed);
 		window.addEventListener("web-auth-required", authRequired);
@@ -146,40 +154,55 @@ function RatingAppContent() {
 			if (previewMode) {
 				const session = await connect();
 				if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
-				return Promise.all([
+				const [previewRanks, previewCampuses] = await Promise.all([
 					request<Rank[]>("rate/ranks"),
 					request<string[]>("users/campus"),
 				]);
+				return [previewRanks, previewCampuses, false] as const;
 			}
 			await waitForWebSession();
-			if (active && !readyRef.current) {
-				const cached = readBootstrapCache();
-				if (cached) {
-					setRanks(cached.ranks);
-					setCampuses(cached.campuses);
-					setReady(true);
-				}
+			const cachedEntry = readBootstrapCacheEntry();
+			if (active && !readyRef.current && cachedEntry) {
+				setRanks(cachedEntry.data.ranks);
+				setCampuses(cachedEntry.data.campuses);
+				setReady(true);
 			}
-			const [session, ranks, campuses] = await Promise.all([
+			// 2 分钟内重复进入评分页只校验会话，复用新鲜的榜单与校区缓存，避免连续进入触发 429。
+			if (
+				retry === 0 &&
+				cachedEntry &&
+				cachedEntry.ageMs < RATING_BOOTSTRAP_FRESH_MS
+			) {
+				const session = await connect();
+				if (!session.uid) {
+					clearWebCache("rating.");
+					clearRankViewMemoryCache();
+					clearRatingRequestCache();
+					throw new Error("请先登录向北，再打开评分榜");
+				}
+				return [cachedEntry.data.ranks, cachedEntry.data.campuses, false] as const;
+			}
+			const [session, nextRanks, nextCampuses] = await Promise.all([
 				connect(),
-				request<Rank[]>("rate/ranks"),
-				request<string[]>("users/campus"),
+				request<Rank[]>("rate/ranks", {}, "GET", 10000, retry > 0),
+				request<string[]>("users/campus", {}, "GET", 10000, retry > 0),
 			]);
 			if (!session.uid) {
 				clearWebCache("rating.");
 				clearRankViewMemoryCache();
+				clearRatingRequestCache();
 				throw new Error("请先登录向北，再打开评分榜");
 			}
-			return [ranks, campuses] as const;
+			return [nextRanks, nextCampuses, true] as const;
 		};
 		loadAll()
-			.then(([nextRanks, nextCampuses]) => {
+			.then(([nextRanks, nextCampuses, shouldWriteCache = true]) => {
 				if (active) {
 					setRanks(nextRanks);
 					setCampuses(nextCampuses);
 					setReady(true);
 					setError("");
-					if (!previewMode) {
+					if (!previewMode && shouldWriteCache) {
 						writeWebCache(RATING_BOOTSTRAP_CACHE_KEY, {
 							ranks: nextRanks,
 							campuses: nextCampuses,
@@ -196,6 +219,7 @@ function RatingAppContent() {
 					if (authFailure) {
 						clearWebCache("rating.");
 						clearRankViewMemoryCache();
+						clearRatingRequestCache();
 					}
 					setReady(false);
 					setError(message);

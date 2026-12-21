@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { flushSync } from "react-dom";
 import {
 	FiEdit2,
 	FiMessageCircle,
 	FiSmile,
 	FiStar,
 	FiTrash2,
-	FiUser,
 } from "react-icons/fi";
-import { MdThumbUp, MdThumbUpOffAlt } from "react-icons/md";
+import { MdKeyboard, MdThumbUp, MdThumbUpOffAlt } from "react-icons/md";
 import EmojiText from "../../components/ui/EmojiText";
 import ImagePreview from "../../components/ui/ImagePreview";
 import PublishTime from "../../components/ui/PublishTime";
@@ -18,7 +24,7 @@ import { cn } from "../../lib/utils";
 import { EMOJI_MAP } from "../share/emojis";
 import UserProfileLink from "../user-profile";
 import { currentSession } from "../web-auth";
-import { request } from "./api";
+import { peekRatingCache, request } from "./api";
 import { buildCommentBody } from "./comment-form";
 import { ratingCopy, ratingImages, scoreOptions } from "./content";
 import { type Comment, type CursorPage, type Upload } from "./types";
@@ -38,11 +44,109 @@ export interface ComposeTarget {
 	score?: number;
 }
 
+const useIsomorphicLayoutEffect =
+	typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
 // 仅在当前网页会话暂存，不落盘；按登录会话、评分对象和回复/编辑目标隔离。
 const composerDrafts = new Map<
 	string,
 	{ content: string; score: number; anonymous: boolean; images: Upload[] }
 >();
+
+// 与 App 端 AnonymousGlyphPainter 一致的匿名图标：开启时主题色并划入带底色切口的斜线。
+function AnonymousGlyph({ active }: { active: boolean }) {
+	return (
+		<svg
+			viewBox="0 0 22 22"
+			aria-hidden="true"
+			className="rate-anon-glyph h-[22px] w-[22px] shrink-0"
+			data-active={active ? "true" : "false"}
+			fill="none"
+		>
+			<circle
+				cx="11"
+				cy="11"
+				r="8.2"
+				stroke="currentColor"
+				strokeWidth="1.65"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				className="rate-anon-outer"
+			/>
+			<circle
+				cx="11"
+				cy="8.15"
+				r="2.5"
+				stroke="currentColor"
+				strokeWidth="1.65"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				className="rate-anon-identity"
+			/>
+			<path
+				d="M5.7 16.8 C6.3 13.8 8.1 12.8 11 12.8 C13.9 12.8 15.7 13.8 16.3 16.8"
+				stroke="currentColor"
+				strokeWidth="1.65"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				className="rate-anon-identity"
+			/>
+			<path
+				d="M4.1 3.9 L17.9 18.1"
+				pathLength={1}
+				stroke="hsl(var(--card))"
+				strokeWidth="4.1"
+				strokeLinecap="round"
+				className="rate-anon-slash"
+			/>
+			<path
+				d="M4.1 3.9 L17.9 18.1"
+				pathLength={1}
+				stroke="currentColor"
+				strokeWidth="1.85"
+				strokeLinecap="round"
+				className="rate-anon-slash"
+			/>
+		</svg>
+	);
+}
+
+// 评论工具栏里的匿名开关：对齐 App 端 AnonymousChip，无边框背景且切换不抢占输入焦点。
+function AnonymousChip({
+	anonymous,
+	disabled = false,
+	onPointerDown,
+	onMouseDown,
+	onToggle,
+}: {
+	anonymous: boolean;
+	disabled?: boolean;
+	onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+	onMouseDown?: React.MouseEventHandler<HTMLButtonElement>;
+	onToggle(): void;
+}) {
+	return (
+		<button
+			type="button"
+			role="switch"
+			aria-checked={anonymous}
+			aria-label={anonymous ? "已开启匿名评论" : "开启匿名评论"}
+			disabled={disabled}
+			onPointerDown={onPointerDown}
+			onMouseDown={onMouseDown}
+			onClick={onToggle}
+			className={cn(
+				"rate-anon-chip inline-flex h-9 shrink-0 select-none items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-medium transition-[transform,color] duration-200 ease-out active:scale-[0.94] disabled:pointer-events-none disabled:opacity-50",
+				anonymous
+					? "text-primary"
+					: "text-muted-foreground hover:text-foreground",
+			)}
+		>
+			<AnonymousGlyph active={anonymous} />
+			<span>{anonymous ? "已匿名" : "未匿名"}</span>
+		</button>
+	);
+}
 
 export function Composer({
 	subjectId,
@@ -86,8 +190,10 @@ export function Composer({
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState("");
 	const [emojiOpen, setEmojiOpen] = useState(false);
+	const dialogRef = useRef<HTMLDialogElement>(null);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const selection = useRef({ start: content.length, end: content.length });
+	const inputFocusedOnPress = useRef(false);
 	const replyName = reply
 		? reply.is_anonymous
 			? "匿名同学"
@@ -101,6 +207,93 @@ export function Composer({
 		(isReply || score > 0) &&
 		Boolean(content.trim() || images.length);
 
+	// 同步可视视口高度与独立移动浏览器下的软键盘高度，键盘弹出时收起多余的底部安全区留白。
+	useIsomorphicLayoutEffect(() => {
+		if (typeof window === "undefined") return;
+		const dialog = dialogRef.current;
+		const vv = window.visualViewport;
+		if (!dialog || !vv) return;
+		let baselineHeight = Math.max(window.innerHeight, vv.height);
+		let rafId = 0;
+		let lastOffset = -1;
+		let lastVh = -1;
+		let lastKeyboardOpen: boolean | null = null;
+
+		const sync = () => {
+			rafId = 0;
+			const layoutHeight = window.innerHeight;
+			const visualHeight = Math.round(vv.height);
+			if (layoutHeight > baselineHeight) baselineHeight = layoutHeight;
+			if (visualHeight > baselineHeight) baselineHeight = visualHeight;
+
+			const offset = Math.max(
+				0,
+				Math.round(layoutHeight - vv.height - vv.offsetTop),
+			);
+			const keyboardOpen =
+				offset > 60 ||
+				(baselineHeight - visualHeight > 120 &&
+					document.activeElement === inputRef.current);
+
+			if (offset !== lastOffset) {
+				lastOffset = offset;
+				dialog.style.setProperty("--rate-keyboard-offset", `${offset}px`);
+			}
+			if (visualHeight !== lastVh) {
+				lastVh = visualHeight;
+				dialog.style.setProperty("--rate-visual-vh", `${visualHeight}px`);
+			}
+			if (keyboardOpen !== lastKeyboardOpen) {
+				lastKeyboardOpen = keyboardOpen;
+				if (keyboardOpen) {
+					dialog.style.setProperty("--rate-composer-safe-bottom", "0px");
+				} else {
+					dialog.style.removeProperty("--rate-composer-safe-bottom");
+				}
+			}
+		};
+
+		const scheduleSync = () => {
+			if (!rafId) rafId = requestAnimationFrame(sync);
+		};
+		const resetBaseline = () => {
+			baselineHeight = Math.max(window.innerHeight, vv.height);
+			scheduleSync();
+		};
+
+		sync();
+		vv.addEventListener("resize", scheduleSync);
+		vv.addEventListener("scroll", scheduleSync);
+		window.addEventListener("resize", scheduleSync);
+		window.addEventListener("orientationchange", resetBaseline);
+		return () => {
+			if (rafId) cancelAnimationFrame(rafId);
+			vv.removeEventListener("resize", scheduleSync);
+			vv.removeEventListener("scroll", scheduleSync);
+			window.removeEventListener("resize", scheduleSync);
+			window.removeEventListener("orientationchange", resetBaseline);
+		};
+	}, []);
+
+	function captureInputFocus() {
+		inputFocusedOnPress.current = document.activeElement === inputRef.current;
+	}
+
+	function restoreInputFocusIfNeeded() {
+		const el = inputRef.current;
+		if (
+			inputFocusedOnPress.current &&
+			el &&
+			!emojiOpen &&
+			document.activeElement !== el
+		) {
+			el.focus({ preventScroll: true });
+			const { start, end } = selection.current;
+			el.setSelectionRange(start, end);
+		}
+		inputFocusedOnPress.current = false;
+	}
+
 	function insertEmoji(code: string) {
 		const { start, end } = selection.current;
 		if (content.length - (end - start) + code.length > 500) return;
@@ -108,9 +301,12 @@ export function Composer({
 		const caret = start + code.length;
 		selection.current = { start: caret, end: caret };
 		setContent(next);
-		requestAnimationFrame(() =>
-			inputRef.current?.setSelectionRange(caret, caret),
-		);
+		requestAnimationFrame(() => {
+			const el = inputRef.current;
+			if (el && document.activeElement === el) {
+				el.setSelectionRange(caret, caret);
+			}
+		});
 	}
 
 	const submitting = useRef(false);
@@ -169,24 +365,27 @@ export function Composer({
 			onClose={onClose}
 			busy={busy || uploading}
 			className="rate-composer-sheet"
+			dialogRef={dialogRef}
+			initialFocusRef={inputRef}
+			fadeOnly
 			hideHeader
 		>
-			<form className="space-y-3" onSubmit={submit}>
+			<form className="space-y-2.5" onSubmit={submit}>
 				{/* Sheet Handle Indicator */}
-				<div className="mx-auto h-1 w-10 rounded-full bg-border" />
+				<div className="mx-auto h-1 w-9 rounded-full bg-border" />
 
 				{subjectTitle && !isReply && (
-					<div className="flex items-center gap-2.5 rounded-xl bg-muted/60 p-2.5">
+					<div className="flex items-center gap-2.5 rounded-xl bg-muted/60 px-2.5 py-2">
 						<Cover
 							src={subjectCover}
 							title={subjectTitle}
-							className="h-10 w-10 rounded-lg"
+							className="h-8 w-8 rounded-lg"
 						/>
 						<div className="min-w-0">
-							<small className="block text-[11px] text-muted-foreground">
+							<small className="block text-[10.5px] leading-tight text-muted-foreground">
 								正在评价
 							</small>
-							<strong className="block truncate text-sm font-semibold text-foreground">
+							<strong className="block truncate text-[13.5px] font-semibold leading-snug text-foreground">
 								{subjectTitle}
 							</strong>
 						</div>
@@ -195,7 +394,7 @@ export function Composer({
 
 				{!isReply && (
 					<div
-						className="flex items-center justify-center gap-2 py-1"
+						className="flex items-center justify-center gap-1.5"
 						aria-label="选择评分"
 					>
 						{scoreOptions.map((option) => {
@@ -208,9 +407,14 @@ export function Composer({
 									disabled={busy}
 									aria-label={`${option.score}分`}
 									aria-pressed={selected}
-									onClick={() => setScore(option.score)}
+									onPointerDown={captureInputFocus}
+									onMouseDown={(event) => event.preventDefault()}
+									onClick={() => {
+										setScore(option.score);
+										restoreInputFocusIfNeeded();
+									}}
 									className={cn(
-										"flex min-h-[60px] w-12 flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-90",
+										"flex min-h-[52px] w-12 flex-col items-center justify-center gap-0.5 rounded-xl transition-all active:scale-90",
 										selected
 											? "bg-amber-500/12 ring-1 ring-amber-500/30"
 											: "hover:bg-muted/60",
@@ -219,7 +423,7 @@ export function Composer({
 									<FiStar
 										aria-hidden="true"
 										className={cn(
-											"h-7 w-7 stroke-[1.5]",
+											"h-6 w-6 stroke-[1.5]",
 											lit
 												? "fill-amber-500 text-amber-500"
 												: "text-muted-foreground/45",
@@ -241,7 +445,7 @@ export function Composer({
 					</div>
 				)}
 
-				<div className="relative rounded-2xl border border-border/70 bg-muted/50 transition-all focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20">
+				<div className="relative rounded-2xl border border-border/70 bg-muted/50 transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20">
 					<textarea
 						ref={inputRef}
 						onPointerDown={() => setEmojiOpen(false)}
@@ -258,13 +462,19 @@ export function Composer({
 						}
 						enterKeyHint="enter"
 						value={content}
-						onChange={(event) => setContent(event.target.value)}
+						onChange={(event) => {
+							setContent(event.target.value);
+							selection.current = {
+								start: event.currentTarget.selectionStart,
+								end: event.currentTarget.selectionEnd,
+							};
+						}}
 						maxLength={500}
 						rows={3}
 						disabled={busy}
-						className="max-h-[164px] min-h-[104px] w-full resize-none rounded-2xl bg-transparent px-3.5 pb-7 pt-3 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground sm:text-[15px]"
+						className="max-h-[144px] min-h-[84px] w-full resize-none rounded-2xl bg-transparent px-3.5 pb-6 pt-2.5 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground sm:text-[15px]"
 					/>
-					<p className="pointer-events-none absolute bottom-2 right-3 text-[11px] tabular-nums text-muted-foreground">
+					<p className="pointer-events-none absolute bottom-1.5 right-3 text-[11px] tabular-nums text-muted-foreground">
 						{content.length}/500
 					</p>
 				</div>
@@ -276,7 +486,7 @@ export function Composer({
 					onBusy={setUploading}
 					toolbar={(picker) => (
 						<div className="rate-composer-toolbar flex items-center justify-between gap-2 pt-0.5">
-							<div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+							<div className="scrollbar-hide -ml-1.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
 								<button
 									type="button"
 									className={cn(
@@ -285,35 +495,42 @@ export function Composer({
 											? "bg-primary/15 text-primary"
 											: "text-primary hover:bg-primary/10",
 									)}
-									aria-label="表情"
+									aria-label={emojiOpen ? "切换键盘" : "表情"}
 									aria-expanded={emojiOpen}
 									disabled={busy}
+									onMouseDown={(event) => event.preventDefault()}
 									onClick={() => {
-										if (!emojiOpen) inputRef.current?.blur();
-										setEmojiOpen((value) => !value);
+										if (emojiOpen) {
+											setEmojiOpen(false);
+											const el = inputRef.current;
+											if (el) {
+												el.focus({ preventScroll: true });
+												const { start, end } = selection.current;
+												el.setSelectionRange(start, end);
+											}
+										} else {
+											inputRef.current?.blur();
+											setEmojiOpen(true);
+										}
 									}}
 								>
-									<FiSmile className="h-5 w-5" />
+									{emojiOpen ? (
+										<MdKeyboard className="h-[22px] w-[22px]" />
+									) : (
+										<FiSmile className="h-[21px] w-[21px]" />
+									)}
 								</button>
 								{picker}
-								<label
-									className={cn(
-										"relative inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
-										anonymous
-											? "bg-primary/12 text-primary ring-1 ring-primary/25"
-											: "bg-muted/70 text-muted-foreground hover:text-foreground",
-									)}
-								>
-									<input
-										type="checkbox"
-										checked={anonymous}
-										disabled={busy}
-										onChange={(event) => setAnonymous(event.target.checked)}
-										className="sr-only"
-									/>
-									<FiUser className="h-3.5 w-3.5" />
-									<span>{anonymous ? "已匿名" : "实名"}</span>
-								</label>
+								<AnonymousChip
+									anonymous={anonymous}
+									disabled={busy}
+									onPointerDown={captureInputFocus}
+									onMouseDown={(event) => event.preventDefault()}
+									onToggle={() => {
+										setAnonymous((value) => !value);
+										restoreInputFocusIfNeeded();
+									}}
+								/>
 							</div>
 							<Button
 								type="submit"
@@ -702,6 +919,11 @@ export function Comments({
 	const [threadCompose, setThreadCompose] = useState<ComposeTarget | null>(
 		null,
 	);
+	const openThreadCompose = (target: ComposeTarget) => {
+		flushSync(() => {
+			setThreadCompose(target);
+		});
+	};
 	const [threadRevision, setThreadRevision] = useState(0);
 	const changedThread = () => {
 		setThreadCompose(null);
@@ -722,18 +944,24 @@ export function Comments({
 		: `rate/comments/${subjectId}`;
 
 	const load = useCallback(
-		async (after: string | null, reset: boolean) => {
+		async (after: string | null, reset: boolean, force = false) => {
 			if (busy.current && !reset) return;
 			busy.current = true;
 			const version = generation.current;
 			setLoading(true);
 			setError("");
 			try {
-				const data = await request<CursorPage>(endpoint, {
-					size: 20,
-					sortBy: sort,
-					...(after ? { cursor: after } : {}),
-				});
+				const data = await request<CursorPage>(
+					endpoint,
+					{
+						size: 20,
+						sortBy: sort,
+						...(after ? { cursor: after } : {}),
+					},
+					"GET",
+					10000,
+					force,
+				);
 				if (version !== generation.current) return;
 				if (data.items.some((item) => item.subjectId !== subjectId))
 					throw new Error("回复不属于当前评分对象，请返回后重试");
@@ -764,6 +992,22 @@ export function Comments({
 
 	useEffect(() => {
 		generation.current++;
+		busy.current = false;
+		const cached = peekRatingCache<CursorPage>(endpoint, {
+			size: 20,
+			sortBy: sort,
+		});
+		if (cached && !cached.items.some((item) => item.subjectId !== subjectId)) {
+			setItems(cached.items);
+			setCursor(cached.nextCursor);
+			setHasMore(cached.hasMore && Boolean(cached.nextCursor));
+			setTotal(cached.totalCommentCount || 0);
+			setLoading(false);
+			setError("");
+			return () => {
+				generation.current++;
+			};
+		}
 		setItems([]);
 		setCursor(null);
 		setHasMore(false);
@@ -771,7 +1015,7 @@ export function Comments({
 		return () => {
 			generation.current++;
 		};
-	}, [load, revision]);
+	}, [load, revision, endpoint, sort, subjectId]);
 
 	const more = useCallback(() => {
 		if (hasMore) void load(cursor, false);
@@ -850,7 +1094,7 @@ export function Comments({
 				<div className="py-3">
 					<ErrorMessage
 						error={error}
-						retry={() => void load(cursor, !items.length)}
+						retry={() => void load(cursor, !items.length, true)}
 					/>
 				</div>
 			)}
@@ -917,8 +1161,8 @@ export function Comments({
 							}
 							hidePreview
 							readOnly={readOnly}
-							onReply={(reply) => setThreadCompose({ reply })}
-							onEdit={(editing) => setThreadCompose({ editing })}
+							onReply={(reply) => openThreadCompose({ reply })}
+							onEdit={(editing) => openThreadCompose({ editing })}
 							onChanged={changedThread}
 						/>
 					</div>
@@ -927,7 +1171,7 @@ export function Comments({
 						replyRoot={thread.rootId || thread.rateId}
 						revision={revision + threadRevision}
 						readOnly={readOnly}
-						onCompose={setThreadCompose}
+						onCompose={openThreadCompose}
 						onMutated={changedThread}
 					/>
 					{threadCompose && (

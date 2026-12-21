@@ -14,8 +14,13 @@ after(async () => {
 	await server.close();
 });
 
-const { readWebCache, writeWebCache, removeWebCache, clearWebCache } =
-	await server.ssrLoadModule("/src/features/web-cache.ts");
+const {
+	readWebCache,
+	readWebCacheEntry,
+	writeWebCache,
+	removeWebCache,
+	clearWebCache,
+} = await server.ssrLoadModule("/src/features/web-cache.ts");
 
 function createMemoryStorage() {
 	const map = new Map();
@@ -48,6 +53,9 @@ test("web-cache 支持读写、过期淘汰、损坏清理与按前缀清空", (
 		ranks: [{ id: 1 }],
 		campuses: ["前卫"],
 	});
+	const entry = readWebCacheEntry("rating.bootstrap", 60_000);
+	assert.ok(entry && typeof entry.savedAt === "number" && entry.ageMs >= 0);
+	assert.deepEqual(entry.data, { ranks: [{ id: 1 }], campuses: ["前卫"] });
 
 	// 过期缓存返回 null 并自动移除
 	storage.setItem(

@@ -19,8 +19,8 @@ import {
 	SheetTitle,
 } from "../../components/ui/sheet";
 import { cn } from "../../lib/utils";
-import { readWebCache, writeWebCache } from "../web-cache";
-import { isPreview, request } from "./api";
+import { readWebCacheEntry, writeWebCache, type CacheEntry } from "../web-cache";
+import { getRatingDataEpoch, isPreview, request } from "./api";
 import { ratingCopy, ratingImages } from "./content";
 import {
 	navigate,
@@ -63,6 +63,8 @@ function FilterIndicator({
 }
 
 const RANK_PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+const RANK_PREVIEW_FRESH_MS = 60_000;
+const RANK_LIST_FRESH_MS = 60_000;
 const MAX_RANK_LIST_SNAPSHOTS = 12;
 
 interface RankPreviewCache {
@@ -75,6 +77,8 @@ interface RankListSnapshot {
 	page: number;
 	pages: number;
 	total: number;
+	savedAt: number;
+	epoch: number;
 }
 
 let overviewVisibleCount = 4;
@@ -94,49 +98,90 @@ export function clearRankViewMemoryCache() {
 	rankListSnapshots.clear();
 }
 
-function readRankPreviewCache(rankId: number): RankPreviewCache | null {
+function readRankPreviewCacheEntry(
+	rankId: number,
+): CacheEntry<RankPreviewCache> | null {
 	if (isPreview()) return null;
-	const cached = readWebCache<RankPreviewCache>(
+	const entry = readWebCacheEntry<RankPreviewCache>(
 		`rating.preview.${rankId}`,
 		RANK_PREVIEW_TTL_MS,
 	);
 	if (
-		!cached ||
-		!Array.isArray(cached.records) ||
-		typeof cached.total !== "number"
+		!entry ||
+		!Array.isArray(entry.data.records) ||
+		typeof entry.data.total !== "number"
 	)
 		return null;
-	return cached;
+	return entry;
 }
 
 function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
-	const initialCache = useRef<RankPreviewCache | null | undefined>(undefined);
+	const initialCache = useRef<CacheEntry<RankPreviewCache> | null | undefined>(
+		undefined,
+	);
 	if (initialCache.current === undefined) {
-		initialCache.current = readRankPreviewCache(rank.id);
+		initialCache.current = readRankPreviewCacheEntry(rank.id);
 	}
 	const [items, setItems] = useState<Subject[] | null>(
-		() => initialCache.current?.records ?? null,
+		() => initialCache.current?.data.records ?? null,
 	);
 	const itemsRef = useRef(items);
 	itemsRef.current = items;
 	const [total, setTotal] = useState<number | null>(
-		() => initialCache.current?.total ?? null,
+		() => initialCache.current?.data.total ?? null,
 	);
 	const [error, setError] = useState("");
 	const [retry, setRetry] = useState(0);
 	const [failedCover, setFailedCover] = useState("");
+	const cardRef = useRef<HTMLDivElement>(null);
+	const [inViewport, setInViewport] = useState(
+		() => typeof IntersectionObserver === "undefined",
+	);
 	const cover = safeImage(rank.coverUrl);
 	const hasCover = Boolean(cover && cover !== failedCover);
 
 	useEffect(() => {
-		let active = true;
+		if (inViewport) return;
+		const node = cardRef.current;
+		if (!node || typeof IntersectionObserver === "undefined") {
+			setInViewport(true);
+			return;
+		}
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries[0]?.isIntersecting) {
+					setInViewport(true);
+					observer.disconnect();
+				}
+			},
+			{ rootMargin: "240px" },
+		);
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, [inViewport]);
+
+	useEffect(() => {
+		if (!inViewport && retry === 0) return;
 		const previewMode = isPreview();
+		if (!previewMode && retry === 0) {
+			const freshEntry = readRankPreviewCacheEntry(rank.id);
+			if (freshEntry && freshEntry.ageMs < RANK_PREVIEW_FRESH_MS) {
+				return;
+			}
+		}
+		let active = true;
 		setError("");
-		request<Page<Subject>>(`rate/subjects/${rank.id}`, {
-			page: 1,
-			size: 3,
-			sortType: 0,
-		})
+		request<Page<Subject>>(
+			`rate/subjects/${rank.id}`,
+			{
+				page: 1,
+				size: 3,
+				sortType: 0,
+			},
+			"GET",
+			10000,
+			retry > 0,
+		)
 			.then((data) => {
 				if (active) {
 					setItems(data.records);
@@ -155,10 +200,11 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 		return () => {
 			active = false;
 		};
-	}, [rank.id, retry]);
+	}, [rank.id, retry, inViewport]);
 
 	return (
 		<Card
+			ref={cardRef}
 			className="rate-rank-card-perf overflow-hidden rounded-2xl border-border/70 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
 			style={rankStyle(rank.id)}
 		>
@@ -449,7 +495,7 @@ export function RankView({
 	const version = useRef(0);
 
 	const load = useCallback(
-		async (next: number, reset = false, silent = false) => {
+		async (next: number, reset = false, silent = false, force = false) => {
 			if (busy.current && !reset) return;
 			const generation = version.current;
 			busy.current = true;
@@ -458,11 +504,17 @@ export function RankView({
 				setError("");
 			}
 			try {
-				const data = await request<Page<Subject>>(`rate/subjects/${rank.id}`, {
-					...JSON.parse(filterKey),
-					page: next,
-					size: 20,
-				});
+				const data = await request<Page<Subject>>(
+					`rate/subjects/${rank.id}`,
+					{
+						...JSON.parse(filterKey),
+						page: next,
+						size: 20,
+					},
+					"GET",
+					10000,
+					force,
+				);
 				if (generation !== version.current) return;
 				const previousItems = itemsRef.current;
 				const previousPage = pageRef.current;
@@ -499,6 +551,8 @@ export function RankView({
 						page: nextPage,
 						pages: data.pages,
 						total: data.total,
+						savedAt: Date.now(),
+						epoch: getRatingDataEpoch(),
 					});
 				}
 			} catch (e) {
@@ -533,7 +587,12 @@ export function RankView({
 			setTotal(cached.total);
 			setLoading(false);
 			setError("");
-			void load(1, true, true);
+			const isStale =
+				cached.epoch !== getRatingDataEpoch() ||
+				Date.now() - cached.savedAt >= RANK_LIST_FRESH_MS;
+			if (isStale) {
+				void load(1, true, true);
+			}
 		} else {
 			itemsRef.current = [];
 			pageRef.current = 0;
@@ -893,7 +952,7 @@ export function RankView({
 				<div className="mt-3">
 					<ErrorMessage
 						error={error}
-						retry={() => void load(page ? page + 1 : 1, page === 0)}
+						retry={() => void load(page ? page + 1 : 1, page === 0, false, true)}
 					/>
 				</div>
 			)}
