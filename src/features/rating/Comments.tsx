@@ -59,7 +59,7 @@ function AnonymousGlyph({ active }: { active: boolean }) {
 		<svg
 			viewBox="0 0 22 22"
 			aria-hidden="true"
-			className="rate-anon-glyph h-[22px] w-[22px] shrink-0"
+			className="rate-anon-glyph block h-[22px] w-[22px] shrink-0"
 			data-active={active ? "true" : "false"}
 			fill="none"
 		>
@@ -136,14 +136,14 @@ function AnonymousChip({
 			onMouseDown={onMouseDown}
 			onClick={onToggle}
 			className={cn(
-				"rate-anon-chip inline-flex h-9 shrink-0 select-none items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-medium transition-[transform,color] duration-200 ease-out active:scale-[0.94] disabled:pointer-events-none disabled:opacity-50",
+				"rate-anon-chip inline-flex h-9 shrink-0 select-none items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[14px] font-medium leading-none transition-[transform,color] duration-200 ease-out active:scale-[0.94] disabled:pointer-events-none disabled:opacity-50",
 				anonymous
 					? "text-primary"
 					: "text-muted-foreground hover:text-foreground",
 			)}
 		>
 			<AnonymousGlyph active={anonymous} />
-			<span>{anonymous ? "已匿名" : "未匿名"}</span>
+			<span className="leading-none">{anonymous ? "已匿名" : "未匿名"}</span>
 		</button>
 	);
 }
@@ -190,10 +190,11 @@ export function Composer({
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState("");
 	const [emojiOpen, setEmojiOpen] = useState(false);
-	const dialogRef = useRef<HTMLDialogElement>(null);
+	const sheetRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const selection = useRef({ start: content.length, end: content.length });
 	const inputFocusedOnPress = useRef(false);
+	const closing = useRef(false);
 	const replyName = reply
 		? reply.is_anonymous
 			? "匿名同学"
@@ -206,18 +207,49 @@ export function Composer({
 		!uploading &&
 		(isReply || score > 0) &&
 		Boolean(content.trim() || images.length);
+	const sheetTitle = editing
+		? "编辑评价"
+		: reply
+			? `回复 ${reply.is_anonymous ? "匿名同学" : reply.authorName || "同学"}`
+			: "写下你的评价";
 
-	// 同步可视视口高度与独立移动浏览器下的软键盘高度，键盘弹出时收起多余的底部安全区留白。
+	const dismiss = useCallback(() => {
+		if (busy || uploading || closing.current) return;
+		closing.current = true;
+		const sheet = sheetRef.current;
+		if (
+			sheet &&
+			document.activeElement instanceof HTMLElement &&
+			sheet.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+		onClose();
+	}, [busy, uploading, onClose]);
+
+	// 在点击手势触发的同步挂载帧内聚焦输入框，直接拉起移动端软键盘。
+	useIsomorphicLayoutEffect(() => {
+		const el = inputRef.current;
+		if (!el) return;
+		el.focus({ preventScroll: true });
+		const end = el.value.length;
+		if (end > 0) el.setSelectionRange(end, end);
+	}, []);
+
+	// 仅在独立移动浏览器（非 App WebView）下同步 visualViewport 键盘偏移，避免与 Flutter Scaffold 缩放打架导致弹跳。
 	useIsomorphicLayoutEffect(() => {
 		if (typeof window === "undefined") return;
-		const dialog = dialogRef.current;
+		const sheet = sheetRef.current;
 		const vv = window.visualViewport;
-		if (!dialog || !vv) return;
+		const inAppWebView =
+			document.documentElement.hasAttribute("data-embedded") ||
+			"flutter_inappwebview" in window ||
+			"northwardCapabilities" in window;
+		if (!sheet || !vv || inAppWebView) return;
 		let baselineHeight = Math.max(window.innerHeight, vv.height);
 		let rafId = 0;
 		let lastOffset = -1;
 		let lastVh = -1;
-		let lastKeyboardOpen: boolean | null = null;
 
 		const sync = () => {
 			rafId = 0;
@@ -226,30 +258,18 @@ export function Composer({
 			if (layoutHeight > baselineHeight) baselineHeight = layoutHeight;
 			if (visualHeight > baselineHeight) baselineHeight = visualHeight;
 
-			const offset = Math.max(
-				0,
-				Math.round(layoutHeight - vv.height - vv.offsetTop),
-			);
-			const keyboardOpen =
-				offset > 60 ||
-				(baselineHeight - visualHeight > 120 &&
-					document.activeElement === inputRef.current);
+			const layoutResized = baselineHeight - layoutHeight > 80;
+			const offset = layoutResized
+				? 0
+				: Math.max(0, Math.round(layoutHeight - vv.height - vv.offsetTop));
 
 			if (offset !== lastOffset) {
 				lastOffset = offset;
-				dialog.style.setProperty("--rate-keyboard-offset", `${offset}px`);
+				sheet.style.setProperty("--rate-keyboard-offset", `${offset}px`);
 			}
 			if (visualHeight !== lastVh) {
 				lastVh = visualHeight;
-				dialog.style.setProperty("--rate-visual-vh", `${visualHeight}px`);
-			}
-			if (keyboardOpen !== lastKeyboardOpen) {
-				lastKeyboardOpen = keyboardOpen;
-				if (keyboardOpen) {
-					dialog.style.setProperty("--rate-composer-safe-bottom", "0px");
-				} else {
-					dialog.style.removeProperty("--rate-composer-safe-bottom");
-				}
+				sheet.style.setProperty("--rate-visual-vh", `${visualHeight}px`);
 			}
 		};
 
@@ -264,16 +284,25 @@ export function Composer({
 		sync();
 		vv.addEventListener("resize", scheduleSync);
 		vv.addEventListener("scroll", scheduleSync);
-		window.addEventListener("resize", scheduleSync);
 		window.addEventListener("orientationchange", resetBaseline);
 		return () => {
 			if (rafId) cancelAnimationFrame(rafId);
 			vv.removeEventListener("resize", scheduleSync);
 			vv.removeEventListener("scroll", scheduleSync);
-			window.removeEventListener("resize", scheduleSync);
 			window.removeEventListener("orientationchange", resetBaseline);
 		};
 	}, []);
+
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				dismiss();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [dismiss]);
 
 	function captureInputFocus() {
 		inputFocusedOnPress.current = document.activeElement === inputRef.current;
@@ -354,23 +383,20 @@ export function Composer({
 	}
 
 	return (
-		<Modal
-			title={
-				editing
-					? "编辑评价"
-					: reply
-						? `回复 ${reply.is_anonymous ? "匿名同学" : reply.authorName || "同学"}`
-						: "写下你的评价"
-			}
-			onClose={onClose}
-			busy={busy || uploading}
-			className="rate-composer-sheet"
-			dialogRef={dialogRef}
-			initialFocusRef={inputRef}
-			fadeOnly
-			hideHeader
-		>
-			<form className="space-y-2.5" onSubmit={submit}>
+		<div className="rate-composer-overlay fixed inset-0 z-50">
+			<div
+				className="rate-composer-backdrop fixed inset-0"
+				aria-hidden="true"
+				onClick={dismiss}
+			/>
+			<div
+				ref={sheetRef}
+				role="dialog"
+				aria-modal="true"
+				aria-label={sheetTitle}
+				className="rate-dialog rate-composer-sheet"
+			>
+				<form className="space-y-2.5" onSubmit={submit}>
 				{/* Sheet Handle Indicator */}
 				<div className="mx-auto h-1 w-9 rounded-full bg-border" />
 
@@ -515,9 +541,9 @@ export function Composer({
 									}}
 								>
 									{emojiOpen ? (
-										<MdKeyboard className="h-[22px] w-[22px]" />
+										<MdKeyboard className="block h-[22px] w-[22px] shrink-0" />
 									) : (
-										<FiSmile className="h-[21px] w-[21px]" />
+										<FiSmile className="block h-5 w-5 shrink-0" />
 									)}
 								</button>
 								{picker}
@@ -567,7 +593,8 @@ export function Composer({
 					</div>
 				)}
 			</form>
-		</Modal>
+			</div>
+		</div>
 	);
 }
 

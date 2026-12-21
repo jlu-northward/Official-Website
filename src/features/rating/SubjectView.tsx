@@ -4,7 +4,6 @@ import {
 	FiChevronDown,
 	FiEdit3,
 	FiMapPin,
-	FiMessageCircle,
 	FiNavigation,
 	FiStar,
 } from "react-icons/fi";
@@ -84,10 +83,6 @@ export function SubjectView({
 		return () => observer.disconnect();
 	}, [subject?.description, replyRoot]);
 
-	const commentsSection = () =>
-		document
-			.getElementById("rating-discussion")
-			?.scrollIntoView({ behavior: "smooth", block: "start" });
 	const rank = ranks.find((item) => item.id === subject?.rankListId);
 	const readOnly = subject?.status === 3 || rank?.status === 0;
 	const refresh = () => {
@@ -428,20 +423,15 @@ export function SubjectView({
 			</div>
 
 			{!replyRoot && !readOnly && (
-				<div className="fixed bottom-0 left-1/2 z-20 flex w-full max-w-[680px] -translate-x-1/2 items-center gap-2.5 border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md">
+				<div
+					className={cn(
+						"fixed bottom-0 left-1/2 z-20 flex w-full max-w-[680px] -translate-x-1/2 items-center border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md",
+						compose && "pointer-events-none opacity-0",
+					)}
+				>
 					<Button
 						type="button"
-						variant="outline"
-						className="h-11 shrink-0 rounded-xl border-border/80 bg-card px-4 text-xs font-semibold"
-						onClick={commentsSection}
-						aria-label="查看同学评价"
-					>
-						<FiMessageCircle className="h-4 w-4" aria-hidden="true" />
-						<span>查看评价</span>
-					</Button>
-					<Button
-						type="button"
-						className="h-11 flex-1 rounded-xl text-[14px] font-semibold shadow-sm"
+						className="h-11 w-full rounded-xl text-[14px] font-semibold shadow-sm"
 						onClick={() =>
 							openCompose(
 								subject.myComment ? { editing: subject.myComment } : {},

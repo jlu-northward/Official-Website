@@ -114,11 +114,6 @@
 	animation: rate-dialog-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 输入弹层会与软键盘同步弹出，仅做轻量淡入，避免位移变换与视口缩放/聚焦抢位造成抖动 */
-.rate-composer-sheet[open] {
-	animation: rate-composer-enter 140ms ease-out;
-}
-
 @keyframes rate-dialog-enter {
 	from {
 		opacity: 0;
@@ -171,13 +166,21 @@
 	padding: 0 16px calc(20px + env(safe-area-inset-bottom));
 }
 
+/* 输入弹层改用轻量固定层 + 延迟淡入，躲开 App WebView 随键盘缩放的初始帧，消除弹出抖动 */
+.rate-composer-backdrop {
+	background: rgba(15, 23, 42, 0.48);
+	touch-action: none;
+	overscroll-behavior: none;
+	animation: rate-backdrop-enter 160ms ease-out both;
+}
+
 .rate-composer-sheet {
 	position: fixed;
 	inset: auto 0 var(--rate-keyboard-offset, 0px);
 	margin: 0 auto;
 	max-height: calc(var(--rate-visual-vh, 100dvh) - 12px);
-	padding: 12px 16px
-		calc(10px + var(--rate-composer-safe-bottom, env(safe-area-inset-bottom)));
+	padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+	animation: rate-composer-enter 130ms ease-out 70ms both;
 }
 
 /* 对齐 App 端 AnonymousGlyphPainter：头像淡化并划入带底色切口的斜线 */
@@ -222,7 +225,9 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.rate-dialog,
-	.rate-dialog::backdrop {
+	.rate-dialog::backdrop,
+	.rate-composer-backdrop,
+	.rate-composer-sheet {
 		animation: none !important;
 	}
 	.rate-anon-outer,
