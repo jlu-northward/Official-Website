@@ -1,6 +1,7 @@
 ---
 import YearlyReportPage from "../features/yearly-report/2026/YearlyReportPage";
 import SiteHead from "../components/ui/SiteHead.astro";
+import ThemeScript from "../components/ui/ThemeScript.astro";
 import "../features/yearly-report/2026/yearly-report.css";
 ---
 
@@ -12,6 +13,7 @@ import "../features/yearly-report/2026/yearly-report.css";
 		<title>2026 向北年度回顾</title>
 		<meta name="description" content="看看这一年，你在向北留下的足迹" />
 		<SiteHead />
+		<ThemeScript />
 	</head>
 	<body class="yearly-report-body">
 		<YearlyReportPage client:load />

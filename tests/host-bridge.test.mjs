@@ -19,6 +19,7 @@ const {
 	requestHostImageDataSave,
 	readHostAccessToken,
 	subscribeHostAuth,
+	isEmbeddedEnvironment,
 } = await server.ssrLoadModule("/src/lib/host-bridge/index.ts");
 
 test("统一导航在内嵌 WebView 中用客户端页面，在官网 Web 中使用网页地址", async () => {
@@ -170,4 +171,21 @@ test("本地图片 Data URL 保存仅调用声明 imageDataSave 的宿主并校�
 	assert.deepEqual(calls, [["saveWebImageData", pngDataUrl]]);
 	window.flutter_inappwebview.callHandler = () => new Promise(() => {});
 	assert.equal(await requestHostImageDataSave(pngDataUrl, 10), false);
+});
+
+test("缺少主题脚本时仍能通过宿主注入对象识别 App 内嵌环境", () => {
+	globalThis.window = {
+		northwardCapabilities: { imageDataSave: true },
+	};
+	assert.equal(isEmbeddedEnvironment(), true);
+
+	globalThis.window = {
+		northwardTheme: { mode: "dark" },
+	};
+	assert.equal(isEmbeddedEnvironment(), true);
+
+	globalThis.window = {
+		northwardWebsiteTheme: { isEmbedded: () => false },
+	};
+	assert.equal(isEmbeddedEnvironment(), false);
 });
