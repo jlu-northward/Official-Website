@@ -261,7 +261,17 @@ export function getThemePreference(): WebsiteThemePreference {
 }
 
 export function isEmbeddedEnvironment(): boolean {
-	return window.northwardWebsiteTheme?.isEmbedded() ?? false;
+	if (typeof window === "undefined") return false;
+	if (window.northwardWebsiteTheme?.isEmbedded()) return true;
+	const mode = window.northwardTheme?.mode;
+	return Boolean(
+		mode === "light" ||
+			mode === "dark" ||
+			window.northwardCapabilities ||
+			window.flutter_inappwebview ||
+			(typeof document !== "undefined" &&
+				document.documentElement.hasAttribute("data-embedded")),
+	);
 }
 
 export function setThemePreference(value: WebsiteThemePreference): void {

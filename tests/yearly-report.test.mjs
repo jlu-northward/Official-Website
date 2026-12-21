@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
 	connectionBreakdown,
@@ -58,4 +59,12 @@ test("年度覆盖率、课时小时与安全图片地址边界处理正确", ()
 	);
 	assert.equal(safeImageUrl("/avatars/default.png"), "/avatars/default.png");
 	assert.equal(safeImageUrl("javascript:alert(1)"), "");
+});
+
+test("年度回顾页面加载 ThemeScript 以正确识别 App 内嵌环境与原生交互", () => {
+	const page = readFileSync(
+		new URL("../src/pages/2026-yearly-report.astro", import.meta.url),
+		"utf8",
+	);
+	assert.match(page, /<ThemeScript\s*\/>/);
 });
