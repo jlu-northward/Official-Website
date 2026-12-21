@@ -17,10 +17,10 @@ export const squareContent = {
 	body: "评分、社团、校园工具与官方社群，一处直达。",
 	backHome: "返回官网",
 	quickTools: [
-		{ name: "空教室", href: "/tools/" },
-		{ name: "绩点计算", href: "/tools/" },
-		{ name: "蹭课查询", href: "/tools/" },
-		{ name: "校园导航", href: "/tools/" },
+		{ name: "空教室", href: "/tools/#classrooms" },
+		{ name: "绩点计算", href: "/tools/#gpa" },
+		{ name: "蹭课查询", href: "/tools/#courses" },
+		{ name: "校园导航", href: "/tools/#navigation" },
 	],
 	footerNote: "NORTHWARD · 吉林大学校园社区",
 	yearlyReport: {

@@ -42,6 +42,7 @@ import {
 	subscribeHostAuth,
 } from "../../lib/host-bridge";
 import { cn } from "../../lib/utils";
+import EdgeSwipeBack from "../EdgeSwipeBack";
 import UserProfileLink from "../user-profile";
 import { readWebCache, removeWebCache, writeWebCache } from "../web-cache";
 import { connect, isPreview, request, upload } from "./api";
@@ -890,6 +891,7 @@ function ClubsAppContent() {
 	if (view === "create" || view === "edit")
 		return (
 			<Shell mainClassName="pt-5" showHeader={false}>
+				<EdgeSwipeBack enabled onBack={leaveView} />
 				<div className="club-view-panel" key={view}>
 					<h1 className="text-[22px] font-bold leading-tight tracking-[-0.03em] text-foreground">
 						{view === "create" ? "注册社团" : "编辑社团"}
@@ -905,6 +907,7 @@ function ClubsAppContent() {
 	if (view === "detail" && selected)
 		return (
 			<Shell mainClassName="pt-0 pb-16" showHeader={false}>
+				<EdgeSwipeBack enabled onBack={leaveView} />
 				<div className="club-view-panel" key={`detail-${selected.clubId}`}>
 					{/* Full-Bleed Magazine Cover */}
 					<div className="-mx-4 sm:-mx-6">

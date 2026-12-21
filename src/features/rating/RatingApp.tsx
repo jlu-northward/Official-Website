@@ -4,6 +4,7 @@ import FailurePage from "../../components/ui/FailurePage";
 import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import ThemeButton from "../../components/ui/ThemeButton";
 import { readHostAccessToken } from "../../lib/host-bridge";
+import EdgeSwipeBack from "../EdgeSwipeBack";
 import { waitForWebSession } from "../web-auth";
 import { clearWebCache, readWebCache, writeWebCache } from "../web-cache";
 import { CreateSubject } from "./CreateSubject";
@@ -11,7 +12,7 @@ import { Overview, RankView, clearRankViewMemoryCache } from "./RankViews";
 import { SubjectView } from "./SubjectView";
 import { connect, isPreview, request } from "./api";
 import "./rating.css";
-import { readRoute, type Rank } from "./types";
+import { navigateBack, readRoute, type Rank } from "./types";
 import { ErrorMessage } from "./ui";
 
 const RATING_BOOTSTRAP_CACHE_KEY = "rating.bootstrap";
@@ -270,6 +271,10 @@ function RatingAppContent() {
 
 	return (
 		<div className="flex min-h-svh flex-col bg-background text-foreground">
+			<EdgeSwipeBack
+				enabled={ready && !sessionChanged && parts.length > 0}
+				onBack={() => navigateBack("/")}
+			/>
 			{isOverview && (
 				<header className="sticky top-0 z-20 border-b border-border/60 bg-background/85 backdrop-blur-md embedded:hidden">
 					<div className="mx-auto flex h-14 max-w-[960px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
