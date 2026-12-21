@@ -1,62 +1,148 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FiArrowLeft } from "react-icons/fi";
 import FailurePage from "../../components/ui/FailurePage";
 import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
 import ThemeButton from "../../components/ui/ThemeButton";
+import { readHostAccessToken } from "../../lib/host-bridge";
 import { waitForWebSession } from "../web-auth";
+import { clearWebCache, readWebCache, writeWebCache } from "../web-cache";
 import { CreateSubject } from "./CreateSubject";
-import { Overview, RankView } from "./RankViews";
+import { Overview, RankView, clearRankViewMemoryCache } from "./RankViews";
 import { SubjectView } from "./SubjectView";
 import { connect, isPreview, request } from "./api";
 import "./rating.css";
 import { readRoute, type Rank } from "./types";
 import { ErrorMessage } from "./ui";
 
+const RATING_BOOTSTRAP_CACHE_KEY = "rating.bootstrap";
+const RATING_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface RatingBootstrapCache {
+	ranks: Rank[];
+	campuses: string[];
+}
+
+function readBootstrapCache(): RatingBootstrapCache | null {
+	if (isPreview() || !readHostAccessToken()) return null;
+	const cached = readWebCache<RatingBootstrapCache>(
+		RATING_BOOTSTRAP_CACHE_KEY,
+		RATING_CACHE_TTL_MS,
+	);
+	if (
+		!cached ||
+		!Array.isArray(cached.ranks) ||
+		!Array.isArray(cached.campuses)
+	)
+		return null;
+	return cached;
+}
+
+const useIsomorphicLayoutEffect =
+	typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
 function RatingAppContent() {
 	const [route, setRoute] = useState(readRoute);
-	const [ready, setReady] = useState(false);
+	const scrollPositions = useRef(new Map<number, number>());
+	const currentDepthRef = useRef(0);
+	const pendingScrollRef = useRef<number | null>(null);
+	const initialCache = useRef<RatingBootstrapCache | null | undefined>(
+		undefined,
+	);
+	if (initialCache.current === undefined) {
+		initialCache.current = readBootstrapCache();
+	}
+	const [ready, setReady] = useState(() => Boolean(initialCache.current));
+	const readyRef = useRef(ready);
+	readyRef.current = ready;
 	const [error, setError] = useState("");
 	const [sessionChanged, setSessionChanged] = useState(false);
 	const [retry, setRetry] = useState(0);
-	const [ranks, setRanks] = useState<Rank[]>([]);
-	const [campuses, setCampuses] = useState<string[]>([]);
+	const [ranks, setRanks] = useState<Rank[]>(
+		() => initialCache.current?.ranks ?? [],
+	);
+	const [campuses, setCampuses] = useState<string[]>(
+		() => initialCache.current?.campuses ?? [],
+	);
 
 	useEffect(() => {
+		const previousRestoration = window.history.scrollRestoration;
+		if ("scrollRestoration" in window.history) {
+			window.history.scrollRestoration = "manual";
+		}
 		let depth = Number(window.history.state?.ratingDepth) || 0;
+		currentDepthRef.current = depth;
 		let previousPath = readRoute().split("?")[0];
 		window.history.replaceState(
 			{ ...window.history.state, ratingDepth: depth },
 			"",
 		);
+		const onScroll = () => {
+			if (pendingScrollRef.current === null) {
+				scrollPositions.current.set(currentDepthRef.current, window.scrollY);
+			}
+		};
 		const change = () => {
-			depth = window.history.state?.ratingDepth ?? depth + 1;
+			const previousDepth = depth;
+			const nextDepth = window.history.state?.ratingDepth ?? previousDepth + 1;
+			depth = nextDepth;
+			currentDepthRef.current = nextDepth;
 			window.history.replaceState(
-				{ ...window.history.state, ratingDepth: depth },
+				{ ...window.history.state, ratingDepth: nextDepth },
 				"",
 			);
 			const nextRoute = readRoute();
 			const nextPath = nextRoute.split("?")[0];
-			setRoute(nextRoute);
-			if (nextPath !== previousPath)
-				window.scrollTo({ top: 0, behavior: "instant" });
+			if (nextPath !== previousPath) {
+				pendingScrollRef.current =
+					nextDepth < previousDepth
+						? (scrollPositions.current.get(nextDepth) ?? 0)
+						: 0;
+			}
 			previousPath = nextPath;
+			setRoute(nextRoute);
 		};
+		window.addEventListener("scroll", onScroll, { passive: true });
 		window.addEventListener("hashchange", change);
-		return () => window.removeEventListener("hashchange", change);
+		return () => {
+			window.removeEventListener("scroll", onScroll);
+			window.removeEventListener("hashchange", change);
+			if ("scrollRestoration" in window.history && previousRestoration) {
+				window.history.scrollRestoration = previousRestoration;
+			}
+		};
 	}, []);
 
+	useIsomorphicLayoutEffect(() => {
+		if (!ready || pendingScrollRef.current === null) return;
+		const target = pendingScrollRef.current;
+		pendingScrollRef.current = null;
+		window.scrollTo({ top: target, behavior: "instant" });
+	}, [route, ready]);
+
 	useEffect(() => {
-		const changed = () => setSessionChanged(true);
+		const changed = () => {
+			clearWebCache("rating.");
+			clearRankViewMemoryCache();
+			setSessionChanged(true);
+		};
+		const authRequired = () => {
+			clearWebCache("rating.");
+			clearRankViewMemoryCache();
+		};
 		window.addEventListener("rating-session-changed", changed);
-		return () => window.removeEventListener("rating-session-changed", changed);
+		window.addEventListener("web-auth-required", authRequired);
+		return () => {
+			window.removeEventListener("rating-session-changed", changed);
+			window.removeEventListener("web-auth-required", authRequired);
+		};
 	}, []);
 
 	useEffect(() => {
 		let active = true;
-		setReady(false);
-		setError("");
+		const previewMode = isPreview();
+		if (!readyRef.current) setError("");
 		const loadAll = async () => {
-			if (isPreview()) {
+			if (previewMode) {
 				const session = await connect();
 				if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
 				return Promise.all([
@@ -65,24 +151,54 @@ function RatingAppContent() {
 				]);
 			}
 			await waitForWebSession();
+			if (active && !readyRef.current) {
+				const cached = readBootstrapCache();
+				if (cached) {
+					setRanks(cached.ranks);
+					setCampuses(cached.campuses);
+					setReady(true);
+				}
+			}
 			const [session, ranks, campuses] = await Promise.all([
 				connect(),
 				request<Rank[]>("rate/ranks"),
 				request<string[]>("users/campus"),
 			]);
-			if (!session.uid) throw new Error("请先登录向北，再打开评分榜");
+			if (!session.uid) {
+				clearWebCache("rating.");
+				clearRankViewMemoryCache();
+				throw new Error("请先登录向北，再打开评分榜");
+			}
 			return [ranks, campuses] as const;
 		};
 		loadAll()
-			.then(([ranks, campuses]) => {
+			.then(([nextRanks, nextCampuses]) => {
 				if (active) {
-					setRanks(ranks);
-					setCampuses(campuses);
+					setRanks(nextRanks);
+					setCampuses(nextCampuses);
 					setReady(true);
+					setError("");
+					if (!previewMode) {
+						writeWebCache(RATING_BOOTSTRAP_CACHE_KEY, {
+							ranks: nextRanks,
+							campuses: nextCampuses,
+						});
+					}
 				}
 			})
 			.catch((e) => {
-				if (active) setError(e.message);
+				if (!active) return;
+				const message = e instanceof Error ? e.message : "加载失败，请重试";
+				const authFailure =
+					message.includes("登录") || (!previewMode && !readHostAccessToken());
+				if (authFailure || !readyRef.current) {
+					if (authFailure) {
+						clearWebCache("rating.");
+						clearRankViewMemoryCache();
+					}
+					setReady(false);
+					setError(message);
+				}
 			});
 		return () => {
 			active = false;

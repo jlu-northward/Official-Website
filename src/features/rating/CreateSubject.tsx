@@ -253,10 +253,12 @@ export function CreateSubject({
 								id="rate-create-title"
 								required
 								maxLength={20}
+								enterKeyHint="next"
+								autoComplete="off"
 								value={title}
 								onChange={(event) => setTitle(event.target.value)}
 								placeholder="请输入名称（20字以内）"
-								className="h-11 rounded-lg border-border/80 bg-card text-[15px] shadow-none"
+								className="h-11 rounded-lg border-border/80 bg-card text-base shadow-none sm:text-[15px]"
 							/>
 						</div>
 
@@ -298,6 +300,8 @@ export function CreateSubject({
 							</div>
 							<Input
 								id="rate-create-tags"
+								enterKeyHint="next"
+								autoComplete="off"
 								value={tags}
 								onChange={(event) => setTags(event.target.value)}
 								maxLength={247}
@@ -365,6 +369,8 @@ export function CreateSubject({
 									<span>楼栋或地点</span>
 									<Input
 										maxLength={60}
+										enterKeyHint="next"
+										autoComplete="off"
 										value={building}
 										onChange={(event) => setBuilding(event.target.value)}
 										placeholder="如：日新楼、逸夫教学楼"
@@ -377,6 +383,8 @@ export function CreateSubject({
 								<span>详细地址</span>
 								<Input
 									maxLength={200}
+									enterKeyHint="done"
+									autoComplete="off"
 									value={address}
 									onChange={(event) => setAddress(event.target.value)}
 									placeholder="如楼层、窗口或具体场馆位置"
@@ -398,6 +406,8 @@ export function CreateSubject({
 											<span>纬度</span>
 											<Input
 												type="number"
+												inputMode="decimal"
+												enterKeyHint="next"
 												min="-90"
 												max="90"
 												step="0.000001"
@@ -410,6 +420,8 @@ export function CreateSubject({
 											<span>经度</span>
 											<Input
 												type="number"
+												inputMode="decimal"
+												enterKeyHint="done"
 												min="-180"
 												max="180"
 												step="0.000001"
@@ -484,6 +496,8 @@ export function CreateSubject({
 										<Input
 											required
 											maxLength={60}
+											enterKeyHint="next"
+											autoComplete="off"
 											placeholder="如：招牌牛肉面"
 											value={product.name}
 											onChange={(event) =>
@@ -506,6 +520,8 @@ export function CreateSubject({
 											</span>
 											<Input
 												type="number"
+												inputMode="decimal"
+												enterKeyHint="done"
 												min="0"
 												max="99999.99"
 												step="0.01"

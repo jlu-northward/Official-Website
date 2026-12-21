@@ -1,5 +1,5 @@
 /** 宿主协议入口：业务组件不直接接触 Flutter 通道或注入字段。 */
-type Capability = "imageSave";
+type Capability = "imageSave" | "imageDataSave";
 export type AppPage =
 	| "userProfile"
 	| "postDetail"
@@ -190,6 +190,35 @@ export async function requestHostImageSave(
 					"saveWebImage",
 					parsed.map((url) => url.href),
 				),
+				new Promise<boolean>((resolve) => {
+					timer = setTimeout(() => resolve(false), timeoutMs);
+				}),
+			])) === true
+		);
+	} catch {
+		return false;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/** 将网页本地生成的图片 Data URL（如成绩单 PNG）交给宿主保存到相册。 */
+export async function requestHostImageDataSave(
+	dataUrl: string,
+	timeoutMs = 600000,
+): Promise<boolean> {
+	if (!supportsHostCapability("imageDataSave")) return false;
+	if (
+		!dataUrl ||
+		dataUrl.length > 42_000_000 ||
+		!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(dataUrl)
+	)
+		return false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return (
+			(await Promise.race([
+				window.flutter_inappwebview!.callHandler("saveWebImageData", dataUrl),
 				new Promise<boolean>((resolve) => {
 					timer = setTimeout(() => resolve(false), timeoutMs);
 				}),

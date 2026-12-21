@@ -256,12 +256,13 @@ export function Composer({
 						placeholder={
 							isReply ? `回复 ${replyName}：` : "良言结善缘，恶语伤人心"
 						}
+						enterKeyHint="enter"
 						value={content}
 						onChange={(event) => setContent(event.target.value)}
 						maxLength={500}
 						rows={3}
 						disabled={busy}
-						className="max-h-[164px] min-h-[104px] w-full resize-none rounded-2xl bg-transparent px-3.5 pb-7 pt-3 text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+						className="max-h-[164px] min-h-[104px] w-full resize-none rounded-2xl bg-transparent px-3.5 pb-7 pt-3 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground sm:text-[15px]"
 					/>
 					<p className="pointer-events-none absolute bottom-2 right-3 text-[11px] tabular-nums text-muted-foreground">
 						{content.length}/500

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	FiDownload,
 	FiImage,
@@ -20,6 +20,23 @@ import type { CourseDraft, GpaRule, GpaScope } from "./gpa";
 import type { SkippedGrade } from "./gpa-import";
 import { buildGpaTranscript } from "./gpa-transcript";
 import { track } from "@/lib/analytics";
+import {
+	isEmbeddedEnvironment,
+	requestHostImageDataSave,
+	supportsHostCapability,
+} from "@/lib/host-bridge";
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => {
+			if (typeof reader.result === "string") resolve(reader.result);
+			else reject(new Error("Invalid image data"));
+		};
+		reader.onerror = () => reject(reader.error ?? new Error("Read failed"));
+		reader.readAsDataURL(blob);
+	});
+}
 
 interface GpaTranscriptDialogProps {
 	courses: CourseDraft[];
@@ -41,6 +58,9 @@ export default function GpaTranscriptDialog({
 	onCloseAutoFocus,
 }: GpaTranscriptDialogProps) {
 	const [imageUrl, setImageUrl] = useState<string | null>(null);
+	const [imageBlob, setImageBlob] = useState<Blob | null>(null);
+	const [saving, setSaving] = useState(false);
+	const savingRef = useRef(false);
 	const [error, setError] = useState("");
 	const [attempt, setAttempt] = useState(0);
 	const transcript = useMemo(
@@ -51,12 +71,14 @@ export default function GpaTranscriptDialog({
 	useEffect(() => {
 		if (!transcript) {
 			setImageUrl(null);
+			setImageBlob(null);
 			return;
 		}
 		const currentTranscript = transcript;
 		let cancelled = false;
 		let objectUrl: string | undefined;
 		setImageUrl(null);
+		setImageBlob(null);
 		setError("");
 		async function generate() {
 			try {
@@ -66,6 +88,7 @@ export default function GpaTranscriptDialog({
 				const blob = await renderGpaTranscriptImage(currentTranscript);
 				if (cancelled) return;
 				objectUrl = URL.createObjectURL(blob);
+				setImageBlob(blob);
 				setImageUrl(objectUrl);
 			} catch (cause) {
 				if (!cancelled)
@@ -83,10 +106,31 @@ export default function GpaTranscriptDialog({
 		};
 	}, [transcript, attempt]);
 
-	const saveImage = () => {
-		if (!imageUrl) return;
+	const saveImage = async () => {
+		if (!imageUrl || !imageBlob || savingRef.current) return;
+		setError("");
+		if (isEmbeddedEnvironment()) {
+			if (!supportsHostCapability("imageDataSave")) {
+				setError(
+					"当前版本暂不支持保存成绩单图片，请更新向北 App 或在浏览器中打开保存",
+				);
+				return;
+			}
+			savingRef.current = true;
+			setSaving(true);
+			try {
+				const dataUrl = await blobToDataUrl(imageBlob);
+				const ok = await requestHostImageDataSave(dataUrl);
+				if (ok) track("gpa-share-save");
+			} catch {
+				setError(copy.saveError);
+			} finally {
+				savingRef.current = false;
+				setSaving(false);
+			}
+			return;
+		}
 		try {
-			setError("");
 			const link = document.createElement("a");
 			link.href = imageUrl;
 			link.download = copy.downloadName;
@@ -237,12 +281,12 @@ export default function GpaTranscriptDialog({
 						</div>
 						<Button
 							type="button"
-							disabled={!imageUrl}
-							onClick={saveImage}
+							disabled={!imageUrl || saving}
+							onClick={() => void saveImage()}
 							className="h-11 shrink-0 rounded-xl px-6 text-xs"
 						>
 							<FiDownload />
-							{copy.save}
+							{saving ? "保存中…" : copy.save}
 						</Button>
 					</div>
 				</div>

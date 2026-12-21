@@ -33,7 +33,7 @@ const sheetVariants = cva(
 				right:
 					"inset-y-0 right-0 h-full w-[min(340px,86vw)] rounded-l-2xl border-l border-border/70 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
 				bottom:
-					"inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-[680px] rounded-t-2xl border-t border-border/70 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+					"inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-[680px] rounded-t-2xl border-t border-border/70 pb-[env(safe-area-inset-bottom)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
 			},
 		},
 		defaultVariants: {

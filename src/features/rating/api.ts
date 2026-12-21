@@ -7,6 +7,7 @@ let preview: PreviewTransport | undefined;
 
 export const isPreview = () =>
 	import.meta.env.DEV &&
+	typeof location !== "undefined" &&
 	new URLSearchParams(location.search).get("preview") === "1";
 export { currentSession, requireSession };
 

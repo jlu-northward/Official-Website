@@ -16,6 +16,7 @@ const {
 	supportsAppPage,
 	navigate,
 	requestHostImageSave,
+	requestHostImageDataSave,
 	readHostAccessToken,
 	subscribeHostAuth,
 } = await server.ssrLoadModule("/src/lib/host-bridge/index.ts");
@@ -141,4 +142,32 @@ test("保存仅调用声明支持的宿主，并传入受信图片列表", async
 	]);
 	window.flutter_inappwebview.callHandler = () => new Promise(() => {});
 	assert.equal(await requestHostImageSave(["/community/a.jpg"], 10), false);
+});
+
+test("本地图片 Data URL 保存仅调用声明 imageDataSave 的宿主并校验格式", async () => {
+	const calls = [];
+	const pngDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+	globalThis.window = {
+		northwardCapabilities: {},
+		flutter_inappwebview: {
+			callHandler: async (...args) => {
+				calls.push(args);
+				return true;
+			},
+		},
+	};
+	assert.equal(await requestHostImageDataSave(pngDataUrl), false);
+	window.northwardCapabilities.imageDataSave = true;
+	assert.equal(
+		await requestHostImageDataSave("data:text/html;base64,PGI+eDwvYj4="),
+		false,
+	);
+	assert.equal(
+		await requestHostImageDataSave("https://northward.zone/a.png"),
+		false,
+	);
+	assert.equal(await requestHostImageDataSave(pngDataUrl), true);
+	assert.deepEqual(calls, [["saveWebImageData", pngDataUrl]]);
+	window.flutter_inappwebview.callHandler = () => new Promise(() => {});
+	assert.equal(await requestHostImageDataSave(pngDataUrl, 10), false);
 });

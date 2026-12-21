@@ -203,12 +203,22 @@ function CampusNavigation() {
 						沿用 App 工具箱里的熟悉入口，在浏览器也能轻松访问。
 					</p>
 				</div>
-				<div role="search" className="relative w-full shrink-0 sm:w-72">
+				<form
+					role="search"
+					className="relative w-full shrink-0 sm:w-72"
+					onSubmit={(event) => {
+						event.preventDefault();
+						(document.activeElement as HTMLElement | null)?.blur();
+					}}
+				>
 					<FiSearch
 						className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground"
 						aria-hidden="true"
 					/>
 					<Input
+						type="search"
+						enterKeyHint="search"
+						autoComplete="off"
 						aria-label="搜索校园网站"
 						placeholder="搜索网站、服务或关键词"
 						value={query}
@@ -217,6 +227,7 @@ function CampusNavigation() {
 					/>
 					{query && (
 						<Button
+							type="button"
 							size="icon"
 							variant="ghost"
 							className="absolute right-1 top-1 h-9 w-9 rounded-lg"
@@ -226,7 +237,7 @@ function CampusNavigation() {
 							<FiX className="h-4 w-4" />
 						</Button>
 					)}
-				</div>
+				</form>
 			</div>
 			<div className="flex min-w-0 flex-col gap-5 sm:gap-7 lg:flex-row lg:gap-9">
 				<aside className="min-w-0 lg:w-40 lg:shrink-0">

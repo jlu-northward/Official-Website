@@ -125,6 +125,11 @@
 	margin: 0;
 }
 
+.react-page-theme input[type="search"]::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+}
+
 .page-tools .tools-category-scroll {
 	scrollbar-width: none;
 }
