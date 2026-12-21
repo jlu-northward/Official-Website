@@ -19,7 +19,8 @@ import {
 	SheetTitle,
 } from "../../components/ui/sheet";
 import { cn } from "../../lib/utils";
-import { request } from "./api";
+import { readWebCache, writeWebCache } from "../web-cache";
+import { isPreview, request } from "./api";
 import { ratingCopy, ratingImages } from "./content";
 import {
 	navigate,
@@ -61,9 +62,66 @@ function FilterIndicator({
 	);
 }
 
+const RANK_PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_RANK_LIST_SNAPSHOTS = 12;
+
+interface RankPreviewCache {
+	records: Subject[];
+	total: number;
+}
+
+interface RankListSnapshot {
+	items: Subject[];
+	page: number;
+	pages: number;
+	total: number;
+}
+
+let overviewVisibleCount = 4;
+const rankListSnapshots = new Map<string, RankListSnapshot>();
+
+function saveRankListSnapshot(key: string, snapshot: RankListSnapshot) {
+	if (rankListSnapshots.has(key)) rankListSnapshots.delete(key);
+	rankListSnapshots.set(key, snapshot);
+	if (rankListSnapshots.size > MAX_RANK_LIST_SNAPSHOTS) {
+		const oldest = rankListSnapshots.keys().next().value;
+		if (oldest !== undefined) rankListSnapshots.delete(oldest);
+	}
+}
+
+export function clearRankViewMemoryCache() {
+	overviewVisibleCount = 4;
+	rankListSnapshots.clear();
+}
+
+function readRankPreviewCache(rankId: number): RankPreviewCache | null {
+	if (isPreview()) return null;
+	const cached = readWebCache<RankPreviewCache>(
+		`rating.preview.${rankId}`,
+		RANK_PREVIEW_TTL_MS,
+	);
+	if (
+		!cached ||
+		!Array.isArray(cached.records) ||
+		typeof cached.total !== "number"
+	)
+		return null;
+	return cached;
+}
+
 function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
-	const [items, setItems] = useState<Subject[] | null>(null);
-	const [total, setTotal] = useState<number | null>(null);
+	const initialCache = useRef<RankPreviewCache | null | undefined>(undefined);
+	if (initialCache.current === undefined) {
+		initialCache.current = readRankPreviewCache(rank.id);
+	}
+	const [items, setItems] = useState<Subject[] | null>(
+		() => initialCache.current?.records ?? null,
+	);
+	const itemsRef = useRef(items);
+	itemsRef.current = items;
+	const [total, setTotal] = useState<number | null>(
+		() => initialCache.current?.total ?? null,
+	);
 	const [error, setError] = useState("");
 	const [retry, setRetry] = useState(0);
 	const [failedCover, setFailedCover] = useState("");
@@ -72,6 +130,7 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 
 	useEffect(() => {
 		let active = true;
+		const previewMode = isPreview();
 		setError("");
 		request<Page<Subject>>(`rate/subjects/${rank.id}`, {
 			page: 1,
@@ -82,10 +141,16 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 				if (active) {
 					setItems(data.records);
 					setTotal(data.total);
+					if (!previewMode) {
+						writeWebCache(`rating.preview.${rank.id}`, {
+							records: data.records,
+							total: data.total,
+						});
+					}
 				}
 			})
 			.catch((e) => {
-				if (active) setError(e.message);
+				if (active && itemsRef.current === null) setError(e.message);
 			});
 		return () => {
 			active = false;
@@ -198,10 +263,17 @@ export function Overview({
 	ranks: Rank[];
 	campuses: string[];
 }) {
-	const [visible, setVisible] = useState(4);
+	const [visible, setVisible] = useState(() =>
+		Math.max(4, Math.min(overviewVisibleCount, Math.max(4, ranks.length))),
+	);
 	const [directoryOpen, setDirectoryOpen] = useState(false);
 	const load = useCallback(
-		() => setVisible((value) => Math.min(value + 4, ranks.length)),
+		() =>
+			setVisible((value) => {
+				const next = Math.min(value + 4, ranks.length);
+				overviewVisibleCount = Math.max(overviewVisibleCount, next);
+				return next;
+			}),
 		[ranks.length],
 	);
 	const sentinel = useInfiniteLoad(load, visible < ranks.length);
@@ -347,18 +419,6 @@ export function RankView({
 	const [search, setSearch] = useState(keyword);
 	const searchInput = useRef<HTMLInputElement>(null);
 	const filterScope = useId();
-	const [items, setItems] = useState<Subject[]>([]);
-	const [page, setPage] = useState(0);
-	const [pages, setPages] = useState(1);
-	const [total, setTotal] = useState(0);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState("");
-	const [failedCover, setFailedCover] = useState("");
-	const cover = safeImage(rank.coverUrl);
-	const hasCover = Boolean(cover && cover !== failedCover);
-	const campusTabs = useRef<HTMLDivElement>(null);
-	const busy = useRef(false);
-	const version = useRef(0);
 	const filters: Params = {
 		sortType: Number(sort),
 		...(campus !== "" ? { campusCode: Number(campus) } : {}),
@@ -367,14 +427,36 @@ export function RankView({
 		...(month ? { month: Number(month) } : {}),
 	};
 	const filterKey = JSON.stringify(filters);
+	const snapshotKey = `${rank.id}:${filterKey}`;
+	const initialSnapshot = isPreview()
+		? undefined
+		: rankListSnapshots.get(snapshotKey);
+	const [items, setItems] = useState<Subject[]>(
+		() => initialSnapshot?.items ?? [],
+	);
+	const [page, setPage] = useState(() => initialSnapshot?.page ?? 0);
+	const itemsRef = useRef(items);
+	const pageRef = useRef(page);
+	const [pages, setPages] = useState(() => initialSnapshot?.pages ?? 1);
+	const [total, setTotal] = useState(() => initialSnapshot?.total ?? 0);
+	const [loading, setLoading] = useState(() => !initialSnapshot);
+	const [error, setError] = useState("");
+	const [failedCover, setFailedCover] = useState("");
+	const cover = safeImage(rank.coverUrl);
+	const hasCover = Boolean(cover && cover !== failedCover);
+	const campusTabs = useRef<HTMLDivElement>(null);
+	const busy = useRef(false);
+	const version = useRef(0);
 
 	const load = useCallback(
-		async (next: number, reset = false) => {
+		async (next: number, reset = false, silent = false) => {
 			if (busy.current && !reset) return;
 			const generation = version.current;
 			busy.current = true;
-			setLoading(true);
-			setError("");
+			if (!silent) {
+				setLoading(true);
+				setError("");
+			}
 			try {
 				const data = await request<Page<Subject>>(`rate/subjects/${rank.id}`, {
 					...JSON.parse(filterKey),
@@ -382,45 +464,87 @@ export function RankView({
 					size: 20,
 				});
 				if (generation !== version.current) return;
-				setItems((previous) =>
-					reset
+				const previousItems = itemsRef.current;
+				const previousPage = pageRef.current;
+				let nextItems: Subject[];
+				if (reset && silent && previousItems.length > data.records.length) {
+					const freshIds = new Set(data.records.map((item) => item.id));
+					nextItems = [
+						...data.records,
+						...previousItems.filter((old) => !freshIds.has(old.id)),
+					];
+				} else {
+					nextItems = reset
 						? data.records
 						: [
-								...previous,
+								...previousItems,
 								...data.records.filter(
-									(item) => !previous.some((old) => old.id === item.id),
+									(item) => !previousItems.some((old) => old.id === item.id),
 								),
-							],
-				);
-				setPage(data.current);
+							];
+				}
+				const nextPage =
+					reset && silent && previousPage > data.current
+						? previousPage
+						: data.current;
+				itemsRef.current = nextItems;
+				pageRef.current = nextPage;
+				setItems(nextItems);
+				setPage(nextPage);
 				setPages(data.pages);
 				setTotal(data.total);
+				if (!isPreview()) {
+					saveRankListSnapshot(snapshotKey, {
+						items: nextItems,
+						page: nextPage,
+						pages: data.pages,
+						total: data.total,
+					});
+				}
 			} catch (e) {
-				if (generation === version.current) {
+				if (generation === version.current && !silent) {
 					setError((e as Error).message);
-					if (reset) setItems([]);
+					if (reset) {
+						itemsRef.current = [];
+						setItems([]);
+					}
 				}
 			} finally {
 				if (generation === version.current) {
 					busy.current = false;
-					setLoading(false);
+					if (!silent) setLoading(false);
 				}
 			}
 		},
-		[rank.id, filterKey],
+		[rank.id, filterKey, snapshotKey],
 	);
 
 	useEffect(() => {
 		version.current++;
 		busy.current = false;
-		setPage(0);
-		setPages(1);
 		setSearch(keyword);
-		void load(1, true);
+		const cached = isPreview() ? undefined : rankListSnapshots.get(snapshotKey);
+		if (cached) {
+			itemsRef.current = cached.items;
+			pageRef.current = cached.page;
+			setItems(cached.items);
+			setPage(cached.page);
+			setPages(cached.pages);
+			setTotal(cached.total);
+			setLoading(false);
+			setError("");
+			void load(1, true, true);
+		} else {
+			itemsRef.current = [];
+			pageRef.current = 0;
+			setPage(0);
+			setPages(1);
+			void load(1, true, false);
+		}
 		return () => {
 			version.current++;
 		};
-	}, [load]);
+	}, [load, snapshotKey]);
 
 	const loadMore = useCallback(() => {
 		if (page < pages) void load(page + 1);
@@ -531,6 +655,7 @@ export function RankView({
 						className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/70 bg-card pl-3 pr-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20"
 						onSubmit={(event) => {
 							event.preventDefault();
+							searchInput.current?.blur();
 							update({ keyword: search.trim() });
 						}}
 					>
@@ -540,13 +665,15 @@ export function RankView({
 						/>
 						<input
 							ref={searchInput}
+							type="search"
 							aria-label="搜索评分对象"
 							placeholder={ratingCopy.searchPlaceholder}
 							enterKeyHint="search"
+							autoComplete="off"
 							maxLength={60}
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
-							className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+							className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
 						/>
 						{search && (
 							<button

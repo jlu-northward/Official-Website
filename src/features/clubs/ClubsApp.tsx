@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
 	FiAlertCircle,
@@ -43,8 +43,34 @@ import {
 } from "../../lib/host-bridge";
 import { cn } from "../../lib/utils";
 import UserProfileLink from "../user-profile";
+import { readWebCache, removeWebCache, writeWebCache } from "../web-cache";
 import { connect, isPreview, request, upload } from "./api";
 import type { Club, ClubPage } from "./types";
+
+const CLUBS_LIST_CACHE_KEY = "clubs.list.page1";
+const CLUBS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface ClubsListCache {
+	records: Club[];
+	total: number;
+	pages: number;
+}
+
+function readClubsCache(): ClubsListCache | null {
+	if (isPreview()) return null;
+	const cached = readWebCache<ClubsListCache>(
+		CLUBS_LIST_CACHE_KEY,
+		CLUBS_CACHE_TTL_MS,
+	);
+	if (
+		!cached ||
+		!Array.isArray(cached.records) ||
+		typeof cached.total !== "number" ||
+		typeof cached.pages !== "number"
+	)
+		return null;
+	return cached;
+}
 
 type ClubsView = "list" | "detail" | "create" | "edit";
 type ClubSort = "default" | "members" | "newest";
@@ -192,7 +218,7 @@ function ClubForm({ club, onDone }: { club?: Club; onDone: () => void }) {
 	const [form, setForm] = useState({
 		name: club?.name ?? "",
 		description: club?.description ?? "",
-		memberCount: club?.memberCount ?? 50,
+		memberCount: String(club?.memberCount ?? 50),
 		logoUrl: club?.logoUrl ?? null,
 		profileBackgroundUrl: club?.profileBackgroundUrl ?? null,
 	});
@@ -260,12 +286,22 @@ function ClubForm({ club, onDone }: { club?: Club; onDone: () => void }) {
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		if (busy || uploadingScene) return;
+		const memberCount = Number(form.memberCount);
+		if (
+			!form.memberCount.trim() ||
+			!Number.isInteger(memberCount) ||
+			memberCount < 1 ||
+			memberCount > 9999
+		) {
+			setFormError("成员规模请填写 1 到 9999 之间的整数");
+			return;
+		}
 		setFormError("");
 		setBusy(true);
 		try {
 			await request(
 				"clubs",
-				{ ...(club ? { clubId: club.clubId } : {}), ...form },
+				{ ...(club ? { clubId: club.clubId } : {}), ...form, memberCount },
 				club ? "PUT" : "POST",
 			);
 			onDone();
@@ -311,6 +347,8 @@ function ClubForm({ club, onDone }: { club?: Club; onDone: () => void }) {
 							required
 							minLength={2}
 							maxLength={50}
+							enterKeyHint="next"
+							autoComplete="off"
 							placeholder="输入社团全称（2-50字）"
 							className="h-11 rounded-lg border-border/80 bg-card shadow-none"
 							value={form.name}
@@ -328,12 +366,21 @@ function ClubForm({ club, onDone }: { club?: Club; onDone: () => void }) {
 						<Input
 							id="club-member-count"
 							required
-							type="number"
-							min={1}
-							max={9999}
+							type="text"
+							inputMode="numeric"
+							pattern="[0-9]*"
+							enterKeyHint="next"
+							autoComplete="off"
+							maxLength={4}
+							placeholder="1-9999"
 							className="h-11 rounded-lg border-border/80 bg-card tabular-nums shadow-none"
 							value={form.memberCount}
-							onChange={(e) => patch("memberCount", Number(e.target.value))}
+							onChange={(e) =>
+								patch(
+									"memberCount",
+									e.target.value.replace(/\D/g, "").slice(0, 4),
+								)
+							}
 						/>
 					</div>
 				</section>
@@ -466,7 +513,13 @@ function ClubForm({ club, onDone }: { club?: Club; onDone: () => void }) {
 	);
 }
 
+const useIsomorphicLayoutEffect =
+	typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
 function ClubsAppContent() {
+	const scrollPositions = useRef(new Map<number, number>());
+	const currentDepthRef = useRef(0);
+	const pendingScrollRef = useRef<number | null>(null);
 	const [directoryOpen, setDirectoryOpen] = useState(false);
 	const [directorySearch, setDirectorySearch] = useState("");
 	const [searchQuery, setSearchQuery] = useState("");
@@ -476,17 +529,28 @@ function ClubsAppContent() {
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 	const detailRequest = useRef(false);
-	const [clubs, setClubs] = useState<Club[]>([]);
+	const initialCache = useRef<ClubsListCache | null | undefined>(undefined);
+	if (initialCache.current === undefined) {
+		initialCache.current = readClubsCache();
+	}
+	const [clubs, setClubs] = useState<Club[]>(
+		() => initialCache.current?.records ?? [],
+	);
+	const clubsRef = useRef(clubs);
+	clubsRef.current = clubs;
 	const [selected, setSelected] = useState<Club | null>(null);
 	const [editing, setEditing] = useState<Club>();
 	const [currentUid, setCurrentUid] = useState<number | null>(null);
 	const [error, setError] = useState("");
 	const [retry, setRetry] = useState(0);
-	const [page, setPage] = useState(0);
-	const [pages, setPages] = useState(1);
-	const [total, setTotal] = useState(0);
-	const [hasLoaded, setHasLoaded] = useState(false);
-	const [loading, setLoading] = useState(true);
+	const [page, setPage] = useState(() => (initialCache.current ? 1 : 0));
+	const [pages, setPages] = useState(() => initialCache.current?.pages ?? 1);
+	const [total, setTotal] = useState(() => initialCache.current?.total ?? 0);
+	const [hasLoaded, setHasLoaded] = useState(() =>
+		Boolean(initialCache.current),
+	);
+	const [loading, setLoading] = useState(() => !initialCache.current);
+	const pendingReload = useRef(false);
 	const [view, setView] = useState<ClubsView>(() => {
 		const route = window.location.hash;
 		return /^#clubs-detail\/[1-9]\d*$/.test(route) ? "detail" : "list";
@@ -604,6 +668,13 @@ function ClubsAppContent() {
 			setPages(result.pages);
 			setTotal(result.total);
 			setError("");
+			if (reset && next === 1 && !isPreview()) {
+				writeWebCache(CLUBS_LIST_CACHE_KEY, {
+					records: result.records,
+					total: result.total,
+					pages: result.pages,
+				});
+			}
 		} catch (e) {
 			if (generation === listGeneration.current)
 				setError(
@@ -624,21 +695,56 @@ function ClubsAppContent() {
 
 	useEffect(() => {
 		let active = true;
+		const previousRestoration = window.history.scrollRestoration;
+		if ("scrollRestoration" in window.history) {
+			window.history.scrollRestoration = "manual";
+		}
+		const initialDepth = Number(window.history.state?.clubsDepth) || 0;
+		currentDepthRef.current = initialDepth;
+		if (window.history.state?.clubsDepth == null) {
+			window.history.replaceState(
+				{ ...window.history.state, clubsView: view, clubsDepth: initialDepth },
+				"",
+			);
+		}
+		const onScroll = () => {
+			if (pendingScrollRef.current === null) {
+				scrollPositions.current.set(currentDepthRef.current, window.scrollY);
+			}
+		};
 		const onPopState = (event: PopStateEvent) => {
 			const next = (event.state?.clubsView as ClubsView | undefined) || "list";
+			const nextDepth = Number(event.state?.clubsDepth) || 0;
+			currentDepthRef.current = nextDepth;
+			const shouldReload = next === "list" && pendingReload.current;
+			pendingScrollRef.current = shouldReload
+				? 0
+				: (scrollPositions.current.get(nextDepth) ?? 0);
 			setView(next);
 			if (next === "list") {
 				setSelected(null);
 				setEditing(undefined);
+				if (shouldReload) {
+					pendingReload.current = false;
+					void load(1, true);
+				}
+			} else if (next === "detail" && typeof event.state?.clubId === "number") {
+				const matched = clubsRef.current.find(
+					(item) => item.clubId === event.state.clubId,
+				);
+				if (matched) setSelected(matched);
 			}
 		};
+		window.addEventListener("scroll", onScroll, { passive: true });
 		window.addEventListener("popstate", onPopState);
 		const initialize = () => {
 			const generation = ++listGeneration.current;
 			setCurrentUid(null);
-			setTotal(0);
-			setHasLoaded(false);
-			setLoading(true);
+			if (!clubsRef.current.length) {
+				setTotal(0);
+				setHasLoaded(false);
+				setLoading(true);
+			}
 			void connect()
 				.then((session) => {
 					if (active && generation === listGeneration.current) {
@@ -653,10 +759,21 @@ function ClubsAppContent() {
 		initialize();
 		return () => {
 			active = false;
+			window.removeEventListener("scroll", onScroll);
 			window.removeEventListener("popstate", onPopState);
+			if ("scrollRestoration" in window.history && previousRestoration) {
+				window.history.scrollRestoration = previousRestoration;
+			}
 			stopAuth();
 		};
 	}, [retry]);
+
+	useIsomorphicLayoutEffect(() => {
+		if (pendingScrollRef.current === null) return;
+		const target = pendingScrollRef.current;
+		pendingScrollRef.current = null;
+		window.scrollTo({ top: target, behavior: "instant" });
+	}, [view, selected?.clubId]);
 
 	const refreshDetail = async () => {
 		if (!selected || detailRequest.current) return;
@@ -679,23 +796,31 @@ function ClubsAppContent() {
 	};
 
 	const enterView = (next: ClubsView, club?: Club) => {
+		const currentDepth = Number(window.history.state?.clubsDepth) || 0;
+		scrollPositions.current.set(currentDepth, window.scrollY);
+		const nextDepth = currentDepth + 1;
+		currentDepthRef.current = nextDepth;
+		pendingScrollRef.current = 0;
+		window.history.pushState(
+			{
+				clubsView: next,
+				clubId: club?.clubId || selected?.clubId,
+				clubsDepth: nextDepth,
+			},
+			"",
+			`#clubs-${next}${club?.clubId || selected?.clubId ? `/${club?.clubId || selected?.clubId}` : ""}`,
+		);
 		if (club) setSelected(club);
 		setError("");
 		setDirectoryOpen(false);
 		setView(next);
-		window.scrollTo({ top: 0, behavior: "instant" });
-		window.history.pushState(
-			{ clubsView: next, clubId: club?.clubId || selected?.clubId },
-			"",
-			`#clubs-${next}${club?.clubId || selected?.clubId ? `/${club?.clubId || selected?.clubId}` : ""}`,
-		);
 	};
 
 	const leaveView = () => {
 		if (view === "list") return;
-		if (!window.history.state?.clubsView) {
+		if (!(Number(window.history.state?.clubsDepth) > 0)) {
 			window.history.replaceState(
-				null,
+				{ clubsView: "list", clubsDepth: 0 },
 				"",
 				window.location.pathname + window.location.search,
 			);
@@ -707,12 +832,19 @@ function ClubsAppContent() {
 	};
 
 	const refresh = () => {
+		removeWebCache(CLUBS_LIST_CACHE_KEY);
+		setDeleteDialogOpen(false);
+		const depth = Number(window.history.state?.clubsDepth) || 0;
+		if (depth > 0) {
+			pendingReload.current = true;
+			window.history.go(-depth);
+			return;
+		}
 		setSelected(null);
 		setEditing(undefined);
-		setDeleteDialogOpen(false);
 		setView("list");
 		window.history.replaceState(
-			null,
+			{ clubsView: "list", clubsDepth: 0 },
 			"",
 			window.location.pathname + window.location.search,
 		);
@@ -979,13 +1111,23 @@ function ClubsAppContent() {
 						</SheetDescription>
 					</SheetHeader>
 					<div className="border-b border-border/60 px-4 py-3">
-						<div className="relative">
+						<form
+							className="relative"
+							onSubmit={(e) => {
+								e.preventDefault();
+								(document.activeElement as HTMLElement | null)?.blur();
+							}}
+						>
 							<FiSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 							<Input
+								type="search"
+								enterKeyHint="search"
+								autoComplete="off"
+								aria-label="快速查找社团"
 								value={directorySearch}
 								onChange={(e) => setDirectorySearch(e.target.value)}
 								placeholder="快速查找社团…"
-								className="h-9 rounded-lg border-transparent bg-muted/60 pl-9 pr-8 text-sm shadow-none focus-visible:border-border focus-visible:bg-card"
+								className="h-9 rounded-lg border-transparent bg-muted/60 pl-9 pr-8 text-base shadow-none focus-visible:border-border focus-visible:bg-card sm:text-sm"
 							/>
 							{directorySearch && (
 								<button
@@ -997,7 +1139,7 @@ function ClubsAppContent() {
 									<FiX className="h-3.5 w-3.5" />
 								</button>
 							)}
-						</div>
+						</form>
 					</div>
 					<nav
 						className="flex-1 overflow-y-auto px-2 py-2 pb-[calc(1rem+env(safe-area-inset-bottom))]"
@@ -1090,18 +1232,27 @@ function ClubsAppContent() {
 
 				{/* Compact Search + Hairline Sort Tabs */}
 				<div className="space-y-3">
-					<div className="relative">
+					<form
+						role="search"
+						className="relative"
+						onSubmit={(e) => {
+							e.preventDefault();
+							(document.activeElement as HTMLElement | null)?.blur();
+						}}
+					>
 						<FiSearch
 							aria-hidden="true"
 							className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
 						/>
 						<Input
 							type="search"
+							enterKeyHint="search"
+							autoComplete="off"
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
 							placeholder="搜索社团名称、简介或社长…"
 							aria-label="搜索社团"
-							className="h-10 rounded-lg border-border/65 bg-card pl-9 pr-8 text-sm shadow-none focus-visible:border-primary/60 focus-visible:ring-0"
+							className="h-10 rounded-lg border-border/65 bg-card pl-9 pr-8 text-base shadow-none focus-visible:border-primary/60 focus-visible:ring-0 sm:text-sm"
 						/>
 						{searchQuery && (
 							<button
@@ -1113,7 +1264,7 @@ function ClubsAppContent() {
 								<FiX className="h-3 w-3" />
 							</button>
 						)}
-					</div>
+					</form>
 
 					<div
 						className="flex items-center gap-5 border-b border-border/65"

@@ -144,6 +144,9 @@ export default function CourseAuditingFinder({ active }: { active: boolean }) {
 						</label>
 						<Input
 							id="auditing-course-name"
+							type="search"
+							enterKeyHint="search"
+							autoComplete="off"
 							maxLength={100}
 							className="mt-2 h-11 rounded-xl text-base sm:text-sm"
 							placeholder="例如：高等数学"
@@ -163,6 +166,9 @@ export default function CourseAuditingFinder({ active }: { active: boolean }) {
 						</label>
 						<Input
 							id="auditing-teacher-name"
+							type="search"
+							enterKeyHint="search"
+							autoComplete="off"
 							maxLength={100}
 							className="mt-2 h-11 rounded-xl text-base sm:text-sm"
 							placeholder="输入教师姓名，可单独搜索"

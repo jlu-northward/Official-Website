@@ -586,6 +586,8 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 													</span>
 													<Input
 														id={`name-${course.id}`}
+														enterKeyHint="next"
+														autoComplete="off"
 														value={course.name}
 														maxLength={100}
 														onChange={(event) =>
@@ -636,6 +638,8 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 											<div className="ml-6 flex min-w-0 items-center">
 												<Input
 													aria-label={`第 ${index + 1} 门${importCopy.termLabel}`}
+													enterKeyHint="next"
+													autoComplete="off"
 													value={course.term ?? ""}
 													maxLength={100}
 													onChange={(event) =>
@@ -658,6 +662,7 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 											<Input
 												id={`score-${course.id}`}
 												inputMode={reason ? "text" : "decimal"}
+												enterKeyHint="next"
 												readOnly={Boolean(reason)}
 												value={
 													course.score || (reason ? importCopy.noScore : "")
@@ -703,6 +708,7 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 											<Input
 												id={`credits-${course.id}`}
 												inputMode="decimal"
+												enterKeyHint="done"
 												value={course.credits}
 												maxLength={20}
 												aria-invalid={creditError}
@@ -881,7 +887,7 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 						>
 							<output
 								aria-label="加权平均绩点结果"
-							className="font-mono text-[42px] font-light tracking-[-0.07em] text-[var(--nw-feature-highlight)] sm:text-[46px]"
+								className="font-mono text-[42px] font-light tracking-[-0.07em] text-[var(--nw-feature-highlight)] sm:text-[46px]"
 							>
 								{result.gpa === null ? "—.—————" : result.gpa.toFixed(5)}
 							</output>
@@ -969,7 +975,7 @@ export default function GpaCalculator({ active }: { active: boolean }) {
 						data-mobile-result
 						className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 pt-2 shadow-[0_-4px_24px_-12px_hsl(var(--foreground)/0.15)] backdrop-blur-xl lg:hidden"
 						style={{
-							paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+							paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
 						}}
 					>
 						<div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
