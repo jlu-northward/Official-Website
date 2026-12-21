@@ -5,7 +5,16 @@ interface CacheEnvelope<T> {
 	data: T;
 }
 
-export function readWebCache<T>(key: string, maxAgeMs: number): T | null {
+export interface CacheEntry<T> {
+	savedAt: number;
+	ageMs: number;
+	data: T;
+}
+
+export function readWebCacheEntry<T>(
+	key: string,
+	maxAgeMs: number,
+): CacheEntry<T> | null {
 	if (typeof window === "undefined") return null;
 	try {
 		const raw = window.localStorage.getItem(CACHE_PREFIX + key);
@@ -15,15 +24,23 @@ export function readWebCache<T>(key: string, maxAgeMs: number): T | null {
 			window.localStorage.removeItem(CACHE_PREFIX + key);
 			return null;
 		}
-		const age = Date.now() - parsed.savedAt;
-		if (age < -60_000 || age > maxAgeMs) {
+		const ageMs = Date.now() - parsed.savedAt;
+		if (ageMs < -60_000 || ageMs > maxAgeMs) {
 			window.localStorage.removeItem(CACHE_PREFIX + key);
 			return null;
 		}
-		return parsed.data as T;
+		return {
+			savedAt: parsed.savedAt,
+			ageMs: Math.max(0, ageMs),
+			data: parsed.data as T,
+		};
 	} catch {
 		return null;
 	}
+}
+
+export function readWebCache<T>(key: string, maxAgeMs: number): T | null {
+	return readWebCacheEntry<T>(key, maxAgeMs)?.data ?? null;
 }
 
 export function writeWebCache<T>(key: string, data: T): void {

@@ -197,3 +197,154 @@ test("上传兼容 image/jpg 与空 MIME，并在 OSS 报错时透出错误码",
 		["image/jpeg", "image/png"],
 	);
 });
+
+test("评分 GET 请求在新鲜窗口内复用缓存、合并并发并在变更后自动失效", async () => {
+	api.clearRatingRequestCache();
+	let calls = 0;
+	let releaseFirst;
+	const firstGate = new Promise((resolve) => {
+		releaseFirst = resolve;
+	});
+	globalThis.fetch = async (url, options) => {
+		calls++;
+		const href = String(url);
+		if (options.method === "GET" && href.includes("/api/rate/subjects/1")) {
+			await firstGate;
+			return {
+				ok: true,
+				json: async () => ({
+					success: true,
+					data: { records: [{ id: 10 }], total: 1, current: 1, pages: 1 },
+				}),
+			};
+		}
+		if (options.method === "GET" && href.includes("/api/rate/subject/10")) {
+			return {
+				ok: true,
+				json: async () => ({
+					success: true,
+					data: { id: 10, title: "一食堂", avgScore: 8.5 },
+				}),
+			};
+		}
+		if (options.method === "GET" && href.includes("/api/rate/comments/10")) {
+			return {
+				ok: true,
+				json: async () => ({
+					success: true,
+					data: { items: [], nextCursor: null, hasMore: false, totalCommentCount: 0 },
+				}),
+			};
+		}
+		return {
+			ok: true,
+			json: async () => ({ success: true, data: { liked: true, likeCount: 1 } }),
+		};
+	};
+
+	// 并发相同 GET 合并为 1 次请求
+	const p1 = api.request("rate/subjects/1", { page: 1, size: 3, sortType: 0 });
+	const p2 = api.request("rate/subjects/1", { sortType: 0, size: 3, page: 1 });
+	releaseFirst();
+	const [r1, r2] = await Promise.all([p1, p2]);
+	assert.deepEqual(r1, r2);
+	assert.equal(calls, 1);
+
+	// 命中新鲜缓存不重复发请求
+	await api.request("rate/subjects/1", { page: 1, size: 3, sortType: 0 });
+	assert.equal(calls, 1);
+
+	// 详情与评论各自缓存
+	await api.request("rate/subject/10");
+	await api.request("rate/comments/10", { size: 20, sortBy: "likeCount" });
+	assert.equal(calls, 3);
+	assert.equal(api.peekRatingCache("rate/subject/10")?.title, "一食堂");
+	await api.request("rate/subject/10");
+	await api.request("rate/comments/10", { size: 20, sortBy: "likeCount" });
+	assert.equal(calls, 3);
+
+	// 点赞只失效评论缓存，不误伤榜单与对象详情缓存，也不触发榜单 epoch 失效
+	const epochBeforeLike = api.getRatingDataEpoch();
+	await api.request("rate/comments/1/100/like", {}, "POST");
+	assert.equal(api.getRatingDataEpoch(), epochBeforeLike);
+	assert.equal(calls, 4);
+	await api.request("rate/subject/10");
+	await api.request("rate/subjects/1", { page: 1, size: 3, sortType: 0 });
+	assert.equal(calls, 4);
+	await api.request("rate/comments/10", { size: 20, sortBy: "likeCount" });
+	assert.equal(calls, 5);
+
+	// 提交评分同时失效对象详情、评论与榜单列表缓存并递增 epoch
+	await api.request("rate/submit", { subjectId: 10, score: 8, content: "好" }, "POST");
+	assert.ok(api.getRatingDataEpoch() > epochBeforeLike);
+	assert.equal(calls, 6);
+	assert.equal(api.peekRatingCache("rate/subject/10"), null);
+	await api.request("rate/subject/10");
+	await api.request("rate/subjects/1", { page: 1, size: 3, sortType: 0 });
+	assert.equal(calls, 8);
+
+	// force=true 强制跳过缓存
+	await api.request("rate/subject/10", {}, "GET", 10000, true);
+	assert.equal(calls, 9);
+});
+
+test("变更完成后不复用变更前尚未结束的在途 GET 请求", async () => {
+	api.clearRatingRequestCache();
+	let commentGets = 0;
+	let releaseStale;
+	const staleGate = new Promise((resolve) => {
+		releaseStale = resolve;
+	});
+	globalThis.fetch = async (url, options) => {
+		const href = String(url);
+		if (options.method === "GET" && href.includes("/api/rate/comments/10")) {
+			const seq = ++commentGets;
+			if (seq === 1) await staleGate;
+			return {
+				ok: true,
+				json: async () => ({
+					success: true,
+					data: {
+						items: [{ rateId: seq }],
+						nextCursor: null,
+						hasMore: false,
+						totalCommentCount: seq,
+					},
+				}),
+			};
+		}
+		return {
+			ok: true,
+			json: async () => ({ success: true, data: { ok: true } }),
+		};
+	};
+
+	// 变更前发起的 GET 尚未返回
+	const staleRequest = api.request("rate/comments/10", {
+		size: 20,
+		sortBy: "likeCount",
+	});
+	// 期间提交新评价，应立刻驱逐在途旧请求，避免后续刷新搭车拿到旧数据
+	await api.request(
+		"rate/submit",
+		{ subjectId: 10, score: 10, content: "新评价" },
+		"POST",
+	);
+	const freshResult = await api.request("rate/comments/10", {
+		size: 20,
+		sortBy: "likeCount",
+	});
+	assert.equal(commentGets, 2);
+	assert.equal(freshResult.totalCommentCount, 2);
+
+	// 即使旧请求随后才返回，也不能覆盖新缓存
+	releaseStale();
+	await staleRequest;
+	assert.equal(
+		api.peekRatingCache("rate/comments/10", {
+			size: 20,
+			sortBy: "likeCount",
+		})?.totalCommentCount,
+		2,
+	);
+});

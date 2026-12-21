@@ -1,9 +1,11 @@
 import {
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 	type CSSProperties,
 	type ReactNode,
+	type RefObject,
 } from "react";
 import { FiImage, FiMapPin, FiX } from "react-icons/fi";
 import ErrorMessage from "../../components/ui/RequestError";
@@ -207,6 +209,9 @@ export function LocationLine({
 	) : null;
 }
 
+const useIsomorphicLayoutEffect =
+	typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
 export function Modal({
 	title,
 	children,
@@ -215,6 +220,9 @@ export function Modal({
 	className = "",
 	side = "bottom",
 	hideHeader = false,
+	dialogRef,
+	initialFocusRef,
+	fadeOnly = false,
 }: {
 	title: string;
 	children: ReactNode;
@@ -223,8 +231,12 @@ export function Modal({
 	className?: string;
 	side?: "bottom" | "right";
 	hideHeader?: boolean;
+	dialogRef?: RefObject<HTMLDialogElement | null>;
+	initialFocusRef?: RefObject<HTMLElement | null>;
+	fadeOnly?: boolean;
 }) {
-	const ref = useRef<HTMLDialogElement>(null);
+	const internalRef = useRef<HTMLDialogElement>(null);
+	const ref = dialogRef ?? internalRef;
 	const closing = useRef(false);
 	async function close() {
 		if (busy || closing.current) return;
@@ -232,26 +244,52 @@ export function Modal({
 		const dialog = ref.current;
 		if (
 			dialog &&
+			document.activeElement instanceof HTMLElement &&
+			dialog.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+		if (
+			dialog &&
 			!window.matchMedia("(prefers-reduced-motion: reduce)").matches
 		) {
-			await dialog
-				.animate(
-					[
+			const keyframes = fadeOnly
+				? [{ opacity: 1 }, { opacity: 0 }]
+				: [
 						{ opacity: 1, transform: "translateY(0)" },
 						{
 							opacity: 0,
 							transform:
 								side === "right" ? "translateX(100%)" : "translateY(28px)",
 						},
-					],
-					{ duration: 180, easing: "ease-in", fill: "forwards" },
-				)
+					];
+			await dialog
+				.animate(keyframes, {
+					duration: fadeOnly ? 120 : 180,
+					easing: fadeOnly ? "ease-out" : "ease-in",
+					fill: "forwards",
+				})
 				.finished.catch(() => {});
 		}
 		onClose();
 	}
-	useEffect(() => {
-		ref.current?.showModal();
+	useIsomorphicLayoutEffect(() => {
+		const dialog = ref.current;
+		if (dialog && !dialog.open) {
+			dialog.showModal();
+			dialog.scrollTop = 0;
+		}
+		const target = initialFocusRef?.current;
+		if (target) {
+			target.focus({ preventScroll: true });
+			if (
+				target instanceof HTMLTextAreaElement ||
+				target instanceof HTMLInputElement
+			) {
+				const end = target.value.length;
+				if (end > 0) target.setSelectionRange(end, end);
+			}
+		}
 		const old = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
 		return () => {
@@ -426,9 +464,14 @@ export function ImagesInput({
 				aria-label="添加图片"
 				title="添加图片"
 				disabled={busy || disabled}
+				onMouseDown={toolbar ? (event) => event.preventDefault() : undefined}
 				onClick={pick}
 			>
-				<FiImage className={toolbar ? "h-5 w-5" : "h-5 w-5 text-primary/80"} />
+				<FiImage
+					className={
+						toolbar ? "h-[21px] w-[21px]" : "h-5 w-5 text-primary/80"
+					}
+				/>
 				{!toolbar && (busy ? "上传中…" : "添加图片")}
 			</button>
 		) : null;
@@ -448,6 +491,7 @@ export function ImagesInput({
 								type="button"
 								aria-label={`删除图片 ${index + 1}`}
 								disabled={disabled || busy}
+								onMouseDown={(event) => event.preventDefault()}
 								onClick={() => onChange(images.filter((_, i) => i !== index))}
 								className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-transform active:scale-90"
 							>

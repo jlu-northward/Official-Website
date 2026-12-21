@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
 	FiChevronDown,
 	FiEdit3,
@@ -13,7 +14,7 @@ import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
 import { Comments, Composer, type ComposeTarget } from "./Comments";
-import { request } from "./api";
+import { peekRatingCache, request } from "./api";
 import { ratingCopy } from "./content";
 import { scoreText, type Rank, type Subject } from "./types";
 import { Cover, ErrorMessage, Loading, LocationLine, Stars } from "./ui";
@@ -29,11 +30,18 @@ export function SubjectView({
 	ranks: Rank[];
 	replyRoot?: number;
 }) {
-	const [subject, setSubject] = useState<Subject | null>(null);
+	const [subject, setSubject] = useState<Subject | null>(() =>
+		peekRatingCache<Subject>(`rate/subject/${id}`),
+	);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
 	const [revision, setRevision] = useState(0);
 	const [compose, setCompose] = useState<ComposeTarget | null>(null);
+	const openCompose = (target: ComposeTarget) => {
+		flushSync(() => {
+			setCompose(target);
+		});
+	};
 	const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 	const [descriptionOverflow, setDescriptionOverflow] = useState(false);
 	const descriptionRef = useRef<HTMLParagraphElement>(null);
@@ -231,7 +239,7 @@ export function SubjectView({
 														lit ? "text-amber-500" : "text-muted-foreground/45",
 													)}
 													onClick={() =>
-														setCompose(
+														openCompose(
 															subject.myComment
 																? {
 																		editing: {
@@ -407,7 +415,7 @@ export function SubjectView({
 					subjectId={id}
 					replyRoot={replyRoot}
 					revision={revision}
-					onCompose={setCompose}
+					onCompose={openCompose}
 					onMutated={refresh}
 					readOnly={readOnly}
 				/>
@@ -435,7 +443,7 @@ export function SubjectView({
 						type="button"
 						className="h-11 flex-1 rounded-xl text-[14px] font-semibold shadow-sm"
 						onClick={() =>
-							setCompose(
+							openCompose(
 								subject.myComment ? { editing: subject.myComment } : {},
 							)
 						}

@@ -145,8 +145,25 @@ test("编辑历史评价初始化保留奇数分、换行、匿名和原图片",
 	assert.equal(buildCommentBody(editFields()).score, legacyComment.score);
 	assert.match(html, /旧评价第一行\n第二行也要保留/);
 	assert.match(html, /legacy-photo\.jpg/);
-	assert.match(html, /type="checkbox"[^>]*checked/);
+	assert.match(html, /role="switch"[^>]*aria-checked="true"/);
+	assert.match(html, /class="rate-anon-glyph[^"]*"[^>]*data-active="true"/);
+	assert.match(html, /已匿名/);
+	assert.doesNotMatch(html, /type="checkbox"/);
 	assert.match(html, /保存修改/);
+});
+
+test("评分输入弹层的匿名开关采用 App 风格无边框按钮与斜线图标", () => {
+	const html = render(Composer, {
+		subjectId: 60,
+		target: { score: 8 },
+		onClose() {},
+		onSaved() {},
+	});
+	assert.match(html, /role="switch"[^>]*aria-checked="false"/);
+	assert.match(html, /class="rate-anon-glyph[^"]*"[^>]*data-active="false"/);
+	assert.match(html, /rate-anon-slash/);
+	assert.match(html, /未匿名/);
+	assert.doesNotMatch(html, /type="checkbox"/);
 });
 
 test("尊重评分隐私开关，匿名头像不泄露，实名回复不关联匿名评分", () => {
