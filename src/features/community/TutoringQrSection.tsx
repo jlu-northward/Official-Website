@@ -26,5 +26,11 @@ export function TutoringQrPreview() {
 }
 
 export default function TutoringQrSection() {
-	return <ImageSaveButton image={tutoringImage} variant="community" />;
+	return (
+		<ImageSaveButton
+			image={tutoringImage}
+			variant="community"
+			label="保存二维码到相册"
+		/>
+	);
 }

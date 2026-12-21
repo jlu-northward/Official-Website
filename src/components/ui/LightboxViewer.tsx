@@ -1,141 +1,18 @@
-import { useEffect, useState, type PointerEvent } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
-import { FiCopy, FiExternalLink, FiX, FiZoomIn, FiZoomOut } from "react-icons/fi";
-import Lightbox from "yet-another-react-lightbox";
-import Counter from "yet-another-react-lightbox/plugins/counter";
+import { useRef, useState, type PointerEvent } from "react";
+import {
+	FiChevronLeft,
+	FiChevronRight,
+	FiMinus,
+	FiMoreHorizontal,
+	FiPlus,
+	FiX,
+} from "react-icons/fi";
+import Lightbox, { type ZoomRef } from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
+import ImageActionSheet from "./ImageActionSheet";
 import type { PreviewImage } from "./ImagePreview";
 import ImageSaveButton from "./ImageSaveButton";
-import { qrWebUrl, scanPreviewImage } from "./image-qr";
-
-function ActionSheet({
-	image,
-	images,
-	onClose,
-}: {
-	image: PreviewImage;
-	images: PreviewImage[];
-	onClose: () => void;
-}) {
-	const [codes, setCodes] = useState<string[]>([]);
-	const [notice, setNotice] = useState("");
-	useEffect(() => {
-		const previousOverflow = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		const closeOnEscape = (event: KeyboardEvent) => {
-			if (event.key === "Escape") onClose();
-		};
-		document.addEventListener("keydown", closeOnEscape);
-		return () => {
-			document.body.style.overflow = previousOverflow;
-			document.removeEventListener("keydown", closeOnEscape);
-		};
-	}, [onClose]);
-	useEffect(() => {
-		let alive = true;
-		setCodes([]);
-		const controller = new AbortController();
-		const timer = window.setTimeout(() => {
-			void scanPreviewImage(image, controller.signal)
-				.then((value) => {
-					if (alive && value.length) setCodes(value);
-				})
-				.catch(() => {});
-		}, 280);
-		return () => {
-			alive = false;
-			controller.abort();
-			window.clearTimeout(timer);
-		};
-	}, [image]);
-	const useCode = async (code: string) => {
-		const url = qrWebUrl(code);
-		if (url) {
-			window.location.assign(url);
-			return;
-		}
-		try {
-			if (!navigator.clipboard?.writeText)
-				throw new Error("当前环境无法复制，请手动选择二维码内容");
-			await navigator.clipboard.writeText(code);
-			setNotice("二维码内容已复制");
-		} catch (error) {
-			setNotice(
-				error instanceof Error ? error.message : "复制失败，请手动选择内容",
-			);
-		}
-	};
-	return typeof document !== "undefined"
-		? createPortal(
-				<AnimatePresence>
-					<motion.div
-						className="image-preview-sheet"
-						role="dialog"
-						aria-modal="true"
-						aria-label="图片操作"
-						initial={{ opacity: 0 }}
-						animate={{ opacity: 1 }}
-						exit={{ opacity: 0 }}
-					>
-						<button
-							type="button"
-							className="image-preview-backdrop"
-							aria-label="关闭图片操作"
-							onPointerDown={(event) => {
-								event.preventDefault();
-								event.stopPropagation();
-								onClose();
-							}}
-							onClick={onClose}
-						/>
-						<motion.div
-							className="image-preview-sheet-panel"
-							initial={{ y: "100%" }}
-							animate={{ y: 0 }}
-							exit={{ y: "100%" }}
-							transition={{ type: "spring", damping: 30, stiffness: 340 }}
-							onClick={(event) => event.stopPropagation()}
-						>
-							<div className="image-preview-handle" />
-							<div className="image-preview-actions">
-								{codes.map((code) => (
-									<button
-										className="image-preview-qr"
-										key={code}
-										onClick={() => void useCode(code)}
-									>
-										{qrWebUrl(code) ? <FiExternalLink /> : <FiCopy />}
-										<span>
-											<strong>
-												{qrWebUrl(code) ? "打开二维码链接" : "复制二维码内容"}
-											</strong>
-											<small>{code}</small>
-										</span>
-									</button>
-								))}
-								<ImageSaveButton image={image} />
-								{images.length > 1 && (
-									<ImageSaveButton image={image} images={images} />
-								)}
-								<button
-									type="button"
-									className="image-preview-cancel"
-									onClick={onClose}
-								>
-									<FiX />
-									取消
-								</button>
-								{notice && <p role="status">{notice}</p>}
-							</div>
-						</motion.div>
-					</motion.div>
-				</AnimatePresence>,
-				document.body,
-			)
-		: null;
-}
 
 export default function LightboxViewer({
 	open,
@@ -143,7 +20,9 @@ export default function LightboxViewer({
 	index,
 	image,
 	images,
+	saveLabel,
 	onCloseViewer,
+	onOpenActions,
 	onCloseActions,
 	onViewIndex,
 	onSlidePointerDown,
@@ -156,7 +35,9 @@ export default function LightboxViewer({
 	index: number;
 	image: PreviewImage;
 	images: PreviewImage[];
+	saveLabel?: string;
 	onCloseViewer: () => void;
+	onOpenActions: () => void;
 	onCloseActions: () => void;
 	onViewIndex: (next: number) => void;
 	onSlidePointerDown: (event: PointerEvent) => void;
@@ -164,6 +45,13 @@ export default function LightboxViewer({
 	onSlidePointerMove: (event: PointerEvent) => void;
 	onSlideContextMenu: (event: React.MouseEvent) => void;
 }) {
+	const zoomRef = useRef<ZoomRef>(null);
+	const [zoomLevel, setZoomLevel] = useState(1);
+
+	const canZoomOut = zoomLevel > 1.01;
+	const maxZoom = zoomRef.current?.maxZoom ?? 3;
+	const canZoomIn = zoomLevel < maxZoom - 0.01;
+
 	return (
 		<>
 			<Lightbox
@@ -171,46 +59,112 @@ export default function LightboxViewer({
 				close={onCloseViewer}
 				index={index}
 				slides={images}
-				plugins={[Counter, Zoom]}
-				toolbar={{ buttons: ["close", "zoom"] }}
-				animation={{ fade: 250, swipe: 420 }}
-				zoom={{ maxZoomPixelRatio: 3 }}
-				counter={{ container: { style: { top: 20, bottom: "auto" } } }}
-				on={{ view: ({ index: next }) => onViewIndex(next) }}
-				controller={{ disableSwipeNavigation: images.length < 2 }}
+				plugins={[Zoom]}
+				toolbar={{ buttons: [] }}
+				animation={{ fade: 200, swipe: 320 }}
+				zoom={{
+					ref: zoomRef,
+					maxZoomPixelRatio: 3,
+					scrollToZoom: true,
+				}}
+				on={{
+					view: ({ index: next }) => {
+						onViewIndex(next);
+						setZoomLevel(1);
+					},
+					zoom: ({ zoom }) => setZoomLevel(zoom),
+				}}
+				controller={{
+					closeOnBackdropClick: true,
+					closeOnPullDown: true,
+					disableSwipeNavigation: images.length < 2,
+				}}
 				render={{
-					buttonZoom: (zoom: {
-						disabled: boolean;
-						zoom: number;
-						maxZoom: number;
-						minZoom: number;
-						zoomIn(): void;
-						zoomOut(): void;
-					}) => (
-						<span className="image-preview-zoom-controls">
-							<button
-								type="button"
-								className="yarl__button"
-								disabled={zoom.disabled || zoom.zoom >= zoom.maxZoom}
-								aria-label="放大"
-								onClick={() => zoom.zoomIn()}
-							>
-								<FiZoomIn />
-							</button>
-							<button
-								type="button"
-								className="yarl__button"
-								disabled={zoom.disabled || zoom.zoom <= zoom.minZoom}
-								aria-label="缩小"
-								onClick={() => zoom.zoomOut()}
-							>
-								<FiZoomOut />
-							</button>
-						</span>
-					),
+					buttonClose: () => null,
+					buttonZoom: () => null,
+					iconPrev: () => <FiChevronLeft className="h-5 w-5" />,
+					iconNext: () => <FiChevronRight className="h-5 w-5" />,
 					...(images.length < 2
 						? { buttonPrev: () => null, buttonNext: () => null }
 						: {}),
+					controls: () => (
+						<>
+							{/* 顶部悬浮操作栏：左上关闭、居中页码（多图）、右上更多 */}
+							<div className="image-viewer-topbar">
+								<button
+									type="button"
+									className="image-viewer-glass-btn"
+									aria-label="关闭预览"
+									onClick={onCloseViewer}
+								>
+									<FiX className="h-[19px] w-[19px]" aria-hidden="true" />
+								</button>
+
+								{images.length > 1 ? (
+									<div className="image-viewer-counter" aria-live="polite">
+										{index + 1} / {images.length}
+									</div>
+								) : (
+									<span />
+								)}
+
+								<button
+									type="button"
+									className="image-viewer-glass-btn"
+									aria-label="更多图片操作"
+									onClick={onOpenActions}
+								>
+									<FiMoreHorizontal
+										className="h-[19px] w-[19px]"
+										aria-hidden="true"
+									/>
+								</button>
+							</div>
+
+							{/* 底部悬浮操作坞：磨砂玻璃缩放胶囊 + 一键保存 */}
+							<div className="image-viewer-dock">
+								<div
+									className="image-viewer-zoom-pill"
+									role="group"
+									aria-label="图片缩放"
+								>
+									<button
+										type="button"
+										className="image-viewer-zoom-btn"
+										aria-label="缩小"
+										disabled={!canZoomOut}
+										onClick={() => zoomRef.current?.zoomOut()}
+									>
+										<FiMinus className="h-[17px] w-[17px]" aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										className="image-viewer-zoom-label"
+										aria-label="重置缩放"
+										disabled={!canZoomOut}
+										onClick={() => zoomRef.current?.changeZoom(1)}
+									>
+										{Math.round(zoomLevel * 100)}%
+									</button>
+									<button
+										type="button"
+										className="image-viewer-zoom-btn"
+										aria-label="放大"
+										disabled={!canZoomIn}
+										onClick={() => zoomRef.current?.zoomIn()}
+									>
+										<FiPlus className="h-[17px] w-[17px]" aria-hidden="true" />
+									</button>
+								</div>
+
+								<ImageSaveButton
+									image={image}
+									variant="viewer"
+									label={saveLabel}
+								/>
+							</div>
+						</>
+					),
 				}}
 				carousel={{
 					finite: true,
@@ -228,9 +182,10 @@ export default function LightboxViewer({
 				}}
 			/>
 			{actions && (
-				<ActionSheet
+				<ImageActionSheet
 					image={image}
 					images={images}
+					saveLabel={saveLabel}
 					onClose={onCloseActions}
 				/>
 			)}

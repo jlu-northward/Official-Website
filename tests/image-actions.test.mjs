@@ -130,9 +130,17 @@ test("评分榜为图片抽屉提供主题 token，缺少二维码和识别失�
 		new URL("../src/components/ui/LightboxViewer.tsx", import.meta.url),
 		"utf8",
 	);
+	const actionSheet = readFileSync(
+		new URL("../src/components/ui/ImageActionSheet.tsx", import.meta.url),
+		"utf8",
+	);
 	assert.match(route, /clientPalette/);
 	assert.match(preview, /lazy\(\(\) => import\("\.\/LightboxViewer"\)\)/);
 	assert.doesNotMatch(viewer, /未识别到二维码|二维码识别失败|正在识别二维码/);
+	assert.doesNotMatch(
+		actionSheet,
+		/未识别到二维码|二维码识别失败|正在识别二维码/,
+	);
 	const officialCard = readFileSync(
 		new URL("../src/features/community/OfficialAccountCard.tsx", import.meta.url),
 		"utf8",
@@ -147,6 +155,8 @@ test("评分榜为图片抽屉提供主题 token，缺少二维码和识别失�
 	);
 	assert.match(officialCard, /variant="icon"/);
 	assert.match(tutoringQr, /variant="community"/);
+	assert.match(saveButton, /"保存图片"/);
+	assert.doesNotMatch(saveButton, /保存二维码/);
 	assert.doesNotMatch(
 		saveButton,
 		/navigator\.share|fetchPreviewImage|下载图片|已请求浏览器|浏览器中保存/,

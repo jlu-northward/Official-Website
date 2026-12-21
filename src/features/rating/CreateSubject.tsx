@@ -55,7 +55,52 @@ export function CreateSubject({
 	const [busy, setBusy] = useState(false);
 	const [uploading, setUploading] = useState(false);
 	const [success, setSuccess] = useState(false);
+	const [keyboardFocus, setKeyboardFocus] = useState(false);
+	const formRef = useRef<HTMLFormElement>(null);
+	const dragOrigin = useRef<{ x: number; y: number; insideTextarea: boolean } | null>(
+		null,
+	);
 	const submitting = useRef(false);
+
+	const isTextInput = (
+		el: EventTarget | null,
+	): el is HTMLInputElement | HTMLTextAreaElement =>
+		(el instanceof HTMLInputElement && el.type !== "file") ||
+		el instanceof HTMLTextAreaElement;
+
+	const focusNextField = (current: HTMLElement) => {
+		const form = formRef.current;
+		if (!form) {
+			current.blur();
+			return;
+		}
+		const fields = Array.from(
+			form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+				"input:not([type='hidden']):not([type='file']):not(:disabled), textarea:not(:disabled)",
+			),
+		);
+		const idx = fields.indexOf(current as HTMLInputElement | HTMLTextAreaElement);
+		const next = idx >= 0 ? fields[idx + 1] : undefined;
+		if (next) {
+			next.focus();
+			next.scrollIntoView({ behavior: "smooth", block: "center" });
+		} else {
+			current.blur();
+		}
+	};
+
+	const handleSingleLineEnter = (
+		event: React.KeyboardEvent<HTMLInputElement>,
+		mode: "next" | "done" = "next",
+	) => {
+		if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+		event.preventDefault();
+		if (mode === "done") {
+			event.currentTarget.blur();
+		} else {
+			focusNextField(event.currentTarget);
+		}
+	};
 
 	const activeTags = cleanTags(tags);
 
@@ -171,7 +216,85 @@ export function CreateSubject({
 		);
 
 	return (
-		<form className="pb-24 pt-5" onSubmit={submit}>
+		<form
+			ref={formRef}
+			className={cn("pt-5", keyboardFocus ? "pb-10" : "pb-28")}
+			onSubmit={submit}
+			onFocusCapture={(event) => {
+				if (isTextInput(event.target)) {
+					setKeyboardFocus(true);
+				}
+			}}
+			onBlurCapture={(event) => {
+				if (isTextInput(event.relatedTarget)) return;
+				requestAnimationFrame(() => {
+					const active = document.activeElement;
+					setKeyboardFocus(
+						Boolean(
+							formRef.current &&
+								isTextInput(active) &&
+								formRef.current.contains(active),
+						),
+					);
+				});
+			}}
+			onClick={(event) => {
+				const active = document.activeElement;
+				if (!isTextInput(active)) return;
+				if (
+					event.target instanceof Element &&
+					event.target.closest(
+						"input, textarea, button, a, label, select, summary, [role='combobox'], [role='option']",
+					)
+				) {
+					return;
+				}
+				active.blur();
+			}}
+			onTouchStart={(event) => {
+				if (event.touches.length !== 1) {
+					dragOrigin.current = null;
+					return;
+				}
+				const active = document.activeElement;
+				if (!isTextInput(active)) {
+					dragOrigin.current = null;
+					return;
+				}
+				const touch = event.touches[0];
+				const insideTextarea =
+					active instanceof HTMLTextAreaElement &&
+					event.target instanceof Node &&
+					active.contains(event.target) &&
+					active.scrollHeight > active.clientHeight + 2;
+				dragOrigin.current = {
+					x: touch.clientX,
+					y: touch.clientY,
+					insideTextarea,
+				};
+			}}
+			onTouchMove={(event) => {
+				const origin = dragOrigin.current;
+				if (!origin || origin.insideTextarea || event.touches.length !== 1) return;
+				const touch = event.touches[0];
+				const dy = Math.abs(touch.clientY - origin.y);
+				const dx = Math.abs(touch.clientX - origin.x);
+				// 上下滑动表单时像原生 iOS 一样自动收起键盘，避免单行输入框锁死滚动导致滑不到下方字段。
+				if (dy > 16 && dy > dx * 1.2) {
+					dragOrigin.current = null;
+					const active = document.activeElement;
+					if (isTextInput(active)) {
+						active.blur();
+					}
+				}
+			}}
+			onTouchEnd={() => {
+				dragOrigin.current = null;
+			}}
+			onTouchCancel={() => {
+				dragOrigin.current = null;
+			}}
+		>
 			{/* Editorial Lead */}
 			<div className="pb-5">
 				<h1 className="text-[22px] font-bold leading-tight tracking-[-0.03em] text-foreground">
@@ -257,8 +380,9 @@ export function CreateSubject({
 								autoComplete="off"
 								value={title}
 								onChange={(event) => setTitle(event.target.value)}
+								onKeyDown={(event) => handleSingleLineEnter(event, "next")}
 								placeholder="请输入名称（20字以内）"
-								className="h-11 rounded-lg border-border/80 bg-card text-base shadow-none sm:text-[15px]"
+								className="h-11 touch-pan-y rounded-lg border-border/80 bg-card text-base shadow-none sm:text-[15px]"
 							/>
 						</div>
 
@@ -304,9 +428,10 @@ export function CreateSubject({
 								autoComplete="off"
 								value={tags}
 								onChange={(event) => setTags(event.target.value)}
+								onKeyDown={(event) => handleSingleLineEnter(event, "next")}
 								maxLength={247}
 								placeholder="用中文逗号分隔，如：室内，羽毛球"
-								className="h-10 rounded-lg border-border/80 bg-card shadow-none"
+								className="h-10 touch-pan-y rounded-lg border-border/80 bg-card shadow-none"
 							/>
 							{typeTags[kind] && (
 								<div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -373,8 +498,9 @@ export function CreateSubject({
 										autoComplete="off"
 										value={building}
 										onChange={(event) => setBuilding(event.target.value)}
+										onKeyDown={(event) => handleSingleLineEnter(event, "next")}
 										placeholder="如：日新楼、逸夫教学楼"
-										className="h-11 rounded-lg border-border/80 bg-card shadow-none"
+										className="h-11 touch-pan-y rounded-lg border-border/80 bg-card shadow-none"
 									/>
 								</label>
 							</div>
@@ -387,8 +513,9 @@ export function CreateSubject({
 									autoComplete="off"
 									value={address}
 									onChange={(event) => setAddress(event.target.value)}
+									onKeyDown={(event) => handleSingleLineEnter(event, "done")}
 									placeholder="如楼层、窗口或具体场馆位置"
-									className="h-11 rounded-lg border-border/80 bg-card shadow-none"
+									className="h-11 touch-pan-y rounded-lg border-border/80 bg-card shadow-none"
 								/>
 							</label>
 
@@ -413,7 +540,10 @@ export function CreateSubject({
 												step="0.000001"
 												value={latitude}
 												onChange={(event) => setLatitude(event.target.value)}
-												className="h-9 rounded-lg bg-card tabular-nums shadow-none"
+												onKeyDown={(event) =>
+													handleSingleLineEnter(event, "next")
+												}
+												className="h-9 touch-pan-y rounded-lg bg-card tabular-nums shadow-none"
 											/>
 										</label>
 										<label className="block space-y-1 text-xs font-medium text-foreground">
@@ -427,7 +557,10 @@ export function CreateSubject({
 												step="0.000001"
 												value={longitude}
 												onChange={(event) => setLongitude(event.target.value)}
-												className="h-9 rounded-lg bg-card tabular-nums shadow-none"
+												onKeyDown={(event) =>
+													handleSingleLineEnter(event, "done")
+												}
+												className="h-9 touch-pan-y rounded-lg bg-card tabular-nums shadow-none"
 											/>
 										</label>
 									</div>
@@ -509,7 +642,10 @@ export function CreateSubject({
 													),
 												)
 											}
-											className="h-9 rounded-lg bg-card shadow-none"
+											onKeyDown={(event) =>
+												handleSingleLineEnter(event, "next")
+											}
+											className="h-9 touch-pan-y rounded-lg bg-card shadow-none"
 										/>
 									</label>
 									<label className="w-28 shrink-0 space-y-1 text-xs font-medium text-foreground">
@@ -536,7 +672,10 @@ export function CreateSubject({
 														),
 													)
 												}
-												className="h-9 rounded-lg bg-card pl-6 tabular-nums shadow-none"
+												onKeyDown={(event) =>
+													handleSingleLineEnter(event, "done")
+												}
+												className="h-9 touch-pan-y rounded-lg bg-card pl-6 tabular-nums shadow-none"
 											/>
 										</div>
 									</label>
@@ -581,7 +720,13 @@ export function CreateSubject({
 				</div>
 			)}
 
-			<div className="fixed bottom-0 left-1/2 z-20 w-full max-w-[680px] -translate-x-1/2 border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md">
+			<div
+				className={cn(
+					keyboardFocus
+						? "mt-6 pb-[env(safe-area-inset-bottom)]"
+						: "fixed bottom-0 left-1/2 z-20 w-full max-w-[680px] -translate-x-1/2 border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md",
+				)}
+			>
 				<Button
 					type="submit"
 					className="h-11 w-full rounded-lg text-[14.5px] font-semibold shadow-sm"
