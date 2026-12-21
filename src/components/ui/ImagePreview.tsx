@@ -23,11 +23,13 @@ export default function ImagePreview({
 	initialIndex = 0,
 	children,
 	triggerClassName,
+	saveLabel,
 }: {
 	images: PreviewImage[];
 	initialIndex?: number;
 	children: ReactNode;
 	triggerClassName?: string;
+	saveLabel?: string;
 }) {
 	const [open, setOpen] = useState(false);
 	const [actions, setActions] = useState(false);
@@ -122,7 +124,9 @@ export default function ImagePreview({
 						index={index}
 						image={image}
 						images={images}
+						saveLabel={saveLabel}
 						onCloseViewer={() => setOpen(false)}
+						onOpenActions={() => setActions(true)}
 						onCloseActions={() => setActions(false)}
 						onViewIndex={setIndex}
 						onSlidePointerDown={startLongPress}
