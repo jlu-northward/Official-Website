@@ -18,7 +18,7 @@ import { SubjectView } from "./SubjectView";
 import { clearRatingRequestCache, connect, isPreview, request } from "./api";
 import "./rating.css";
 import { navigateBack, readRoute, type Rank } from "./types";
-import { ErrorMessage } from "./ui";
+import { BackToTopButton, ErrorMessage } from "./ui";
 
 const RATING_BOOTSTRAP_CACHE_KEY = "rating.bootstrap";
 const RATING_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -234,6 +234,11 @@ function RatingAppContent() {
 	const parts = path.split("/").filter(Boolean);
 	const id = Number(parts[1]);
 	const isOverview = ready && !sessionChanged && !parts.length;
+	const showBackToTop =
+		ready &&
+		!sessionChanged &&
+		(!parts.length || parts[0] === "ranks" || parts[0] === "subjects");
+	const hasBottomBar = parts[0] === "ranks" || parts[0] === "subjects";
 
 	let view;
 	if (sessionChanged)
@@ -337,6 +342,9 @@ function RatingAppContent() {
 					)}
 				{view}
 			</main>
+			{showBackToTop && (
+				<BackToTopButton elevated={hasBottomBar} routeKey={path} />
+			)}
 		</div>
 	);
 }

@@ -5,9 +5,8 @@ import {
 	useState,
 	type CSSProperties,
 	type ReactNode,
-	type RefObject,
 } from "react";
-import { FiImage, FiMapPin, FiX } from "react-icons/fi";
+import { FiArrowUp, FiImage, FiMapPin, FiX } from "react-icons/fi";
 import ErrorMessage from "../../components/ui/RequestError";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/utils";
@@ -220,9 +219,6 @@ export function Modal({
 	className = "",
 	side = "bottom",
 	hideHeader = false,
-	dialogRef,
-	initialFocusRef,
-	fadeOnly = false,
 }: {
 	title: string;
 	children: ReactNode;
@@ -231,12 +227,8 @@ export function Modal({
 	className?: string;
 	side?: "bottom" | "right";
 	hideHeader?: boolean;
-	dialogRef?: RefObject<HTMLDialogElement | null>;
-	initialFocusRef?: RefObject<HTMLElement | null>;
-	fadeOnly?: boolean;
 }) {
-	const internalRef = useRef<HTMLDialogElement>(null);
-	const ref = dialogRef ?? internalRef;
+	const ref = useRef<HTMLDialogElement>(null);
 	const closing = useRef(false);
 	async function close() {
 		if (busy || closing.current) return;
@@ -253,22 +245,18 @@ export function Modal({
 			dialog &&
 			!window.matchMedia("(prefers-reduced-motion: reduce)").matches
 		) {
-			const keyframes = fadeOnly
-				? [{ opacity: 1 }, { opacity: 0 }]
-				: [
+			await dialog
+				.animate(
+					[
 						{ opacity: 1, transform: "translateY(0)" },
 						{
 							opacity: 0,
 							transform:
 								side === "right" ? "translateX(100%)" : "translateY(28px)",
 						},
-					];
-			await dialog
-				.animate(keyframes, {
-					duration: fadeOnly ? 120 : 180,
-					easing: fadeOnly ? "ease-out" : "ease-in",
-					fill: "forwards",
-				})
+					],
+					{ duration: 180, easing: "ease-in", fill: "forwards" },
+				)
 				.finished.catch(() => {});
 		}
 		onClose();
@@ -278,17 +266,6 @@ export function Modal({
 		if (dialog && !dialog.open) {
 			dialog.showModal();
 			dialog.scrollTop = 0;
-		}
-		const target = initialFocusRef?.current;
-		if (target) {
-			target.focus({ preventScroll: true });
-			if (
-				target instanceof HTMLTextAreaElement ||
-				target instanceof HTMLInputElement
-			) {
-				const end = target.value.length;
-				if (end > 0) target.setSelectionRange(end, end);
-			}
 		}
 		const old = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
@@ -469,7 +446,7 @@ export function ImagesInput({
 			>
 				<FiImage
 					className={
-						toolbar ? "h-[21px] w-[21px]" : "h-5 w-5 text-primary/80"
+						toolbar ? "block h-5 w-5 shrink-0" : "h-5 w-5 text-primary/80"
 					}
 				/>
 				{!toolbar && (busy ? "上传中…" : "添加图片")}
@@ -546,4 +523,60 @@ export function rankStyle(id: number): CSSProperties {
 	return {
 		"--rank-hue": [206, 258, 326, 24, 158, 42][Math.abs(id) % 6],
 	} as CSSProperties;
+}
+
+export function BackToTopButton({
+	elevated = false,
+	routeKey,
+}: {
+	elevated?: boolean;
+	routeKey: string;
+}) {
+	const [visible, setVisible] = useState(false);
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const sync = () => {
+			setVisible(window.scrollY > 480);
+		};
+		sync();
+		window.addEventListener("scroll", sync, { passive: true });
+		return () => window.removeEventListener("scroll", sync);
+	}, [routeKey]);
+
+	return (
+		<div
+			className={cn(
+				"pointer-events-none fixed inset-x-0 z-20 mx-auto flex max-w-[680px] justify-end px-4 sm:px-6",
+				elevated
+					? "bottom-[calc(80px+env(safe-area-inset-bottom))]"
+					: "bottom-[calc(24px+env(safe-area-inset-bottom))]",
+			)}
+		>
+			<button
+				type="button"
+				aria-label="回到顶部"
+				title="回到顶部"
+				tabIndex={visible ? 0 : -1}
+				aria-hidden={!visible}
+				onClick={() => {
+					const reduceMotion = window.matchMedia?.(
+						"(prefers-reduced-motion: reduce)",
+					).matches;
+					window.scrollTo({
+						top: 0,
+						behavior: reduceMotion ? "auto" : "smooth",
+					});
+				}}
+				className={cn(
+					"inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-[0_6px_20px_-4px_rgba(15,23,42,0.22)] backdrop-blur-sm transition-[opacity,transform] duration-200 ease-out active:scale-95",
+					visible
+						? "pointer-events-auto translate-y-0 opacity-100"
+						: "pointer-events-none translate-y-2 opacity-0",
+				)}
+			>
+				<FiArrowUp className="h-5 w-5" aria-hidden="true" />
+			</button>
+		</div>
+	);
 }
