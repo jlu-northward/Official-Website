@@ -1,5 +1,6 @@
 ---
 import { FiArrowLeft, FiArrowUpRight, FiGlobe } from "react-icons/fi";
+import AppLink from "../components/ui/AppLink";
 import ThemeButton from "../components/ui/ThemeButton";
 import OfficialAccountCard from "../features/community/OfficialAccountCard";
 import "../features/community/community.css";
@@ -101,13 +102,14 @@ const accounts = [
 						<FiGlobe className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
 						northward.zone
 					</span>
-					<a
+					<AppLink
+						client:idle
 						href="/"
-						class="inline-flex items-center gap-1 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-opacity hover:opacity-90 active:scale-95"
+						className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-opacity hover:opacity-90 active:scale-95"
 					>
 						访问官网
 						<FiArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-					</a>
+					</AppLink>
 				</div>
 			</section>
 

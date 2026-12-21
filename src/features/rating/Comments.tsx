@@ -1,4 +1,5 @@
 import {
+	memo,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -598,7 +599,7 @@ export function Composer({
 	);
 }
 
-export function CommentCard({
+export const CommentCard = memo(function CommentCard({
 	comment,
 	onReply,
 	onEdit,
@@ -925,9 +926,9 @@ export function CommentCard({
 			)}
 		</article>
 	);
-}
+});
 
-export function Comments({
+export const Comments = memo(function Comments({
 	subjectId,
 	replyRoot,
 	onCompose,
@@ -946,17 +947,33 @@ export function Comments({
 	const [threadCompose, setThreadCompose] = useState<ComposeTarget | null>(
 		null,
 	);
-	const openThreadCompose = (target: ComposeTarget) => {
+	const openThreadCompose = useCallback((target: ComposeTarget) => {
 		flushSync(() => {
 			setThreadCompose(target);
 		});
-	};
+	}, []);
+	const handleReply = useCallback(
+		(reply: Comment) => onCompose({ reply }),
+		[onCompose],
+	);
+	const handleEdit = useCallback(
+		(editing: Comment) => onCompose({ editing }),
+		[onCompose],
+	);
+	const handleThreadReply = useCallback(
+		(reply: Comment) => openThreadCompose({ reply }),
+		[openThreadCompose],
+	);
+	const handleThreadEdit = useCallback(
+		(editing: Comment) => openThreadCompose({ editing }),
+		[openThreadCompose],
+	);
 	const [threadRevision, setThreadRevision] = useState(0);
-	const changedThread = () => {
+	const changedThread = useCallback(() => {
 		setThreadCompose(null);
 		setThreadRevision((value) => value + 1);
 		onMutated();
-	};
+	}, [onMutated]);
 	const [sort, setSort] = useState("likeCount");
 	const [items, setItems] = useState<Comment[]>([]);
 	const [cursor, setCursor] = useState<string | null>(null);
@@ -1107,8 +1124,8 @@ export function Comments({
 						key={comment.rateId}
 						comment={comment}
 						onViewReplies={setThread}
-						onReply={(reply) => onCompose({ reply })}
-						onEdit={(editing) => onCompose({ editing })}
+						onReply={handleReply}
+						onEdit={handleEdit}
 						onChanged={onMutated}
 						readOnly={readOnly}
 						hidePreview={Boolean(replyRoot)}
@@ -1188,8 +1205,8 @@ export function Comments({
 							}
 							hidePreview
 							readOnly={readOnly}
-							onReply={(reply) => openThreadCompose({ reply })}
-							onEdit={(editing) => openThreadCompose({ editing })}
+							onReply={handleThreadReply}
+							onEdit={handleThreadEdit}
 							onChanged={changedThread}
 						/>
 					</div>
@@ -1217,4 +1234,4 @@ export function Comments({
 	if (replyRoot) return inner;
 
 	return <Card className="border-border/70 px-4 pt-4 sm:px-5">{inner}</Card>;
-}
+});

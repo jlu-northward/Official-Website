@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
 	FiChevronDown,
@@ -36,11 +36,11 @@ export function SubjectView({
 	const [notice, setNotice] = useState("");
 	const [revision, setRevision] = useState(0);
 	const [compose, setCompose] = useState<ComposeTarget | null>(null);
-	const openCompose = (target: ComposeTarget) => {
+	const openCompose = useCallback((target: ComposeTarget) => {
 		flushSync(() => {
 			setCompose(target);
 		});
-	};
+	}, []);
 	const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 	const [descriptionOverflow, setDescriptionOverflow] = useState(false);
 	const descriptionRef = useRef<HTMLParagraphElement>(null);
@@ -85,10 +85,10 @@ export function SubjectView({
 
 	const rank = ranks.find((item) => item.id === subject?.rankListId);
 	const readOnly = subject?.status === 3 || rank?.status === 0;
-	const refresh = () => {
+	const refresh = useCallback(() => {
 		setCompose(null);
 		setRevision((value) => value + 1);
-	};
+	}, []);
 
 	if (!subject)
 		return (
@@ -426,7 +426,7 @@ export function SubjectView({
 				<div
 					className={cn(
 						"fixed bottom-0 left-1/2 z-20 flex w-full max-w-[680px] -translate-x-1/2 items-center border-t border-border/60 bg-background/85 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md",
-						compose && "pointer-events-none opacity-0",
+						compose && "hidden",
 					)}
 				>
 					<Button
