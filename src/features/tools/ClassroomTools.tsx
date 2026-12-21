@@ -4,15 +4,26 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { classroomContent as copy } from "./content/classrooms";
 import EmptyClassroomFinder from "./EmptyClassroomFinder";
+import type { ClassroomMode } from "./tools-route";
 
-export default function ClassroomTools({ active }: { active: boolean }) {
-	const [mode, setMode] = useState("rooms");
-	const [requested, setRequested] = useState(false);
+export default function ClassroomTools({
+	active,
+	mode,
+	onModeChange,
+}: {
+	active: boolean;
+	mode: ClassroomMode;
+	onModeChange: (mode: ClassroomMode) => void;
+}) {
+	const [requested, setRequested] = useState(() => mode === "courses");
 	const [courseModule, setCourseModule] = useState<{
 		default: ComponentType<{ active: boolean }>;
 	} | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [attempt, setAttempt] = useState(0);
+	useEffect(() => {
+		if (mode === "courses") setRequested(true);
+	}, [mode]);
 	useEffect(() => {
 		if (!requested) return;
 		let cancelled = false;
@@ -33,8 +44,10 @@ export default function ClassroomTools({ active }: { active: boolean }) {
 		<Tabs
 			value={mode}
 			onValueChange={(value) => {
-				setMode(value);
-				if (value === "courses") setRequested(true);
+				const nextMode: ClassroomMode =
+					value === "courses" ? "courses" : "rooms";
+				onModeChange(nextMode);
+				if (nextMode === "courses") setRequested(true);
 			}}
 		>
 			<TabsList

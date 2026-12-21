@@ -12,6 +12,9 @@ const { openSquareSection } = await server.ssrLoadModule(
 const { squareContent } = await server.ssrLoadModule(
 	"/src/features/square/content/square.ts",
 );
+const { resolveToolsHash, toolsHashFor } = await server.ssrLoadModule(
+	"/src/features/tools/tools-route.ts",
+);
 
 for (const [name, supported, handler, expected, expectedCalls] of [
 	["新客户端切换 tab", true, async () => true, [], 1],
@@ -73,4 +76,42 @@ test("广场所有入口（含评分榜与社团大厅）统一作为普通网�
 	for (const item of squareContent.shortcuts) {
 		assert.equal("section" in item ? item.section : undefined, undefined);
 	}
+});
+
+test("广场工具快捷栏分别直达对应功能模块与子模式", () => {
+	assert.deepEqual(
+		squareContent.quickTools.map((tool) => [tool.name, tool.href]),
+		[
+			["空教室", "/tools/#classrooms"],
+			["绩点计算", "/tools/#gpa"],
+			["蹭课查询", "/tools/#courses"],
+			["校园导航", "/tools/#navigation"],
+		],
+	);
+	assert.deepEqual(resolveToolsHash("#classrooms"), {
+		tab: "classrooms",
+		classroomMode: "rooms",
+		scrollToWorkspace: true,
+	});
+	assert.deepEqual(resolveToolsHash("#gpa"), {
+		tab: "gpa",
+		scrollToWorkspace: true,
+	});
+	assert.deepEqual(resolveToolsHash("#courses"), {
+		tab: "classrooms",
+		classroomMode: "courses",
+		scrollToWorkspace: true,
+	});
+	assert.deepEqual(resolveToolsHash("#navigation"), {
+		tab: "navigation",
+		scrollToWorkspace: true,
+	});
+	assert.deepEqual(resolveToolsHash(""), {
+		tab: "navigation",
+		scrollToWorkspace: false,
+	});
+	assert.equal(toolsHashFor("navigation"), "");
+	assert.equal(toolsHashFor("gpa"), "#gpa");
+	assert.equal(toolsHashFor("classrooms", "rooms"), "#classrooms");
+	assert.equal(toolsHashFor("classrooms", "courses"), "#courses");
 });

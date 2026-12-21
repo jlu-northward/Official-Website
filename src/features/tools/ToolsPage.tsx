@@ -39,6 +39,12 @@ import {
 	type CampusLink,
 	type ToolCategoryId,
 } from "./content/tools";
+import {
+	resolveToolsHash,
+	toolsHashFor,
+	type ClassroomMode,
+	type ToolsTab,
+} from "./tools-route";
 
 const icons: Record<string, IconType> = {
 	campus: FiHome,
@@ -361,7 +367,8 @@ function CampusNavigation() {
 }
 
 export default function ToolsPage() {
-	const [tab, setTab] = useState("navigation");
+	const [tab, setTab] = useState<ToolsTab>("navigation");
+	const [classroomMode, setClassroomMode] = useState<ClassroomMode>("rooms");
 	const [gpaRequested, setGpaRequested] = useState(false);
 	const [calculatorModule, setCalculatorModule] = useState<{
 		default: ComponentType<{ active: boolean }>;
@@ -369,7 +376,11 @@ export default function ToolsPage() {
 	const [gpaLoadFailed, setGpaLoadFailed] = useState(false);
 	const [classroomRequested, setClassroomRequested] = useState(false);
 	const [classroomModule, setClassroomModule] = useState<{
-		default: ComponentType<{ active: boolean }>;
+		default: ComponentType<{
+			active: boolean;
+			mode: ClassroomMode;
+			onModeChange: (mode: ClassroomMode) => void;
+		}>;
 	} | null>(null);
 	const [classroomLoadFailed, setClassroomLoadFailed] = useState(false);
 	const workspace = useRef<HTMLDivElement>(null);
@@ -407,18 +418,19 @@ export default function ToolsPage() {
 	}, [classroomRequested]);
 	useEffect(() => {
 		const sync = () => {
-			const hash = window.location.hash;
-			const selected =
-				hash === "#gpa"
-					? "gpa"
-					: hash === "#classrooms"
-						? "classrooms"
-						: "navigation";
-			setTab(selected);
-			if (selected === "gpa") setGpaRequested(true);
-			if (selected === "classrooms") setClassroomRequested(true);
-			if (selected !== "navigation") {
-				track("tools-tab", { tab: selected, source: "hash" });
+			const route = resolveToolsHash(window.location.hash);
+			setTab(route.tab);
+			if (route.classroomMode) setClassroomMode(route.classroomMode);
+			if (route.tab === "gpa") setGpaRequested(true);
+			if (route.tab === "classrooms") setClassroomRequested(true);
+			if (route.scrollToWorkspace) {
+				track("tools-tab", {
+					tab:
+						route.tab === "classrooms" && route.classroomMode === "courses"
+							? "courses"
+							: route.tab,
+					source: "hash",
+				});
 				requestAnimationFrame(() =>
 					workspace.current?.scrollIntoView({ block: "start" }),
 				);
@@ -428,16 +440,21 @@ export default function ToolsPage() {
 		window.addEventListener("hashchange", sync);
 		return () => window.removeEventListener("hashchange", sync);
 	}, []);
-	const selectTab = (value: string, source: "tabs" | "hero") => {
-		track("tools-tab", { tab: value, source });
-		setTab(value);
-		if (value === "gpa") setGpaRequested(true);
-		if (value === "classrooms") setClassroomRequested(true);
+	const replaceHash = (nextTab: ToolsTab, nextMode: ClassroomMode) => {
 		window.history.replaceState(
 			null,
 			"",
-			`${window.location.pathname}${window.location.search}${value === "navigation" ? "" : `#${value}`}`,
+			`${window.location.pathname}${window.location.search}${toolsHashFor(nextTab, nextMode)}`,
 		);
+	};
+	const selectTab = (value: string, source: "tabs" | "hero") => {
+		const nextTab: ToolsTab =
+			value === "gpa" || value === "classrooms" ? value : "navigation";
+		track("tools-tab", { tab: nextTab, source });
+		setTab(nextTab);
+		if (nextTab === "gpa") setGpaRequested(true);
+		if (nextTab === "classrooms") setClassroomRequested(true);
+		replaceHash(nextTab, classroomMode);
 		if (source === "hero") {
 			workspace.current?.scrollIntoView({
 				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -447,10 +464,14 @@ export default function ToolsPage() {
 			});
 			requestAnimationFrame(() =>
 				document
-					.getElementById(`tools-tab-${value}`)
+					.getElementById(`tools-tab-${nextTab}`)
 					?.focus({ preventScroll: true }),
 			);
 		}
+	};
+	const selectClassroomMode = (nextMode: ClassroomMode) => {
+		setClassroomMode(nextMode);
+		replaceHash("classrooms", nextMode);
 	};
 	const Calculator = calculatorModule?.default;
 	const ClassroomFinder = classroomModule?.default;
@@ -677,7 +698,11 @@ export default function ToolsPage() {
 							className="mt-0 outline-none data-[state=inactive]:hidden"
 						>
 							{ClassroomFinder ? (
-								<ClassroomFinder active={tab === "classrooms"} />
+								<ClassroomFinder
+									active={tab === "classrooms"}
+									mode={classroomMode}
+									onModeChange={selectClassroomMode}
+								/>
 							) : classroomRequested ? (
 								<div
 									role="status"
