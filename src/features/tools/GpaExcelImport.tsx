@@ -7,6 +7,7 @@ import {
 	FiLoader,
 	FiUploadCloud,
 } from "react-icons/fi";
+import AppLink from "@/components/ui/AppLink";
 import { Button } from "@/components/ui/button";
 import { gpaImportContent as copy } from "./content/gpa-import";
 import { cn } from "@/lib/utils";
@@ -166,7 +167,7 @@ export default function GpaExcelImport({
 				/>
 				<span>
 					{copy.exportTipBefore}{" "}
-					<a
+					<AppLink
 						href={copy.exportUrl}
 						target="_blank"
 						rel="noopener noreferrer"
@@ -178,7 +179,7 @@ export default function GpaExcelImport({
 							aria-hidden="true"
 						/>
 						<span className="sr-only">{copy.newWindow}</span>
-					</a>{" "}
+					</AppLink>{" "}
 					{copy.exportTipAfter}
 				</span>
 			</p>

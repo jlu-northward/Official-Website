@@ -45,5 +45,20 @@
 	media.addEventListener("change", () => {
 		if (!appMode() && preference === "system") apply();
 	});
+
+	// App 内嵌态屏蔽非输入区的浏览器右键/长按菜单与拖拽，不阻止事件冒泡以保留页面自定义长按（如图片保存）。
+	const isEditable = (target) =>
+		Boolean(
+			target &&
+				typeof target.closest === "function" &&
+				target.closest("input, textarea, [contenteditable='true']"),
+		);
+	const preventWebLongPress = (event) => {
+		if (appMode() === null || isEditable(event.target)) return;
+		event.preventDefault();
+	};
+	window.addEventListener("contextmenu", preventWebLongPress, true);
+	window.addEventListener("dragstart", preventWebLongPress, true);
+
 	apply();
 })();

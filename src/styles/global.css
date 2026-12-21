@@ -3,12 +3,37 @@
 @tailwind components;
 @tailwind utilities;
 
-/* App 内由页面提供图片预览和保存，避免浏览器的图片拖动与长按菜单。 */
-html[data-embedded] img {
+/* App 内嵌页面统一原生手感：屏蔽网页长按链接预览、文字选中放大镜、图片拖拽与点击高亮，仅保留输入框正常编辑。 */
+html[data-embedded],
+html[data-embedded] body {
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html[data-embedded] a,
+html[data-embedded] button,
+html[data-embedded] img,
+html[data-embedded] svg,
+html[data-embedded] summary,
+html[data-embedded] label,
+html[data-embedded] [role="button"],
+html[data-embedded] [role="link"],
+html[data-embedded] [role="switch"] {
 	user-select: none;
 	-webkit-user-select: none;
 	-webkit-touch-callout: none;
 	-webkit-user-drag: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html[data-embedded] input,
+html[data-embedded] textarea,
+html[data-embedded] [contenteditable="true"] {
+	user-select: text;
+	-webkit-user-select: text;
+	-webkit-touch-callout: default;
 }
 
 /* 产品舞台仅在移动端启用；背景模糊不随整张卡片逐帧重新合成。 */

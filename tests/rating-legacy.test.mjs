@@ -296,3 +296,26 @@ test("新增对象预填当前榜单并使用自定义下拉，字段集中且�
 	}
 	assert.ok(html.indexOf("提交审核") > html.indexOf("</fieldset>"));
 });
+
+test("App 内嵌态检测识别 data-embedded 且卡片链接默认禁用拖拽", async () => {
+	const { isEmbeddedApp } = await server.ssrLoadModule(
+		"/src/components/ui/AppLink.tsx",
+	);
+	const prevDocument = globalThis.document;
+	globalThis.document = {
+		documentElement: {
+			hasAttribute: (name) => name === "data-embedded",
+		},
+	};
+	try {
+		assert.equal(isEmbeddedApp(), true);
+		const html = render(SubjectRow, {
+			subject: legacySubject,
+			campuses: [],
+			index: 0,
+		});
+		assert.match(html, /draggable="false"/);
+	} finally {
+		globalThis.document = prevDocument;
+	}
+});

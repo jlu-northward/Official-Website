@@ -35,6 +35,7 @@ import {
 	Cover,
 	ErrorMessage,
 	Loading,
+	RouteLink,
 	SubjectRow,
 	rankStyle,
 	useInfiniteLoad,
@@ -208,8 +209,8 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 			className="rate-rank-card-perf overflow-hidden rounded-2xl border-border/70 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
 			style={rankStyle(rank.id)}
 		>
-			<a
-				href={`#/ranks/${rank.id}`}
+			<RouteLink
+				to={`/ranks/${rank.id}`}
 				className={cn(
 					"group relative isolate flex min-h-[96px] flex-col justify-end overflow-hidden p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 					hasCover ? "min-h-[118px] text-white" : "rate-rank-banner--tonal",
@@ -261,7 +262,7 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 				>
 					{rank.description || ratingCopy.rankFallback}
 				</p>
-			</a>
+			</RouteLink>
 
 			<div className="divide-y divide-border/50 bg-card">
 				{error ? (
@@ -290,13 +291,13 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 			</div>
 
 			{items && items.length > 0 && (
-				<a
-					href={`#/ranks/${rank.id}`}
+				<RouteLink
+					to={`/ranks/${rank.id}`}
 					className="flex items-center justify-center gap-1 border-t border-border/50 bg-muted/25 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-primary active:bg-muted/70"
 				>
 					<span>查看全部{total != null ? ` ${total} 个` : ""}评分对象</span>
 					<FiChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-				</a>
+				</RouteLink>
 			)}
 		</Card>
 	);
@@ -360,13 +361,13 @@ export function Overview({
 					className="rate-scroll-fade scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-8 sm:-mx-6 sm:px-6"
 				>
 					{ranks.map((rank) => (
-						<a
+						<RouteLink
 							key={rank.id}
-							href={`#/ranks/${rank.id}`}
+							to={`/ranks/${rank.id}`}
 							className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-primary/40 hover:text-primary active:scale-95"
 						>
 							{rank.title}
-						</a>
+						</RouteLink>
 					))}
 				</nav>
 			)}
@@ -383,9 +384,9 @@ export function Overview({
 						aria-label={ratingCopy.directoryLabel}
 					>
 						{ranks.map((rank) => (
-							<a
+							<RouteLink
 								key={rank.id}
-								href={`#/ranks/${rank.id}`}
+								to={`/ranks/${rank.id}`}
 								onClick={() => setDirectoryOpen(false)}
 								className="flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/70 active:bg-muted"
 							>
@@ -401,7 +402,7 @@ export function Overview({
 									className="h-4 w-4 shrink-0 text-muted-foreground/70"
 									aria-hidden="true"
 								/>
-							</a>
+							</RouteLink>
 						))}
 						{!ranks.length && (
 							<p className="py-8 text-center text-xs text-muted-foreground">

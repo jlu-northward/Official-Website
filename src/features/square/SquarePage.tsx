@@ -7,6 +7,7 @@ import {
 	FiStar,
 	FiUsers,
 } from "react-icons/fi";
+import AppLink from "@/components/ui/AppLink";
 import ThemeButton from "@/components/ui/ThemeButton";
 import { squareContent } from "./content/square";
 import "./square.css";
@@ -96,7 +97,7 @@ export default function SquarePage() {
 				<nav aria-label="广场快捷入口" className="space-y-3">
 					{/* 1. Dark-Ink Editorial Spotlight: Rating Board */}
 					{spotlight && (
-						<a
+						<AppLink
 							href={withPreview(spotlight.href)}
 							className="group relative isolate block overflow-hidden rounded-xl bg-zinc-950 p-5 text-white outline-none transition-[transform,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] dark:border dark:border-white/10 dark:bg-zinc-900"
 						>
@@ -131,13 +132,13 @@ export default function SquarePage() {
 									</span>
 								</div>
 							)}
-						</a>
+						</AppLink>
 					)}
 
 					{/* 2. Asymmetric 7:5 Split: Clubs & Toolbox */}
 					<div className="grid grid-cols-12 gap-3">
 						{clubs && (
-							<a
+							<AppLink
 								href={withPreview(clubs.href)}
 								className="group col-span-7 flex min-h-[136px] flex-col justify-between rounded-xl border border-border/75 bg-card p-4 outline-none transition-[transform,border-color] duration-200 hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]"
 							>
@@ -159,11 +160,11 @@ export default function SquarePage() {
 										{clubs.subtitle}
 									</p>
 								</div>
-							</a>
+							</AppLink>
 						)}
 
 						{tools && (
-							<a
+							<AppLink
 								href={withPreview(tools.href)}
 								className="group col-span-5 flex min-h-[136px] flex-col justify-between rounded-xl border border-primary/25 bg-primary/[0.06] p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-primary/45 hover:bg-primary/[0.09] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:bg-primary/[0.12]"
 							>
@@ -185,26 +186,26 @@ export default function SquarePage() {
 										{tools.subtitle}
 									</p>
 								</div>
-							</a>
+							</AppLink>
 						)}
 					</div>
 
 					{/* 3. Hairline 4-Column Quick Tools Index Strip */}
 					<div className="grid grid-cols-4 divide-x divide-border/60 border-y border-border/65 bg-card/50">
 						{squareContent.quickTools.map((tool) => (
-							<a
+							<AppLink
 								key={tool.name}
 								href={tool.href}
 								className="py-2.5 text-center text-[12px] font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-primary active:bg-muted"
 							>
 								{tool.name}
-							</a>
+							</AppLink>
 						))}
 					</div>
 
 					{/* Optional Yearly Report */}
 					{squareContent.yearlyReport.enabled && (
-						<a
+						<AppLink
 							href={squareContent.yearlyReport.href}
 							className="group flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/[0.06] px-4 py-3.5 outline-none transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
 						>
@@ -220,7 +221,7 @@ export default function SquarePage() {
 								{squareContent.yearlyReport.action}
 								<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
 							</span>
-						</a>
+						</AppLink>
 					)}
 
 					{/* 4. Borderless Numbered Editorial Service Rows */}
@@ -232,7 +233,7 @@ export default function SquarePage() {
 						</div>
 						<div className="divide-y divide-border/65 border-b border-t border-border/65">
 							{listItems.map((item, idx) => (
-								<a
+								<AppLink
 									key={item.href}
 									href={withPreview(item.href)}
 									className="group flex items-center gap-3.5 py-3.5 outline-none transition-colors hover:bg-muted/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted/60"
@@ -252,7 +253,7 @@ export default function SquarePage() {
 										aria-hidden="true"
 										className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
 									/>
-								</a>
+								</AppLink>
 							))}
 						</div>
 					</section>

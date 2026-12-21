@@ -105,3 +105,34 @@ test("Unavailable storage does not break theme startup or switching", () => {
 	assert(p.classes.has("light"));
 	assert(page({ blocked: true, app: "dark" }).classes.has("dark"));
 });
+
+test("Embedded app mode blocks web contextmenu/dragstart outside editable inputs", () => {
+	const makeEvent = (type, editable = false) => {
+		const event = new Event(type, { cancelable: true });
+		Object.defineProperty(event, "target", {
+			value: {
+				closest: (selector) =>
+					editable && selector.includes("textarea") ? {} : null,
+			},
+		});
+		return event;
+	};
+
+	const embedded = page({ app: "light" });
+	const cardContext = makeEvent("contextmenu", false);
+	embedded.window.dispatchEvent(cardContext);
+	assert.equal(cardContext.defaultPrevented, true);
+
+	const cardDrag = makeEvent("dragstart", false);
+	embedded.window.dispatchEvent(cardDrag);
+	assert.equal(cardDrag.defaultPrevented, true);
+
+	const inputContext = makeEvent("contextmenu", true);
+	embedded.window.dispatchEvent(inputContext);
+	assert.equal(inputContext.defaultPrevented, false);
+
+	const browser = page();
+	const browserContext = makeEvent("contextmenu", false);
+	browser.window.dispatchEvent(browserContext);
+	assert.equal(browserContext.defaultPrevented, false);
+});

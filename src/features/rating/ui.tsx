@@ -7,11 +7,13 @@ import {
 	type ReactNode,
 } from "react";
 import { FiArrowUp, FiImage, FiMapPin, FiX } from "react-icons/fi";
+import AppLink from "../../components/ui/AppLink";
 import ErrorMessage from "../../components/ui/RequestError";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/utils";
 import {
 	locationText,
+	navigate,
 	safeImage,
 	scoreText,
 	type Subject,
@@ -115,6 +117,30 @@ function PositionLabel({ index }: { index: number }) {
 	);
 }
 
+// App 内嵌态下用无 href 的语义链接节点执行同页导航，彻底杜绝 iOS WKWebView 长按弹出“打开网站”预览。
+export function RouteLink({
+	to,
+	className,
+	onClick,
+	children,
+}: {
+	to: string;
+	className?: string;
+	onClick?(): void;
+	children: ReactNode;
+}) {
+	return (
+		<AppLink
+			href={`#${to}`}
+			className={className}
+			onClick={onClick}
+			onNavigate={() => navigate(to)}
+		>
+			{children}
+		</AppLink>
+	);
+}
+
 export function SubjectRow({
 	subject,
 	campuses,
@@ -129,8 +155,8 @@ export function SubjectRow({
 	const loc = locationText(subject, campuses);
 	const rated = (subject.totalCount ?? 0) > 0;
 	return (
-		<a
-			href={`#/subjects/${subject.id}`}
+		<RouteLink
+			to={`/subjects/${subject.id}`}
 			className={cn(
 				"group flex items-center gap-3 outline-none transition-colors hover:bg-muted/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted/60",
 				preview ? "px-3.5 py-3" : "px-3.5 py-3.5 sm:px-4",
@@ -188,7 +214,7 @@ export function SubjectRow({
 					{rated ? `${subject.totalCount}人评分` : "暂无评分"}
 				</small>
 			</span>
-		</a>
+		</RouteLink>
 	);
 }
 

@@ -26,6 +26,7 @@ import {
 	FiX,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
+import AppLink from "@/components/ui/AppLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ThemeButton from "@/components/ui/ThemeButton";
@@ -120,7 +121,7 @@ function LinkCard({
 	useEffect(() => () => clearTimeout(timer.current), []);
 	return (
 		<div className="group relative flex min-w-0 items-start bg-card transition-[border-color,box-shadow] sm:rounded-2xl sm:border sm:border-border/80 sm:hover:border-primary/35 sm:hover:shadow-[0_4px_18px_-8px_hsl(var(--primary)/0.15)]">
-			<a
+			<AppLink
 				href={link.href}
 				target="_blank"
 				rel="noopener noreferrer"
@@ -140,7 +141,7 @@ function LinkCard({
 					</span>
 					<span className="sr-only">（在新窗口打开）</span>
 				</span>
-			</a>
+			</AppLink>
 			<span className="pointer-events-none absolute bottom-3.5 left-5 hidden max-w-[calc(100%-4rem)] truncate font-mono text-[10px] tracking-[-0.02em] text-muted-foreground/80 sm:block">
 				{new URL(link.href).hostname}
 			</span>
