@@ -51,6 +51,47 @@ body.page-chatroom astro-island {
 	contain: layout style;
 }
 
+/* 移动端聊天消息区与长按菜单彻底禁用 WebKit 长按选中与系统 callout，避免 500ms 原生长按抢占导致菜单首点无响应 */
+@media (hover: none), (max-width: 639px) {
+	.chatroom-scroll-area,
+	.chatroom-scroll-area * {
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-touch-callout: none;
+	}
+}
+
+.chatroom-floating-menu-backdrop {
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.chatroom-floating-menu-backdrop * {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.chatroom-menu-btn {
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* 仅在真正支持悬停的指针设备上应用 :hover，避免 iOS WKWebView 将悬浮菜单按钮的首点识别为 hover */
+@media (hover: hover) and (pointer: fine) {
+	.chatroom-menu-btn:hover {
+		background-color: hsl(var(--accent));
+		color: hsl(var(--accent-foreground));
+	}
+
+	.chatroom-menu-btn-danger:hover {
+		background-color: hsl(var(--destructive) / 0.1);
+		color: hsl(var(--destructive));
+	}
+}
+
 .chatroom-row-highlight {
 	animation: chatroomRowHighlight 1.4s ease-out;
 }
