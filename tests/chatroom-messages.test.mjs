@@ -7,6 +7,7 @@ import {
 	MAX_REPORT_REASON_LENGTH,
 	buildPublicRoomReportPayload,
 	canReportChatRoomMessage,
+	computeReportDialogViewport,
 } from "../src/features/chatroom/report.ts";
 import {
 	formatLocalIsoDate,
@@ -373,6 +374,35 @@ test("buildPublicRoomReportPayload preserves 64-bit snowflake target_id as strin
 			"spam",
 			"长".repeat(MAX_REPORT_REASON_LENGTH + 1),
 		),
+	);
+});
+
+test("computeReportDialogViewport reserves host keyboard inset and visualViewport height", () => {
+	assert.deepEqual(
+		computeReportDialogViewport({
+			innerHeight: 844,
+			usesHostKeyboardInset: true,
+			hostKeyboardInset: 310,
+		}),
+		{ top: 0, height: 534, keyboardOpen: true },
+	);
+	assert.deepEqual(
+		computeReportDialogViewport({
+			innerHeight: 844,
+			usesHostKeyboardInset: true,
+			hostKeyboardInset: 0,
+		}),
+		{ top: 0, height: 844, keyboardOpen: false },
+	);
+	assert.deepEqual(
+		computeReportDialogViewport({
+			innerHeight: 844,
+			usesHostKeyboardInset: false,
+			hostKeyboardInset: 0,
+			visualViewportHeight: 500,
+			visualViewportOffsetTop: 24,
+		}),
+		{ top: 24, height: 500, keyboardOpen: true },
 	);
 });
 
