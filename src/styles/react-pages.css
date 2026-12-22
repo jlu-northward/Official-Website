@@ -33,7 +33,13 @@ body.page-chatroom astro-island {
 }
 
 .chatroom-composer {
-	padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+	padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+
+/* 键盘弹起（textarea 获焦）时由纯 CSS 立即收起底部 Home Bar 安全区留白，贴合键盘顶缘；
+   使用 :has(textarea:focus) 确保仅打开表情面板时仍保留底部安全区。 */
+.chatroom-composer:has(textarea:focus) {
+	padding-bottom: 0.5rem;
 }
 
 @keyframes chatroomMsgEnter {

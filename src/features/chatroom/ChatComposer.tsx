@@ -101,7 +101,7 @@ const ChatComposer = memo(
 						setEmojiOpen(false);
 					}
 					requestAnimationFrame(() => {
-						textareaRef.current?.focus();
+						textareaRef.current?.focus({ preventScroll: true });
 					});
 				},
 			}),
@@ -251,14 +251,16 @@ const ChatComposer = memo(
 			if (next) {
 				textareaRef.current?.blur();
 			} else {
-				requestAnimationFrame(() => textareaRef.current?.focus());
+				requestAnimationFrame(() =>
+					textareaRef.current?.focus({ preventScroll: true }),
+				);
 			}
 			return next;
 		});
 	};
 
 	return (
-		<div className="chatroom-composer shrink-0 border-t border-border/60 bg-background px-3 pt-2 sm:px-4">
+		<div className="chatroom-composer shrink-0 border-t border-border/60 bg-card px-3 pt-2 dark:bg-background sm:px-4">
 			{muted ? (
 				<div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-[13px] font-medium text-amber-700 dark:text-amber-300">
 					<FiLock className="h-4 w-4 shrink-0" />
@@ -311,7 +313,7 @@ const ChatComposer = memo(
 					)}
 
 					{/* 现代一体胶囊输入栏 */}
-					<div className="flex items-end gap-1.5 rounded-[24px] border border-border/80 bg-card p-1.5 pl-2 transition-colors focus-within:border-primary/60">
+					<div className="flex items-end gap-1.5 rounded-[24px] border border-border/75 bg-muted/70 p-1.5 pl-2 transition-colors focus-within:border-primary/60 dark:bg-card">
 						<button
 							type="button"
 							disabled={blocked}
@@ -352,7 +354,23 @@ const ChatComposer = memo(
 							maxLength={MAX_TEXT_LENGTH}
 							disabled={blocked}
 							placeholder={replyTarget ? `回复 ${replyTarget.senderNickname}…` : "聊点什么…"}
-							onFocus={() => setEmojiOpen(false)}
+							onFocus={() => {
+								setEmojiOpen(false);
+								if (
+									window.scrollY !== 0 ||
+									document.documentElement.scrollTop !== 0
+								) {
+									window.scrollTo(0, 0);
+								}
+								requestAnimationFrame(() => {
+									if (
+										window.scrollY !== 0 ||
+										document.documentElement.scrollTop !== 0
+									) {
+										window.scrollTo(0, 0);
+									}
+								});
+							}}
 							onChange={(e) => {
 								const val = e.target.value;
 								setText(val);
@@ -401,7 +419,7 @@ const ChatComposer = memo(
 							className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color,opacity] active:scale-90 ${
 								canSendText
 									? "bg-primary text-primary-foreground shadow-sm"
-									: "bg-muted text-muted-foreground/60"
+									: "bg-border/65 text-muted-foreground/70 dark:bg-muted dark:text-muted-foreground/60"
 							}`}
 						>
 							<FiArrowUp className="h-[18px] w-[18px] stroke-[2.5]" />

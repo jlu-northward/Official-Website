@@ -19,6 +19,7 @@ import {
 } from "react-icons/fi";
 import ThemeButton from "../../components/ui/ThemeButton";
 import {
+	isEmbeddedEnvironment,
 	requestHostImageSave,
 	supportsHostCapability,
 } from "../../lib/host-bridge";
@@ -144,18 +145,39 @@ export default function PublicChatRoomApp() {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [menuState]);
 
-	// 仅在独立外部浏览器（如独立 iOS Safari，系统未缩小 window.innerHeight）时才由 visualViewport 同步高度与 offsetTop；
-	// App 内嵌（Flutter Scaffold resizeToAvoidBottomInset: true）、Android Chrome 与桌面端中
-	// window.innerHeight 与 vv.height 一致，全程零 DOM 写入，纯 CSS height: 100% 单次原生排版。
+	// App 内嵌态由 Flutter Scaffold(resizeToAvoidBottomInset: true) 原生缩放 WebView：
+	// 严禁写入 root.style.height / transform（否则 iOS 点输入框瞬间 visualViewport 早于 Flutter 约 50ms 触发，
+	// 会导致整页先往上弹一下再落回）；仅阻止外层 window.scrollY 意外滚动。
+	// 独立外部浏览器（非内嵌态，如外部 iOS Safari）则继续用 visualViewport 兜底。
 	useEffect(() => {
 		const root = rootRef.current;
 		if (!root || typeof window === "undefined") return;
 		const vv = window.visualViewport;
-		if (!vv) return;
+		const resetOuterScroll = () => {
+			if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+				window.scrollTo(0, 0);
+			}
+		};
 
+		if (isEmbeddedEnvironment()) {
+			window.addEventListener("scroll", resetOuterScroll, { passive: true });
+			vv?.addEventListener("scroll", resetOuterScroll);
+			vv?.addEventListener("resize", resetOuterScroll);
+			return () => {
+				window.removeEventListener("scroll", resetOuterScroll);
+				vv?.removeEventListener("scroll", resetOuterScroll);
+				vv?.removeEventListener("resize", resetOuterScroll);
+			};
+		}
+
+		if (!vv) return;
 		let rafId: number | null = null;
 		const applyViewport = () => {
 			rafId = null;
+			if (isEmbeddedEnvironment()) {
+				resetOuterScroll();
+				return;
+			}
 			const height = Math.round(vv.height);
 			const offsetTop = Math.max(0, Math.round(vv.offsetTop));
 			if (window.innerHeight - height > 40) {
@@ -166,7 +188,7 @@ export default function PublicChatRoomApp() {
 			} else {
 				if (root.style.height) root.style.height = "";
 				if (root.style.transform) root.style.transform = "";
-				if (window.scrollY !== 0) window.scrollTo(0, 0);
+				resetOuterScroll();
 			}
 		};
 		const scheduleApply = () => {
