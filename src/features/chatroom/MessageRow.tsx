@@ -1,5 +1,5 @@
-import { memo, useMemo } from "react";
-import { FiAlertCircle, FiRotateCcw } from "react-icons/fi";
+import { memo, useEffect, useMemo, useState } from "react";
+import { FiAlertCircle, FiLoader, FiRotateCcw } from "react-icons/fi";
 import EmojiText from "../../components/ui/EmojiText";
 import { openAppPage, supportsAppPage } from "../../lib/host-bridge";
 import { isServerMessageId } from "./storage";
@@ -92,6 +92,17 @@ const MessageRow = memo(
 			}
 		};
 
+		const [showSlowSending, setShowSlowSending] = useState(false);
+
+		useEffect(() => {
+			if (message.localState !== "sending") {
+				setShowSlowSending(false);
+				return;
+			}
+			const timer = window.setTimeout(() => setShowSlowSending(true), 400);
+			return () => window.clearTimeout(timer);
+		}, [message.localState]);
+
 		const initial = (message.senderNickname || "向").slice(0, 1).toUpperCase();
 
 		return (
@@ -143,7 +154,7 @@ const MessageRow = memo(
 							}`}
 						>
 							<div
-								className={`mb-1 flex items-center gap-1.5 text-[11.5px] text-muted-foreground ${
+								className={`mb-1 flex min-h-[20px] items-center gap-1.5 text-[11.5px] leading-5 text-muted-foreground ${
 									message.mine ? "flex-row-reverse" : "flex-row"
 								}`}
 							>
@@ -156,7 +167,7 @@ const MessageRow = memo(
 										type="button"
 										disabled={recalling}
 										onClick={() => onRecall(message.messageId)}
-										className="ml-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground/80 opacity-90 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 sm:opacity-0 sm:group-hover:opacity-100"
+										className="ml-1 rounded px-1.5 text-[11px] leading-5 text-muted-foreground/80 opacity-90 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 sm:opacity-0 sm:group-hover:opacity-100"
 									>
 										{recalling ? "撤回中" : "撤回"}
 									</button>
@@ -172,7 +183,9 @@ const MessageRow = memo(
 									<button
 										type="button"
 										onClick={() => onPreviewImage(message.content)}
-										className="block overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none transition-transform active:scale-[0.99]"
+										className={`block overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none transition-[opacity,transform] duration-200 active:scale-[0.99] ${
+											message.localState === "sending" ? "opacity-80" : "opacity-100"
+										}`}
 									>
 										<img
 											src={message.content}
@@ -185,20 +198,23 @@ const MessageRow = memo(
 									</button>
 								) : (
 									<div
-										className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.03)] ${
+										className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-opacity duration-200 ${
 											message.mine
 												? "rounded-tr-md bg-primary text-primary-foreground"
 												: "rounded-tl-md border border-border/70 bg-card text-foreground"
+										} ${
+											message.localState === "sending" ? "opacity-80" : "opacity-100"
 										}`}
 									>
 										<EmojiText text={message.content} />
 									</div>
 								)}
 
-								{message.localState === "sending" && (
-									<span className="shrink-0 text-[11px] text-muted-foreground">
-										发送中…
-									</span>
+								{showSlowSending && message.localState === "sending" && (
+									<FiLoader
+										aria-label="发送中"
+										className="mb-1 h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground/75"
+									/>
 								)}
 
 								{message.localState === "failed" && (
@@ -228,7 +244,10 @@ const MessageRow = memo(
 		prev.message.recalled === next.message.recalled &&
 		prev.message.localState === next.message.localState &&
 		prev.message.content === next.message.content &&
-		prev.message.mine === next.message.mine,
+		prev.message.mine === next.message.mine &&
+		prev.message.senderNickname === next.message.senderNickname &&
+		prev.message.senderAvatar === next.message.senderAvatar &&
+		prev.message.createTime === next.message.createTime,
 );
 
 export default MessageRow;

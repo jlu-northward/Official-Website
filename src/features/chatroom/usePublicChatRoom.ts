@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchCurrentUserUid } from "../web-api";
+import { fetchCurrentUserProfile } from "../web-api";
 import { watchWebSession } from "../web-auth";
 import {
 	fetchPublicChatRoomMessages,
@@ -9,9 +9,11 @@ import {
 	sendPublicChatRoomMessage,
 } from "./api";
 import {
-	compareNumericId,
+	formatLocalIsoDate,
 	isServerMessageId,
+	mergeMessagesAscending,
 	normalizeMessageId,
+	normalizeServerMessage,
 	readStoredChatRoomPreview,
 	writeLastSeenMessageId,
 	writeStoredChatRoomPreview,
@@ -27,66 +29,22 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 const BACKGROUND_DISCONNECT_DELAY_MS = 30_000;
 const PREVIEW_SAVE_DEBOUNCE_MS = 1800;
 
-function normalizeServerMessage(
-	msg: PublicChatRoomMessage,
-): PublicChatRoomMessage {
-	return {
-		...msg,
-		messageId: normalizeMessageId(msg.messageId),
-	};
-}
-
-function mergeMessagesAscending(
-	existing: PublicChatRoomMessage[],
-	incoming: PublicChatRoomMessage[],
-): PublicChatRoomMessage[] {
-	if (!incoming.length) return existing;
-	const next = existing.slice();
-	const byId = new Map<string, number>();
-	const byClientId = new Map<string, number>();
-
-	for (let i = 0; i < next.length; i++) {
-		const item = next[i];
-		if (isServerMessageId(item.messageId)) byId.set(item.messageId, i);
-		if (item.clientMsgId) byClientId.set(item.clientMsgId, i);
-	}
-
-	let dropped: Set<number> | null = null;
-	for (const rawMsg of incoming) {
-		const msg = rawMsg.localState ? rawMsg : normalizeServerMessage(rawMsg);
-		const hasServerId = isServerMessageId(msg.messageId);
-		const idIdx = hasServerId ? byId.get(msg.messageId) : undefined;
-		const clientIdx = msg.clientMsgId ? byClientId.get(msg.clientMsgId) : undefined;
-		const targetIdx = idIdx ?? clientIdx;
-		if (targetIdx === undefined) {
-			const idx = next.length;
-			next.push(msg);
-			if (hasServerId) byId.set(msg.messageId, idx);
-			if (msg.clientMsgId) byClientId.set(msg.clientMsgId, idx);
-		} else {
-			next[targetIdx] = msg;
-			if (idIdx !== undefined && clientIdx !== undefined && idIdx !== clientIdx) {
-				dropped ??= new Set<number>();
-				dropped.add(clientIdx);
+function extractCachedSelfProfile(messages: PublicChatRoomMessage[] | undefined): {
+	nickname: string;
+	avatar: string | null;
+} {
+	if (messages?.length) {
+		for (let i = messages.length - 1; i >= 0; i--) {
+			const msg = messages[i];
+			if (msg.mine && msg.senderNickname) {
+				return {
+					nickname: msg.senderNickname,
+					avatar: msg.senderAvatar ?? null,
+				};
 			}
-			if (hasServerId) byId.set(msg.messageId, targetIdx);
-			if (msg.clientMsgId) byClientId.set(msg.clientMsgId, targetIdx);
 		}
 	}
-
-	const result = dropped
-		? next.filter((_, index) => !dropped!.has(index))
-		: next;
-
-	result.sort((a, b) => {
-		const aServer = isServerMessageId(a.messageId);
-		const bServer = isServerMessageId(b.messageId);
-		if (aServer && bServer && a.messageId !== b.messageId) {
-			return compareNumericId(a.messageId, b.messageId);
-		}
-		return a.createTime.localeCompare(b.createTime);
-	});
-	return result;
+	return { nickname: "我", avatar: null };
 }
 
 function makeClientMsgId(): string {
@@ -149,6 +107,10 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 
 	const pinnedRef = useRef<boolean>(true);
 	const currentUidRef = useRef<number | null>(null);
+	const currentUserProfileRef = useRef<{
+		nickname: string;
+		avatar: string | null;
+	}>(extractCachedSelfProfile(initialStored.current?.messages));
 	const conversationIdRef = useRef<number | null>(conversationId);
 	const messagesRef = useRef<PublicChatRoomMessage[]>(messages);
 	const mutedRef = useRef<boolean>(muted);
@@ -330,6 +292,15 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			if (!mountedRef.current) return null;
 
 			const records = resp.records.map(normalizeServerMessage);
+			for (let i = records.length - 1; i >= 0; i--) {
+				if (records[i].mine && records[i].senderNickname) {
+					currentUserProfileRef.current = {
+						nickname: records[i].senderNickname,
+						avatar: records[i].senderAvatar ?? currentUserProfileRef.current.avatar,
+					};
+					break;
+				}
+			}
 			setConversationId(resp.conversationId);
 			conversationIdRef.current = resp.conversationId;
 			setMuted(resp.muted);
@@ -549,18 +520,22 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	const bootstrap = useCallback(
 		async (forceFull = false) => {
 			setError(null);
-			if (forceFull || !messagesRef.current.length) {
+			if (!messagesRef.current.length) {
 				setLoadingInitial(true);
 			}
 			try {
-				const [uid, roomId] = await Promise.all([
-					fetchCurrentUserUid().catch(() => null),
+				const [profile, roomId] = await Promise.all([
+					fetchCurrentUserProfile().catch(() => null),
 					syncLatestOrIncremental(forceFull),
 				]);
 				if (!mountedRef.current) return;
-				if (uid) {
-					setCurrentUid(uid);
-					currentUidRef.current = uid;
+				if (profile) {
+					setCurrentUid(profile.uid);
+					currentUidRef.current = profile.uid;
+					currentUserProfileRef.current = {
+						nickname: profile.nickname || currentUserProfileRef.current.nickname,
+						avatar: profile.avatar ?? currentUserProfileRef.current.avatar,
+					};
 				}
 				if (roomId) {
 					if (
@@ -715,14 +690,14 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				messageId: `local-${clientMsgId}`,
 				conversationId: conversationIdRef.current ?? 0,
 				senderId: currentUidRef.current ?? 0,
-				senderNickname: "我",
-				senderAvatar: null,
+				senderNickname: currentUserProfileRef.current.nickname,
+				senderAvatar: currentUserProfileRef.current.avatar,
 				type,
 				content: previewContent || trimmed,
 				clientMsgId,
 				status: 1,
 				recalled: false,
-				createTime: new Date().toISOString(),
+				createTime: formatLocalIsoDate(),
 				mine: true,
 				localState: "sending",
 				retryContent: trimmed,
@@ -746,6 +721,12 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				if (!currentUidRef.current && saved.senderId > 0) {
 					currentUidRef.current = saved.senderId;
 					setCurrentUid(saved.senderId);
+				}
+				if (saved.senderNickname) {
+					currentUserProfileRef.current = {
+						nickname: saved.senderNickname,
+						avatar: saved.senderAvatar ?? currentUserProfileRef.current.avatar,
+					};
 				}
 				setMessages((prev) => {
 					let next = mergeMessagesAscending(prev, [

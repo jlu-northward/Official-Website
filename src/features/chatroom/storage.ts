@@ -24,6 +24,102 @@ export function compareNumericId(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** 生成与后端 LocalDateTime 同格式的本地时间字符串（YYYY-MM-DDTHH:mm:ss），避免 UTC 字符串导致的排序跳动与时间头闪烁。 */
+export function formatLocalIsoDate(date = new Date()): string {
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+/**
+ * 稳定的 React 渲染 key：优先使用 clientMsgId，确保乐观消息从 local-* 转为服务端雪花 ID 时
+ * 复用同一个 DOM 节点，零卸载重建、零图片闪烁。
+ */
+export function getMessageRenderKey(
+	msg: Pick<PublicChatRoomMessage, "messageId" | "clientMsgId">,
+	fallbackIndex = 0,
+): string {
+	if (msg.clientMsgId) return `c-${msg.clientMsgId}`;
+	if (isServerMessageId(msg.messageId)) return `m-${msg.messageId}`;
+	return `tmp-${msg.messageId || fallbackIndex}`;
+}
+
+export function normalizeServerMessage(
+	msg: PublicChatRoomMessage,
+): PublicChatRoomMessage {
+	return {
+		...msg,
+		messageId: normalizeMessageId(msg.messageId),
+	};
+}
+
+/**
+ * 升序合并消息列表（服务端雪花 ID 严格升序；本地乐观发送中的消息始终保持在已确认消息之后，
+ * 彻底避免客户端时钟偏差或时区差异导致刚发出的消息插入历史消息上方引起列表抖动）。
+ */
+export function mergeMessagesAscending(
+	existing: PublicChatRoomMessage[],
+	incoming: PublicChatRoomMessage[],
+): PublicChatRoomMessage[] {
+	if (!incoming.length) return existing;
+	const next = existing.slice();
+	const byId = new Map<string, number>();
+	const byClientId = new Map<string, number>();
+
+	for (let i = 0; i < next.length; i++) {
+		const item = next[i];
+		if (isServerMessageId(item.messageId)) byId.set(item.messageId, i);
+		if (item.clientMsgId) byClientId.set(item.clientMsgId, i);
+	}
+
+	let dropped: Set<number> | null = null;
+	for (const rawMsg of incoming) {
+		const msg = rawMsg.localState ? rawMsg : normalizeServerMessage(rawMsg);
+		const hasServerId = isServerMessageId(msg.messageId);
+		const idIdx = hasServerId ? byId.get(msg.messageId) : undefined;
+		const clientIdx = msg.clientMsgId ? byClientId.get(msg.clientMsgId) : undefined;
+		const targetIdx = idIdx ?? clientIdx;
+		if (targetIdx === undefined) {
+			const idx = next.length;
+			next.push(msg);
+			if (hasServerId) byId.set(msg.messageId, idx);
+			if (msg.clientMsgId) byClientId.set(msg.clientMsgId, idx);
+		} else {
+			next[targetIdx] = msg;
+			if (idIdx !== undefined && clientIdx !== undefined && idIdx !== clientIdx) {
+				dropped ??= new Set<number>();
+				dropped.add(clientIdx);
+			}
+			if (hasServerId) byId.set(msg.messageId, targetIdx);
+			if (msg.clientMsgId) byClientId.set(msg.clientMsgId, targetIdx);
+		}
+	}
+
+	const filtered = dropped
+		? next.filter((_, index) => !dropped!.has(index))
+		: next;
+
+	const orderMap = new Map<PublicChatRoomMessage, number>();
+	for (let i = 0; i < filtered.length; i++) {
+		orderMap.set(filtered[i], i);
+	}
+
+	filtered.sort((a, b) => {
+		const aServer = isServerMessageId(a.messageId);
+		const bServer = isServerMessageId(b.messageId);
+		if (aServer && bServer) {
+			if (a.messageId !== b.messageId) {
+				return compareNumericId(a.messageId, b.messageId);
+			}
+			return (orderMap.get(a) ?? 0) - (orderMap.get(b) ?? 0);
+		}
+		if (aServer !== bServer) {
+			return aServer ? -1 : 1;
+		}
+		return (orderMap.get(a) ?? 0) - (orderMap.get(b) ?? 0);
+	});
+	return filtered;
+}
+
 interface StoredPreviewPayload {
 	conversationId: number;
 	muted: boolean;
