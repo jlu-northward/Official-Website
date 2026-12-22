@@ -456,3 +456,21 @@ export function resolveCommentImages(
 		.filter((u): u is string => u !== null)
 		.slice(0, limit);
 }
+
+/** 构造呼起向北 App 对应帖子的深链地址。 */
+export function buildOpenAppHref(postId: string | number): string {
+	return `northward://app/?postId=${String(postId)}`;
+}
+
+/** 计算楼层未展示的剩余回复数；兼容旧后端未返回 replyCount 的情况。 */
+export function resolveRemainingReplyCount(
+	replyCount: number | null | undefined,
+	shownReplies: number,
+): number {
+	const total = normalizeLikeCount(replyCount);
+	if (total === null) return 0;
+	const shown = Number.isFinite(shownReplies)
+		? Math.max(0, Math.trunc(shownReplies))
+		: 0;
+	return Math.max(0, total - shown);
+}

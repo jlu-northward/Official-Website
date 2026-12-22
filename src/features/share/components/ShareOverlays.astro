@@ -1,10 +1,13 @@
 ---
+import { buildOpenAppHref } from "../content";
+
 interface Props {
 	postId: string;
 }
 
 const { postId } = Astro.props;
 const CTA_LABEL = "去向北 App，查看更多内容";
+const openAppHref = buildOpenAppHref(postId);
 ---
 
 <div
@@ -13,7 +16,7 @@ const CTA_LABEL = "去向北 App，查看更多内容";
 	<a
 		class="pointer-events-auto mx-auto flex h-14 max-w-md items-center gap-3 rounded-2xl bg-gradient-to-r from-brand-start to-brand-end pl-2.5 pr-4 text-brand-foreground shadow-xl shadow-brand-start/25 ring-1 ring-inset ring-white/10 transition-transform active:scale-[0.98]"
 		data-open-app
-		href={`northward://app/?postId=${postId}`}
+		href={openAppHref}
 	>
 		<img
 			class="size-9 shrink-0 rounded-[10px]"

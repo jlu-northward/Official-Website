@@ -4,6 +4,7 @@ import {
 	ANONYMOUS_AVATAR_URL,
 	DEFAULT_AVATAR_URL,
 	buildDescription,
+	buildOpenAppHref,
 	collectShareMusicRefs,
 	extractMusicRefs,
 	formatShareDate,
@@ -14,6 +15,7 @@ import {
 	renderInline,
 	renderMarkdown,
 	resolveCommentImages,
+	resolveRemainingReplyCount,
 	resolveShareAvatarUrl,
 	safeUrl,
 } from "../src/features/share/content.ts";
@@ -318,4 +320,17 @@ test("resolveCommentImages filters unsafe URLs and caps count", () => {
 			"https://northward.zone/media/3.jpg",
 		],
 	);
+});
+
+test("buildOpenAppHref generates consistent deep link URL", () => {
+	assert.equal(buildOpenAppHref("12345"), "northward://app/?postId=12345");
+	assert.equal(buildOpenAppHref(678), "northward://app/?postId=678");
+});
+
+test("resolveRemainingReplyCount handles truncated, complete, and missing reply counts", () => {
+	assert.equal(resolveRemainingReplyCount(undefined, 2), 0);
+	assert.equal(resolveRemainingReplyCount(null, 2), 0);
+	assert.equal(resolveRemainingReplyCount(2, 2), 0);
+	assert.equal(resolveRemainingReplyCount(1, 2), 0);
+	assert.equal(resolveRemainingReplyCount(7, 2), 5);
 });

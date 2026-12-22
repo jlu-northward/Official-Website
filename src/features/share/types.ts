@@ -36,11 +36,13 @@ export interface ShareComment {
 	imageUrls: string[];
 	anonymous?: boolean;
 	likeCount?: number;
+	pinned?: boolean;
 }
 
 export interface ShareFloor {
 	first: ShareComment;
 	replies: ShareComment[];
+	replyCount?: number;
 }
 
 export interface PublicPostSharePage {
