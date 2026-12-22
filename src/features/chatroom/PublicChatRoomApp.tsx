@@ -1,7 +1,6 @@
 import {
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -73,20 +72,15 @@ export default function PublicChatRoomApp() {
 	const listRef = useRef<HTMLDivElement | null>(null);
 	const composerRef = useRef<ChatComposerHandle | null>(null);
 	const pinnedRef = useRef<boolean>(true);
-	const prevScrollHeightRef = useRef<number | null>(null);
-	const didInitialScrollRef = useRef<boolean>(false);
+	const hasInitializedListRef = useRef<boolean>(false);
 	const highlightTimerRef = useRef<number | null>(null);
-	const pinRafRef = useRef<number | null>(null);
 	const scrollRafRef = useRef<number | null>(null);
 	const isTouchingListRef = useRef<boolean>(false);
 	const listTouchStartYRef = useRef<number | null>(null);
 	const didDismissOnDragRef = useRef<boolean>(false);
-	const programmaticScrollUntilRef = useRef<number>(0);
-	const lastSmoothScrollAtRef = useRef<number>(0);
 	const lastTailKeyRef = useRef<string | null>(null);
 	const knownKeysRef = useRef<Set<string>>(new Set());
 	const menuOpenRef = useRef<boolean>(false);
-	const lastListHeightRef = useRef<number>(0);
 
 	const [menuState, setMenuState] = useState<FloatingMenuState | null>(null);
 	const [replyTarget, setReplyTarget] = useState<PublicChatRoomMessage | null>(
@@ -115,24 +109,10 @@ export default function PublicChatRoomApp() {
 			if (highlightTimerRef.current !== null) {
 				window.clearTimeout(highlightTimerRef.current);
 			}
-			if (pinRafRef.current !== null) {
-				window.cancelAnimationFrame(pinRafRef.current);
-			}
 			if (scrollRafRef.current !== null) {
 				window.cancelAnimationFrame(scrollRafRef.current);
 			}
 		};
-	}, []);
-
-	const schedulePinToBottom = useCallback(() => {
-		if (!pinnedRef.current || pinRafRef.current !== null) return;
-		pinRafRef.current = window.requestAnimationFrame(() => {
-			pinRafRef.current = null;
-			const el = listRef.current;
-			if (el && pinnedRef.current) {
-				el.scrollTop = el.scrollHeight;
-			}
-		});
 	}, []);
 
 	// 若弹窗或引用目标对应的消息被撤回，自动清理
@@ -226,7 +206,7 @@ export default function PublicChatRoomApp() {
 	const freshEnterKeys = useMemo(() => {
 		const fresh = new Set<string>();
 		const known = knownKeysRef.current;
-		const hasBaseline = didInitialScrollRef.current && known.size > 0;
+		const hasBaseline = hasInitializedListRef.current && known.size > 0;
 		const prevTailKey = lastTailKeyRef.current;
 		const nextTailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
 		const nextTailKey = nextTailMsg
@@ -244,18 +224,22 @@ export default function PublicChatRoomApp() {
 		for (let i = 0; i < messages.length; i++) {
 			known.add(getMessageRenderKey(messages[i], i));
 		}
+		if (messages.length > 0) {
+			hasInitializedListRef.current = true;
+		}
+		lastTailKeyRef.current = nextTailKey;
 		return fresh;
 	}, [messages]);
 
+	// flex-direction: column-reverse 下，scrollTop === 0 即为最新消息底部，
+	// 键盘展开/收起、图片加载、顶部翻页加载历史消息均由浏览器 C++ 引擎在同帧内原生锚定底部，
+	// 无需 ResizeObserver 与 JS 补滚。
 	const scrollToBottom = useCallback(
 		(smooth = false) => {
 			const el = listRef.current;
 			if (!el) return;
-			if (smooth) {
-				programmaticScrollUntilRef.current = performance.now() + 380;
-			}
 			el.scrollTo({
-				top: el.scrollHeight,
+				top: 0,
 				behavior: smooth ? "smooth" : "auto",
 			});
 			pinnedRef.current = true;
@@ -264,93 +248,6 @@ export default function PublicChatRoomApp() {
 		},
 		[clearUnreadBelow, setPinnedToBottom],
 	);
-
-	// 向上翻页保持视觉锚点不跳动；新消息到达且位于底部时轻柔平滑滚到底部
-	useLayoutEffect(() => {
-		const el = listRef.current;
-		if (!el) return;
-
-		const nextTailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
-		const nextTailKey = nextTailMsg
-			? getMessageRenderKey(nextTailMsg, messages.length - 1)
-			: null;
-		const tailAppended =
-			didInitialScrollRef.current &&
-			nextTailKey !== null &&
-			nextTailKey !== lastTailKeyRef.current;
-		lastTailKeyRef.current = nextTailKey;
-
-		if (prevScrollHeightRef.current !== null) {
-			const delta = el.scrollHeight - prevScrollHeightRef.current;
-			el.scrollTop += Math.max(0, delta);
-			prevScrollHeightRef.current = null;
-			return;
-		}
-
-		if (!didInitialScrollRef.current && messages.length > 0) {
-			el.scrollTop = el.scrollHeight;
-			didInitialScrollRef.current = true;
-			return;
-		}
-
-		if (pinnedRef.current) {
-			const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-			const now = performance.now();
-			const shouldSmooth =
-				tailAppended &&
-				!isTouchingListRef.current &&
-				gap > 4 &&
-				gap < 320 &&
-				now - lastSmoothScrollAtRef.current > 180;
-			if (shouldSmooth) {
-				lastSmoothScrollAtRef.current = now;
-				programmaticScrollUntilRef.current = now + 380;
-				el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-			} else {
-				el.scrollTop = el.scrollHeight;
-			}
-		}
-	}, [messages]);
-
-	// 统一零回流高度差补偿：
-	// 1. 键盘/表情面板弹出（容器变矮 delta > 0）：直接 el.scrollTop += delta（不读 scrollHeight），
-	//    无论原本在底部还是在中间看历史消息，当前底沿消息都稳稳贴在输入框正上方，绝不会跳去前面旧对话；
-	// 2. 键盘收起（容器变高 delta < 0）：吸底或手指拖拽时零操作交给浏览器原生顺滑展开；
-	//    若原本停在历史位置且非拖拽态，按 delta 精准回退恢复原视角。
-	const syncListHeightDelta = useCallback((el: HTMLDivElement, nextHeight: number) => {
-		if (nextHeight <= 0) return false;
-		const prevHeight = lastListHeightRef.current;
-		if (prevHeight <= 0) {
-			lastListHeightRef.current = nextHeight;
-			return false;
-		}
-		const delta = prevHeight - nextHeight;
-		if (delta === 0) return false;
-		lastListHeightRef.current = nextHeight;
-		if (Math.abs(delta) > 8 && menuOpenRef.current) {
-			setMenuState(null);
-		}
-		if (isTouchingListRef.current) {
-			return true;
-		}
-		if (delta > 0) {
-			el.scrollTop += delta;
-		} else if (!pinnedRef.current) {
-			el.scrollTop = Math.max(0, el.scrollTop + delta);
-		}
-		return true;
-	}, []);
-
-	useEffect(() => {
-		const el = listRef.current;
-		if (!el || typeof ResizeObserver === "undefined") return;
-		lastListHeightRef.current = el.clientHeight;
-		const observer = new ResizeObserver(() => {
-			syncListHeightDelta(el, el.clientHeight);
-		});
-		observer.observe(el);
-		return () => observer.disconnect();
-	}, [syncListHeightDelta]);
 
 	const handleScroll = useCallback(() => {
 		if (menuOpenRef.current) {
@@ -361,40 +258,28 @@ export default function PublicChatRoomApp() {
 			scrollRafRef.current = null;
 			const el = listRef.current;
 			if (!el) return;
-			// 若此次 scroll 由键盘/表情面板改变容器高度触发，先做无回流差值补偿并跳过失锚判定，
-			// 彻底根除「键盘一弹起 pinnedRef 就被误判为 false 导致视角停在前面旧消息」的问题。
-			if (syncListHeightDelta(el, el.clientHeight)) {
-				return;
+			const distanceToBottom = Math.abs(el.scrollTop);
+			const isPinned = distanceToBottom < 80;
+			if (isPinned !== pinnedRef.current) {
+				pinnedRef.current = isPinned;
+				setPinnedToBottom(isPinned);
 			}
-			const distanceToBottom =
-				el.scrollHeight - el.scrollTop - el.clientHeight;
-			const inProgrammaticGlide =
-				performance.now() < programmaticScrollUntilRef.current &&
-				!isTouchingListRef.current;
-			if (!inProgrammaticGlide) {
-				const isPinned = distanceToBottom < 80;
-				if (isPinned !== pinnedRef.current) {
-					pinnedRef.current = isPinned;
-					setPinnedToBottom(isPinned);
-				}
-			}
-			if (el.scrollTop < 72 && hasMore && !loadingMore && !loadingInitial) {
-				prevScrollHeightRef.current = el.scrollHeight;
+			const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+			const distanceToTop = maxScroll - distanceToBottom;
+			if (
+				maxScroll > 0 &&
+				distanceToTop < 72 &&
+				hasMore &&
+				!loadingMore &&
+				!loadingInitial
+			) {
 				void loadOlderMessages();
 			}
 		});
-	}, [
-		hasMore,
-		loadOlderMessages,
-		loadingInitial,
-		loadingMore,
-		setPinnedToBottom,
-		syncListHeightDelta,
-	]);
+	}, [hasMore, loadOlderMessages, loadingInitial, loadingMore, setPinnedToBottom]);
 
 	const handleListTouchStart = useCallback((e: React.TouchEvent) => {
 		isTouchingListRef.current = true;
-		programmaticScrollUntilRef.current = 0;
 		didDismissOnDragRef.current = false;
 		listTouchStartYRef.current =
 			e.touches.length === 1 ? e.touches[0].clientY : null;
@@ -424,8 +309,8 @@ export default function PublicChatRoomApp() {
 	}, []);
 
 	const handleImageLoad = useCallback(() => {
-		schedulePinToBottom();
-	}, [schedulePinToBottom]);
+		// column-reverse 容器下图片撑开高度时底部原生锚定，无需 JS 强写 scrollTop
+	}, []);
 
 	const handleSend = useCallback(
 		async (
@@ -434,6 +319,10 @@ export default function PublicChatRoomApp() {
 			previewContent?: string,
 			replyTo?: PublicChatRoomQuotedMessage | null,
 		) => {
+			const el = listRef.current;
+			if (el && Math.abs(el.scrollTop) > 4) {
+				el.scrollTo({ top: 0, behavior: "smooth" });
+			}
 			pinnedRef.current = true;
 			setPinnedToBottom(true);
 			await sendMessage(type, content, previewContent, replyTo);
@@ -663,7 +552,7 @@ export default function PublicChatRoomApp() {
 					</div>
 				</div>
 
-				<div className="flex shrink-0 items-center gap-1.5">
+				<div className="embedded:hidden flex shrink-0 items-center gap-1.5">
 					<button
 						type="button"
 						onClick={() => void reload()}
@@ -672,9 +561,7 @@ export default function PublicChatRoomApp() {
 					>
 						<FiRefreshCw className="h-4 w-4" />
 					</button>
-					<div className="embedded:hidden">
-						<ThemeButton />
-					</div>
+					<ThemeButton />
 				</div>
 			</header>
 
@@ -692,7 +579,7 @@ export default function PublicChatRoomApp() {
 				</div>
 			)}
 
-			{/* 消息流区域 */}
+			{/* 消息流区域：采用 flex-col-reverse 原生底部零点锚定 */}
 			<div className="relative min-h-0 flex-1">
 				<div
 					ref={listRef}
@@ -702,83 +589,79 @@ export default function PublicChatRoomApp() {
 					onTouchEnd={handleListTouchEnd}
 					onTouchCancel={handleListTouchEnd}
 					onClick={handleListClick}
-					className="chatroom-scroll-area h-full overflow-y-auto overscroll-contain pb-4 pt-3 scrollbar-hide"
+					className="chatroom-scroll-area flex h-full flex-col-reverse overflow-y-auto overscroll-contain scrollbar-hide"
 				>
-					{loadingInitial ? (
-						<div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-							<FiLoader className="h-5 w-5 animate-spin" />
-							<span>正在进入公共聊天室…</span>
-						</div>
-					) : error && messages.length === 0 ? (
-						<div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-							<p className="text-sm text-muted-foreground">{error}</p>
-							<button
-								type="button"
-								onClick={() => void reload()}
-								className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-							>
-								<FiRefreshCw className="h-3.5 w-3.5" />
-								重新加载
-							</button>
-						</div>
-					) : (
-						<>
-							<div className="mb-2 flex justify-center">
-								{loadingMore ? (
-									<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-										<FiLoader className="h-3.5 w-3.5 animate-spin" />
-										加载更早消息…
-									</span>
-								) : hasMore ? (
-									<button
-										type="button"
-										onClick={() => {
-											if (listRef.current) {
-												prevScrollHeightRef.current =
-													listRef.current.scrollHeight;
-											}
-											void loadOlderMessages();
-										}}
-										className="rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-									>
-										加载更早消息
-									</button>
-								) : messages.length > 0 ? (
-									<span className="text-[11.5px] text-muted-foreground/70">
-										已经到顶啦
-									</span>
-								) : null}
+					<div className="flex min-h-full shrink-0 flex-col justify-start pb-4 pt-3">
+						{loadingInitial ? (
+							<div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+								<FiLoader className="h-5 w-5 animate-spin" />
+								<span>正在进入公共聊天室…</span>
 							</div>
-
-							{messages.length === 0 ? (
-								<div className="flex h-[60%] flex-col items-center justify-center gap-1.5 px-6 text-center text-muted-foreground">
-									<p className="text-sm font-medium text-foreground/80">
-										还没有人发言
-									</p>
-									<p className="text-xs">发一条消息，开启今天的校园闲聊吧</p>
+						) : error && messages.length === 0 ? (
+							<div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+								<p className="text-sm text-muted-foreground">{error}</p>
+								<button
+									type="button"
+									onClick={() => void reload()}
+									className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+								>
+									<FiRefreshCw className="h-3.5 w-3.5" />
+									重新加载
+								</button>
+							</div>
+						) : (
+							<>
+								<div className="mb-2 flex justify-center">
+									{loadingMore ? (
+										<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+											<FiLoader className="h-3.5 w-3.5 animate-spin" />
+											加载更早消息…
+										</span>
+									) : hasMore ? (
+										<button
+											type="button"
+											onClick={() => void loadOlderMessages()}
+											className="rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+										>
+											加载更早消息
+										</button>
+									) : messages.length > 0 ? (
+										<span className="text-[11.5px] text-muted-foreground/70">
+											已经到顶啦
+										</span>
+									) : null}
 								</div>
-							) : (
-								messages.map((msg, idx) => {
-									const rowKey = getMessageRenderKey(msg, idx);
-									return (
-										<MessageRow
-											key={rowKey}
-											message={msg}
-											showTimeHeader={timeHeaderFlags[idx]}
-											selected={menuState?.message.messageId === msg.messageId}
-											highlighted={highlightedId === msg.messageId}
-											animateEnter={freshEnterKeys.has(rowKey)}
-											onPreviewImage={setPreviewImageUrl}
-											onImageLoad={handleImageLoad}
-											onOpenMenu={handleOpenMenu}
-											onJumpToMessage={handleJumpToMessage}
-											onRetry={handleRetry}
-										/>
-									);
-								})
-							)}
-						</>
-					)}
+
+								{messages.length === 0 ? (
+									<div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center text-muted-foreground">
+										<p className="text-sm font-medium text-foreground/80">
+											还没有人发言
+										</p>
+										<p className="text-xs">发一条消息，开启今天的校园闲聊吧</p>
+									</div>
+								) : (
+									messages.map((msg, idx) => {
+										const rowKey = getMessageRenderKey(msg, idx);
+										return (
+											<MessageRow
+												key={rowKey}
+												message={msg}
+												showTimeHeader={timeHeaderFlags[idx]}
+												selected={menuState?.message.messageId === msg.messageId}
+												highlighted={highlightedId === msg.messageId}
+												animateEnter={freshEnterKeys.has(rowKey)}
+												onPreviewImage={setPreviewImageUrl}
+												onImageLoad={handleImageLoad}
+												onOpenMenu={handleOpenMenu}
+												onJumpToMessage={handleJumpToMessage}
+												onRetry={handleRetry}
+											/>
+										);
+									})
+								)}
+							</>
+						)}
+					</div>
 				</div>
 
 				{/* 悬浮未读新消息胶囊 */}
