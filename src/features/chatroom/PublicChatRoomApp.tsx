@@ -6,6 +6,7 @@ import {
 	FiLoader,
 	FiLock,
 	FiRefreshCw,
+	FiRotateCcw,
 	FiX,
 } from "react-icons/fi";
 import ThemeButton from "../../components/ui/ThemeButton";
@@ -14,7 +15,10 @@ import {
 	supportsHostCapability,
 } from "../../lib/host-bridge";
 import ChatComposer from "./ChatComposer";
-import MessageRow, { parseServerDate } from "./MessageRow";
+import MessageRow, {
+	isWithinSelfRecallWindow,
+	parseServerDate,
+} from "./MessageRow";
 import { getMessageRenderKey } from "./storage";
 import type { ChatRoomMessageType, PublicChatRoomMessage } from "./types";
 import { usePublicChatRoom } from "./usePublicChatRoom";
@@ -59,10 +63,22 @@ export default function PublicChatRoomApp() {
 	const prevScrollHeightRef = useRef<number | null>(null);
 	const didInitialScrollRef = useRef<boolean>(false);
 
+	const [actionTarget, setActionTarget] = useState<PublicChatRoomMessage | null>(
+		null,
+	);
 	const [recallingId, setRecallingId] = useState<string | null>(null);
 	const [toast, setToast] = useState<string | null>(null);
 	const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 	const [savingImage, setSavingImage] = useState(false);
+
+	useEffect(() => {
+		if (!actionTarget) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setActionTarget(null);
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [actionTarget]);
 
 	const showToast = useCallback((msg: string) => {
 		setToast(msg);
@@ -156,20 +172,31 @@ export default function PublicChatRoomApp() {
 		[sendMessage, setPinnedToBottom],
 	);
 
-	const handleRecall = useCallback(
-		async (messageId: string) => {
-			if (recallingId !== null) return;
-			setRecallingId(messageId);
-			try {
-				await recallMessage(messageId);
-			} catch (err) {
-				showToast(err instanceof Error ? err.message : "撤回失败");
-			} finally {
-				setRecallingId(null);
+	const handleLongPressMine = useCallback(
+		(msg: PublicChatRoomMessage) => {
+			if (!isWithinSelfRecallWindow(msg)) {
+				showToast("发送超过 2 分钟的消息无法撤回");
+				return;
 			}
+			setActionTarget(msg);
 		},
-		[recallMessage, recallingId, showToast],
+		[showToast],
 	);
+
+	const handleConfirmRecall = useCallback(async () => {
+		if (!actionTarget || recallingId !== null) return;
+		const targetId = actionTarget.messageId;
+		setRecallingId(targetId);
+		try {
+			await recallMessage(targetId);
+			setActionTarget(null);
+		} catch (err) {
+			setActionTarget(null);
+			showToast(err instanceof Error ? err.message : "撤回失败");
+		} finally {
+			setRecallingId(null);
+		}
+	}, [actionTarget, recallMessage, recallingId, showToast]);
 
 	const handleRetry = useCallback(
 		async (failed: PublicChatRoomMessage) => {
@@ -348,10 +375,10 @@ export default function PublicChatRoomApp() {
 										key={getMessageRenderKey(msg, idx)}
 										message={msg}
 										showTimeHeader={shouldShowTimeHeader(messages, idx)}
-										recalling={recallingId === msg.messageId}
+										selected={actionTarget?.messageId === msg.messageId}
 										onPreviewImage={setPreviewImageUrl}
 										onImageLoad={handleImageLoad}
-										onRecall={handleRecall}
+										onLongPressMine={handleLongPressMine}
 										onRetry={handleRetry}
 									/>
 								))
@@ -387,6 +414,54 @@ export default function PublicChatRoomApp() {
 				onSend={handleSend}
 				onError={showToast}
 			/>
+
+			{/* 长按 / 右键消息操作菜单 */}
+			{actionTarget && (
+				<div
+					role="dialog"
+					aria-modal="true"
+					aria-label="消息操作"
+					onClick={() => {
+						if (recallingId === null) setActionTarget(null);
+					}}
+					className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:items-center"
+				>
+					<div
+						onClick={(e) => e.stopPropagation()}
+						className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
+					>
+						<div className="border-b border-border/60 px-4 py-3 text-center">
+							<p className="truncate text-xs text-muted-foreground">
+								{actionTarget.type === "image"
+									? "[图片消息]"
+									: actionTarget.content}
+							</p>
+						</div>
+						<button
+							type="button"
+							disabled={recallingId !== null}
+							onClick={() => void handleConfirmRecall()}
+							className="flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[14.5px] font-medium text-destructive transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-50"
+						>
+							{recallingId !== null ? (
+								<FiLoader className="h-4 w-4 animate-spin" />
+							) : (
+								<FiRotateCcw className="h-4 w-4" />
+							)}
+							<span>{recallingId !== null ? "撤回中…" : "撤回消息"}</span>
+						</button>
+						<div className="h-1.5 bg-muted/60" />
+						<button
+							type="button"
+							disabled={recallingId !== null}
+							onClick={() => setActionTarget(null)}
+							className="w-full px-4 py-3 text-[14.5px] font-medium text-foreground/85 transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-50"
+						>
+							取消
+						</button>
+					</div>
+				</div>
+			)}
 
 			{/* 图片大图查看器 */}
 			{previewImageUrl && (

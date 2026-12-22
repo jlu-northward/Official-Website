@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiAlertCircle, FiLoader, FiRotateCcw } from "react-icons/fi";
 import EmojiText from "../../components/ui/EmojiText";
 import { openAppPage, supportsAppPage } from "../../lib/host-bridge";
@@ -6,11 +6,33 @@ import { isServerMessageId } from "./storage";
 import type { PublicChatRoomMessage } from "./types";
 
 const TWO_MINUTES_MS = 2 * 60 * 1000;
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_LIMIT_PX = 10;
 
 export function parseServerDate(iso: string): Date {
 	if (!iso) return new Date(Number.NaN);
 	const normalized = iso.includes("T") ? iso : iso.replace(" ", "T");
 	return new Date(normalized);
+}
+
+export function isWithinSelfRecallWindow(
+	message: Pick<
+		PublicChatRoomMessage,
+		"mine" | "recalled" | "localState" | "messageId" | "createTime"
+	>,
+	nowMs = Date.now(),
+): boolean {
+	if (
+		!message.mine ||
+		message.recalled ||
+		message.localState ||
+		!isServerMessageId(message.messageId)
+	) {
+		return false;
+	}
+	const created = parseServerDate(message.createTime).getTime();
+	if (Number.isNaN(created)) return false;
+	return nowMs - created <= TWO_MINUTES_MS;
 }
 
 function formatClock(iso: string): string {
@@ -43,10 +65,10 @@ export function formatDayDivider(iso: string): string {
 interface MessageRowProps {
 	message: PublicChatRoomMessage;
 	showTimeHeader: boolean;
-	recalling: boolean;
+	selected: boolean;
 	onPreviewImage: (url: string) => void;
 	onImageLoad: () => void;
-	onRecall: (messageId: string) => void;
+	onLongPressMine: (message: PublicChatRoomMessage) => void;
 	onRetry: (message: PublicChatRoomMessage) => void;
 }
 
@@ -54,36 +76,94 @@ const MessageRow = memo(
 	function MessageRow({
 		message,
 		showTimeHeader,
-		recalling,
+		selected,
 		onPreviewImage,
 		onImageLoad,
-		onRecall,
+		onLongPressMine,
 		onRetry,
 	}: MessageRowProps) {
 		const timeLabel = useMemo(
-			() => formatClock(message.createTime),
-			[message.createTime],
+			() => (showTimeHeader ? formatClock(message.createTime) : ""),
+			[message.createTime, showTimeHeader],
 		);
 
-		const canSelfRecall = useMemo(() => {
-			if (
-				!message.mine ||
-				message.recalled ||
-				message.localState ||
-				!isServerMessageId(message.messageId)
-			) {
-				return false;
+		const isOwnConfirmed =
+			message.mine &&
+			!message.recalled &&
+			!message.localState &&
+			isServerMessageId(message.messageId);
+
+		const longPressTimerRef = useRef<number | null>(null);
+		const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+		const longPressTriggeredRef = useRef(false);
+
+		const clearLongPress = useCallback(() => {
+			if (longPressTimerRef.current !== null) {
+				window.clearTimeout(longPressTimerRef.current);
+				longPressTimerRef.current = null;
 			}
-			const created = parseServerDate(message.createTime).getTime();
-			if (Number.isNaN(created)) return false;
-			return Date.now() - created <= TWO_MINUTES_MS;
-		}, [
-			message.createTime,
-			message.localState,
-			message.messageId,
-			message.mine,
-			message.recalled,
-		]);
+			touchStartRef.current = null;
+		}, []);
+
+		useEffect(() => () => clearLongPress(), [clearLongPress]);
+
+		const handleTouchStart = useCallback(
+			(e: React.TouchEvent) => {
+				if (!isOwnConfirmed || e.touches.length !== 1) return;
+				const touch = e.touches[0];
+				longPressTriggeredRef.current = false;
+				clearLongPress();
+				touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+				longPressTimerRef.current = window.setTimeout(() => {
+					longPressTimerRef.current = null;
+					longPressTriggeredRef.current = true;
+					if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+						try {
+							navigator.vibrate(12);
+						} catch {
+							// ignore
+						}
+					}
+					onLongPressMine(message);
+				}, LONG_PRESS_MS);
+			},
+			[clearLongPress, isOwnConfirmed, message, onLongPressMine],
+		);
+
+		const handleTouchMove = useCallback(
+			(e: React.TouchEvent) => {
+				const start = touchStartRef.current;
+				if (!start || e.touches.length !== 1) {
+					clearLongPress();
+					return;
+				}
+				const touch = e.touches[0];
+				if (
+					Math.abs(touch.clientX - start.x) > LONG_PRESS_MOVE_LIMIT_PX ||
+					Math.abs(touch.clientY - start.y) > LONG_PRESS_MOVE_LIMIT_PX
+				) {
+					clearLongPress();
+				}
+			},
+			[clearLongPress],
+		);
+
+		const handleTouchEnd = useCallback(() => {
+			clearLongPress();
+		}, [clearLongPress]);
+
+		const handleContextMenu = useCallback(
+			(e: React.MouseEvent) => {
+				if (!isOwnConfirmed) return;
+				e.preventDefault();
+				if (longPressTriggeredRef.current) {
+					longPressTriggeredRef.current = false;
+					return;
+				}
+				onLongPressMine(message);
+			},
+			[isOwnConfirmed, message, onLongPressMine],
+		);
 
 		const handleOpenProfile = () => {
 			if (!message.senderId || message.senderId <= 0) return;
@@ -104,6 +184,16 @@ const MessageRow = memo(
 		}, [message.localState]);
 
 		const initial = (message.senderNickname || "向").slice(0, 1).toUpperCase();
+
+		const bubbleInteractionProps = isOwnConfirmed
+			? {
+					onTouchStart: handleTouchStart,
+					onTouchMove: handleTouchMove,
+					onTouchEnd: handleTouchEnd,
+					onTouchCancel: handleTouchEnd,
+					onContextMenu: handleContextMenu,
+				}
+			: {};
 
 		return (
 			<div className="chatroom-row" style={{ contain: "layout style" }}>
@@ -154,24 +244,13 @@ const MessageRow = memo(
 							}`}
 						>
 							<div
-								className={`mb-1 flex min-h-[20px] items-center gap-1.5 text-[11.5px] leading-5 text-muted-foreground ${
+								className={`mb-1 flex min-h-[18px] items-center text-[11.5px] leading-[18px] text-muted-foreground ${
 									message.mine ? "flex-row-reverse" : "flex-row"
 								}`}
 							>
-								<span className="max-w-[140px] truncate font-medium text-foreground/75">
+								<span className="max-w-[160px] truncate font-medium text-foreground/75">
 									{message.senderNickname}
 								</span>
-								<span className="tabular-nums opacity-70">{timeLabel}</span>
-								{canSelfRecall && (
-									<button
-										type="button"
-										disabled={recalling}
-										onClick={() => onRecall(message.messageId)}
-										className="ml-1 rounded px-1.5 text-[11px] leading-5 text-muted-foreground/80 opacity-90 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 sm:opacity-0 sm:group-hover:opacity-100"
-									>
-										{recalling ? "撤回中" : "撤回"}
-									</button>
-								)}
 							</div>
 
 							<div
@@ -182,9 +261,20 @@ const MessageRow = memo(
 								{message.type === "image" ? (
 									<button
 										type="button"
-										onClick={() => onPreviewImage(message.content)}
-										className={`block overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none transition-[opacity,transform] duration-200 active:scale-[0.99] ${
+										{...bubbleInteractionProps}
+										onClick={() => {
+											if (longPressTriggeredRef.current) {
+												longPressTriggeredRef.current = false;
+												return;
+											}
+											onPreviewImage(message.content);
+										}}
+										className={`block select-none overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none [-webkit-touch-callout:none] transition-[opacity,transform,box-shadow] duration-200 active:scale-[0.99] ${
 											message.localState === "sending" ? "opacity-80" : "opacity-100"
+										} ${
+											selected
+												? "ring-2 ring-primary/50 ring-offset-2 ring-offset-background"
+												: ""
 										}`}
 									>
 										<img
@@ -193,17 +283,22 @@ const MessageRow = memo(
 											loading="lazy"
 											decoding="async"
 											onLoad={onImageLoad}
-											className="max-h-60 min-h-[96px] min-w-[96px] max-w-[230px] object-cover sm:max-w-[280px]"
+											className="pointer-events-none max-h-60 min-h-[96px] min-w-[96px] max-w-[230px] object-cover sm:max-w-[280px]"
 										/>
 									</button>
 								) : (
 									<div
-										className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-opacity duration-200 ${
+										{...bubbleInteractionProps}
+										className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-[opacity,box-shadow] duration-200 ${
 											message.mine
-												? "rounded-tr-md bg-primary text-primary-foreground"
+												? "select-none rounded-tr-md bg-primary text-primary-foreground [-webkit-touch-callout:none] sm:select-text"
 												: "rounded-tl-md border border-border/70 bg-card text-foreground"
 										} ${
 											message.localState === "sending" ? "opacity-80" : "opacity-100"
+										} ${
+											selected
+												? "ring-2 ring-primary/50 ring-offset-2 ring-offset-background"
+												: ""
 										}`}
 									>
 										<EmojiText text={message.content} />
@@ -237,7 +332,7 @@ const MessageRow = memo(
 	},
 	(prev, next) =>
 		prev.showTimeHeader === next.showTimeHeader &&
-		prev.recalling === next.recalling &&
+		prev.selected === next.selected &&
 		prev.message.messageId === next.message.messageId &&
 		prev.message.clientMsgId === next.message.clientMsgId &&
 		prev.message.status === next.message.status &&
