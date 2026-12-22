@@ -311,7 +311,7 @@ const ChatComposer = memo(
 					)}
 
 					{/* 现代一体胶囊输入栏 */}
-					<div className="flex items-end gap-1.5 rounded-[24px] border border-border/80 bg-card p-1.5 pl-2 shadow-[0_1px_6px_rgba(0,0,0,0.04)] transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+					<div className="flex items-end gap-1.5 rounded-[24px] border border-border/80 bg-card p-1.5 pl-2 transition-colors focus-within:border-primary/60">
 						<button
 							type="button"
 							disabled={blocked}
