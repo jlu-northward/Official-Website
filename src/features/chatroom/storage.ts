@@ -1,4 +1,7 @@
-import type { PublicChatRoomMessage } from "./types";
+import type {
+	PublicChatRoomMessage,
+	PublicChatRoomQuotedMessage,
+} from "./types";
 
 const PREVIEW_STORAGE_KEY = "northward_public_chatroom_preview_v1";
 const LAST_SEEN_STORAGE_KEY = "northward_public_chatroom_last_seen_v1";
@@ -43,18 +46,59 @@ export function getMessageRenderKey(
 	return `tmp-${msg.messageId || fallbackIndex}`;
 }
 
+function normalizeQuotedMessage(
+	raw: PublicChatRoomQuotedMessage | null | undefined,
+): PublicChatRoomQuotedMessage | null {
+	if (!raw || typeof raw !== "object") return null;
+	const id = normalizeMessageId((raw as { messageId?: unknown }).messageId);
+	if (!isServerMessageId(id)) return null;
+	return {
+		...raw,
+		messageId: id,
+		recalled: Boolean(raw.recalled),
+		content: typeof raw.content === "string" ? raw.content : "",
+		senderNickname:
+			typeof raw.senderNickname === "string" && raw.senderNickname
+				? raw.senderNickname
+				: "向北用户",
+	};
+}
+
 export function normalizeServerMessage(
 	msg: PublicChatRoomMessage,
 ): PublicChatRoomMessage {
 	return {
 		...msg,
 		messageId: normalizeMessageId(msg.messageId),
+		replyTo: normalizeQuotedMessage(msg.replyTo),
 	};
+}
+
+function isSameMessageState(
+	a: PublicChatRoomMessage,
+	b: PublicChatRoomMessage,
+): boolean {
+	return (
+		a.messageId === b.messageId &&
+		a.clientMsgId === b.clientMsgId &&
+		a.status === b.status &&
+		a.recalled === b.recalled &&
+		a.content === b.content &&
+		a.mine === b.mine &&
+		a.localState === b.localState &&
+		a.senderNickname === b.senderNickname &&
+		a.senderAvatar === b.senderAvatar &&
+		a.createTime === b.createTime &&
+		(a.replyTo?.messageId ?? null) === (b.replyTo?.messageId ?? null) &&
+		Boolean(a.replyTo?.recalled) === Boolean(b.replyTo?.recalled) &&
+		(a.replyTo?.content ?? "") === (b.replyTo?.content ?? "")
+	);
 }
 
 /**
  * 升序合并消息列表（服务端雪花 ID 严格升序；本地乐观发送中的消息始终保持在已确认消息之后，
  * 彻底避免客户端时钟偏差或时区差异导致刚发出的消息插入历史消息上方引起列表抖动）。
+ * 若所有到达消息均已在列表中且状态完全一致，直接返回原数组引用以跳过无意义的 React 重渲染。
  */
 export function mergeMessagesAscending(
 	existing: PublicChatRoomMessage[],
@@ -71,6 +115,7 @@ export function mergeMessagesAscending(
 		if (item.clientMsgId) byClientId.set(item.clientMsgId, i);
 	}
 
+	let changed = false;
 	let dropped: Set<number> | null = null;
 	for (const rawMsg of incoming) {
 		const msg = rawMsg.localState ? rawMsg : normalizeServerMessage(rawMsg);
@@ -83,15 +128,25 @@ export function mergeMessagesAscending(
 			next.push(msg);
 			if (hasServerId) byId.set(msg.messageId, idx);
 			if (msg.clientMsgId) byClientId.set(msg.clientMsgId, idx);
+			changed = true;
 		} else {
-			next[targetIdx] = msg;
+			const prevItem = next[targetIdx];
+			if (!isSameMessageState(prevItem, msg)) {
+				next[targetIdx] = msg;
+				changed = true;
+			}
 			if (idIdx !== undefined && clientIdx !== undefined && idIdx !== clientIdx) {
 				dropped ??= new Set<number>();
 				dropped.add(clientIdx);
+				changed = true;
 			}
 			if (hasServerId) byId.set(msg.messageId, targetIdx);
 			if (msg.clientMsgId) byClientId.set(msg.clientMsgId, targetIdx);
 		}
+	}
+
+	if (!changed) {
+		return existing;
 	}
 
 	const filtered = dropped
@@ -144,7 +199,10 @@ export function readStoredChatRoomPreview(): StoredPreviewPayload | null {
 				if (!item || typeof item !== "object") return null;
 				const id = normalizeMessageId((item as { messageId?: unknown }).messageId);
 				if (!isServerMessageId(id)) return null;
-				return { ...(item as PublicChatRoomMessage), messageId: id };
+				return normalizeServerMessage({
+					...(item as PublicChatRoomMessage),
+					messageId: id,
+				});
 			})
 			.filter((item): item is PublicChatRoomMessage => item !== null)
 			.slice(-MAX_LOCAL_PREVIEW_MESSAGES);

@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
 	FiArrowUp,
 	FiDelete,
@@ -8,17 +8,26 @@ import {
 	FiSmile,
 	FiX,
 } from "react-icons/fi";
+import EmojiText from "../../components/ui/EmojiText";
 import { EMOJI_MAP } from "../share/emojis";
 import { uploadChatRoomImage } from "./api";
-import type { ChatRoomMessageType } from "./types";
+import type {
+	ChatRoomMessageType,
+	PublicChatRoomMessage,
+	PublicChatRoomQuotedMessage,
+} from "./types";
 
 interface ChatComposerProps {
 	muted: boolean;
 	disabled: boolean;
+	replyTarget: PublicChatRoomMessage | null;
+	focusNonce: number;
+	onClearReply: () => void;
 	onSend: (
 		type: ChatRoomMessageType,
 		content: string,
 		previewContent?: string,
+		replyTo?: PublicChatRoomQuotedMessage | null,
 	) => Promise<void>;
 	onError: (message: string) => void;
 }
@@ -26,29 +35,79 @@ interface ChatComposerProps {
 const MAX_TEXT_LENGTH = 500;
 const EMOJI_ENTRIES = Object.entries(EMOJI_MAP);
 
+function toQuotedSnapshot(
+	target: PublicChatRoomMessage | null,
+): PublicChatRoomQuotedMessage | null {
+	if (!target) return null;
+	return {
+		messageId: target.messageId,
+		senderId: target.senderId,
+		senderNickname: target.senderNickname,
+		type: target.type,
+		content: target.content,
+		recalled: target.recalled,
+	};
+}
+
 const ChatComposer = memo(function ChatComposer({
 	muted,
 	disabled,
+	replyTarget,
+	focusNonce,
+	onClearReply,
 	onSend,
 	onError,
 }: ChatComposerProps) {
 	const [text, setText] = useState("");
-	const [sending, setSending] = useState(false);
 	const [uploadingImage, setUploadingImage] = useState(false);
 	const [emojiOpen, setEmojiOpen] = useState(false);
 
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
+	const resizeRafRef = useRef<number | null>(null);
+	const lastSendAtRef = useRef<number>(0);
+	const sendTouchHandledRef = useRef<boolean>(false);
 
 	const blocked = muted || disabled;
-	const canSendText =
-		!blocked && !sending && !uploadingImage && text.trim().length > 0;
+	const canSendText = !blocked && !uploadingImage && text.trim().length > 0;
 
-	const resizeTextarea = useCallback((el: HTMLTextAreaElement | null) => {
-		if (!el) return;
-		el.style.height = "auto";
-		el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
+	const scheduleTextareaResize = useCallback(
+		(el: HTMLTextAreaElement | null, value: string) => {
+			if (!el) return;
+			// 单行短文本直接固定单行高度，避免每次按键都触发强制同步回流
+			if (!value.includes("\n") && value.length <= 16) {
+				if (el.style.height && el.style.height !== "36px") {
+					el.style.height = "36px";
+				}
+				return;
+			}
+			if (resizeRafRef.current !== null) {
+				window.cancelAnimationFrame(resizeRafRef.current);
+			}
+			resizeRafRef.current = window.requestAnimationFrame(() => {
+				resizeRafRef.current = null;
+				el.style.height = "36px";
+				el.style.height = `${Math.min(Math.max(el.scrollHeight, 36), 108)}px`;
+			});
+		},
+		[],
+	);
+
+	useEffect(() => {
+		return () => {
+			if (resizeRafRef.current !== null) {
+				window.cancelAnimationFrame(resizeRafRef.current);
+			}
+		};
 	}, []);
+
+	useEffect(() => {
+		if (focusNonce <= 0 || blocked) return;
+		setEmojiOpen(false);
+		requestAnimationFrame(() => {
+			textareaRef.current?.focus();
+		});
+	}, [blocked, focusNonce]);
 
 	const insertEmoji = useCallback(
 		(code: string) => {
@@ -63,12 +122,12 @@ const ChatComposer = memo(function ChatComposer({
 				requestAnimationFrame(() => {
 					if (!el) return;
 					el.setSelectionRange(caret, caret);
-					resizeTextarea(el);
+					scheduleTextareaResize(el, next);
 				});
 				return next;
 			});
 		},
-		[blocked, resizeTextarea],
+		[blocked, scheduleTextareaResize],
 	);
 
 	const backspaceEmojiOrChar = useCallback(() => {
@@ -79,42 +138,57 @@ const ChatComposer = memo(function ChatComposer({
 				match && Object.prototype.hasOwnProperty.call(EMOJI_MAP, match[0])
 					? prev.slice(0, prev.length - match[0].length)
 					: prev.slice(0, -1);
-			requestAnimationFrame(() => resizeTextarea(textareaRef.current));
+			scheduleTextareaResize(textareaRef.current, next);
 			return next;
 		});
-	}, [resizeTextarea]);
+	}, [scheduleTextareaResize]);
 
-	const handleSubmit = async () => {
+	const handleSubmit = useCallback(async () => {
 		const trimmed = text.trim();
-		if (!trimmed || blocked || sending) return;
+		if (!trimmed || blocked || uploadingImage) return;
+		const now = Date.now();
+		if (now - lastSendAtRef.current < 120) return;
+		lastSendAtRef.current = now;
+
 		if (trimmed.length > MAX_TEXT_LENGTH) {
 			onError(`单条消息不能超过 ${MAX_TEXT_LENGTH} 字`);
 			return;
 		}
-		setSending(true);
+		const quotedSnapshot = toQuotedSnapshot(replyTarget);
 		setEmojiOpen(false);
 		setText("");
+		if (replyTarget) {
+			onClearReply();
+		}
 		if (textareaRef.current) {
-			textareaRef.current.style.height = "auto";
+			textareaRef.current.style.height = "36px";
 		}
 		try {
-			await onSend("text", trimmed);
+			await onSend("text", trimmed, undefined, quotedSnapshot);
 		} catch (err) {
 			if ((err as { restoreDraft?: boolean } | null)?.restoreDraft) {
-				setText(trimmed);
-				requestAnimationFrame(() => resizeTextarea(textareaRef.current));
+				setText((curr) => (curr ? curr : trimmed));
+				scheduleTextareaResize(textareaRef.current, trimmed);
 			}
 			onError(err instanceof Error ? err.message : "发送失败，请稍后重试");
-		} finally {
-			setSending(false);
 		}
-	};
+	}, [
+		blocked,
+		onClearReply,
+		onError,
+		onSend,
+		replyTarget,
+		scheduleTextareaResize,
+		text,
+		uploadingImage,
+	]);
 
 	const handleImagePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
 		const file = event.target.files?.[0];
 		event.target.value = "";
 		if (!file || blocked || uploadingImage) return;
 
+		const quotedSnapshot = toQuotedSnapshot(replyTarget);
 		setEmojiOpen(false);
 		setUploadingImage(true);
 		const localPreview = URL.createObjectURL(file);
@@ -124,7 +198,15 @@ const ChatComposer = memo(function ChatComposer({
 			if (!target?.objectKey) {
 				throw new Error("图片上传失败，请稍后重试");
 			}
-			await onSend("image", target.objectKey, target.url || localPreview);
+			if (replyTarget) {
+				onClearReply();
+			}
+			await onSend(
+				"image",
+				target.objectKey,
+				target.url || localPreview,
+				quotedSnapshot,
+			);
 		} catch (err) {
 			onError(err instanceof Error ? err.message : "图片发送失败，请稍后重试");
 		} finally {
@@ -147,7 +229,7 @@ const ChatComposer = memo(function ChatComposer({
 	};
 
 	return (
-		<div className="shrink-0 border-t border-border/60 bg-background/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl sm:px-4">
+		<div className="shrink-0 border-t border-border/60 bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4">
 			{muted ? (
 				<div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-[13px] font-medium text-amber-700 dark:text-amber-300">
 					<FiLock className="h-4 w-4 shrink-0" />
@@ -163,8 +245,44 @@ const ChatComposer = memo(function ChatComposer({
 						className="hidden"
 					/>
 
+					{/* 引用回复预览条 */}
+					{replyTarget && (
+						<div className="mb-2 flex items-center gap-2 rounded-xl border border-border/70 bg-muted/60 px-3 py-1.5 text-xs">
+							<span className="h-4 w-0.5 shrink-0 rounded-full bg-primary" />
+							<div className="min-w-0 flex-1">
+								<span className="font-semibold text-foreground/85">
+									回复 {replyTarget.senderNickname}：
+								</span>
+								<span className="truncate text-muted-foreground">
+									{replyTarget.type === "image" ? (
+										"[图片]"
+									) : (
+										<EmojiText text={replyTarget.content} />
+									)}
+								</span>
+							</div>
+							{replyTarget.type === "image" && replyTarget.content && (
+								<img
+									src={replyTarget.content}
+									alt="引用图片"
+									width={24}
+									height={24}
+									className="h-6 w-6 shrink-0 rounded object-cover"
+								/>
+							)}
+							<button
+								type="button"
+								onClick={onClearReply}
+								aria-label="取消引用"
+								className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+							>
+								<FiX className="h-3.5 w-3.5" />
+							</button>
+						</div>
+					)}
+
 					{/* 现代一体胶囊输入栏 */}
-					<div className="flex items-end gap-1.5 rounded-[24px] border border-border/80 bg-card/95 p-1.5 pl-2 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] focus-within:border-primary/50 focus-within:shadow-[0_2px_16px_rgba(0,0,0,0.06)] focus-within:ring-2 focus-within:ring-primary/15 dark:bg-card/85">
+					<div className="flex items-end gap-1.5 rounded-[24px] border border-border/80 bg-card p-1.5 pl-2 shadow-[0_1px_6px_rgba(0,0,0,0.04)] transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
 						<button
 							type="button"
 							disabled={blocked}
@@ -204,11 +322,12 @@ const ChatComposer = memo(function ChatComposer({
 							value={text}
 							maxLength={MAX_TEXT_LENGTH}
 							disabled={blocked}
-							placeholder="聊点什么…"
+							placeholder={replyTarget ? `回复 ${replyTarget.senderNickname}…` : "聊点什么…"}
 							onFocus={() => setEmojiOpen(false)}
 							onChange={(e) => {
-								setText(e.target.value);
-								resizeTextarea(e.target);
+								const val = e.target.value;
+								setText(val);
+								scheduleTextareaResize(e.target, val);
 							}}
 							onKeyDown={(e) => {
 								if (
@@ -220,13 +339,35 @@ const ChatComposer = memo(function ChatComposer({
 									void handleSubmit();
 								}
 							}}
-							className="max-h-[108px] min-h-[36px] flex-1 resize-none bg-transparent py-1.5 pl-1 pr-1.5 text-[14.5px] leading-6 text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:opacity-50"
+							style={{ height: "36px" }}
+							className="max-h-[108px] min-h-[36px] flex-1 resize-none bg-transparent py-1.5 pl-1 pr-1.5 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:opacity-50 sm:text-[14.5px]"
 						/>
 
 						<button
 							type="button"
 							disabled={!canSendText}
-							onClick={() => void handleSubmit()}
+							onMouseDown={(e) => {
+								// 防止点击发送按钮导致 textarea 失焦引起键盘闪烁弹跳
+								e.preventDefault();
+							}}
+							onTouchStart={(e) => {
+								if (!canSendText) return;
+								e.preventDefault();
+								sendTouchHandledRef.current = true;
+							}}
+							onTouchEnd={(e) => {
+								if (!sendTouchHandledRef.current) return;
+								e.preventDefault();
+								sendTouchHandledRef.current = false;
+								void handleSubmit();
+							}}
+							onClick={() => {
+								if (sendTouchHandledRef.current) {
+									sendTouchHandledRef.current = false;
+									return;
+								}
+								void handleSubmit();
+							}}
 							aria-label="发送消息"
 							className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color,opacity] active:scale-90 ${
 								canSendText
@@ -234,11 +375,7 @@ const ChatComposer = memo(function ChatComposer({
 									: "bg-muted text-muted-foreground/60"
 							}`}
 						>
-							{sending ? (
-								<FiLoader className="h-4 w-4 animate-spin" />
-							) : (
-								<FiArrowUp className="h-[18px] w-[18px] stroke-[2.5]" />
-							)}
+							<FiArrowUp className="h-[18px] w-[18px] stroke-[2.5]" />
 						</button>
 					</div>
 
@@ -246,7 +383,7 @@ const ChatComposer = memo(function ChatComposer({
 					{emojiOpen && (
 						<div
 							aria-label="向北表情面板"
-							className="mt-2.5 overflow-hidden rounded-2xl border border-border/75 bg-card/95 shadow-sm"
+							className="mt-2.5 overflow-hidden rounded-2xl border border-border/75 bg-card shadow-sm"
 						>
 							<div className="grid max-h-[212px] grid-cols-7 gap-1 overflow-y-auto p-2 scrollbar-hide sm:grid-cols-9">
 								{EMOJI_ENTRIES.map(([code, name]) => (

@@ -46,6 +46,7 @@ export function sendPublicChatRoomMessage(payload: {
 	type: ChatRoomMessageType;
 	content: string;
 	clientMsgId: string;
+	replyToMessageId?: string;
 }): Promise<PublicChatRoomMessage> {
 	return webRequest<PublicChatRoomMessage>(
 		"chat/public-room/messages",

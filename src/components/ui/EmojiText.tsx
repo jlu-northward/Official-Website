@@ -4,6 +4,9 @@ import "./emoji-text.css";
 
 /** 复用 App 表情短代码；未知标记、换行和普通文本由 React 原样安全输出。 */
 export default function EmojiText({ text }: { text: string }) {
+	if (!text || !text.includes("[")) {
+		return <>{text}</>;
+	}
 	return (
 		<>
 			{text.split(/(\[[^\]\r\n]+\])/g).map((part, index) => {
@@ -17,7 +20,10 @@ export default function EmojiText({ text }: { text: string }) {
 						src={`/emojis/${name}.png`}
 						alt={part}
 						title={part}
+						width={22}
+						height={22}
 						loading="lazy"
+						decoding="async"
 						draggable={false}
 					/>
 				) : (

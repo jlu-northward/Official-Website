@@ -22,6 +22,7 @@ import type {
 	ChatRoomMessageType,
 	ConnectionState,
 	PublicChatRoomMessage,
+	PublicChatRoomQuotedMessage,
 } from "./types";
 
 const MAX_MEMORY_MESSAGES = 200;
@@ -44,6 +45,27 @@ function normalizeSendError(err: unknown): Error & { restoreDraft?: boolean } {
 	) as Error & { restoreDraft?: boolean };
 	formatted.restoreDraft = isBusinessRejectError(rawMessage);
 	return formatted;
+}
+
+function markRecalledInList(
+	list: PublicChatRoomMessage[],
+	recalledId: string,
+): PublicChatRoomMessage[] {
+	let touched = false;
+	const next = list.map((m) => {
+		const isSelf = m.messageId === recalledId;
+		const quotesTarget = m.replyTo?.messageId === recalledId && !m.replyTo.recalled;
+		if (!isSelf && !quotesTarget) return m;
+		touched = true;
+		return {
+			...m,
+			...(isSelf ? { status: 2, recalled: true, content: "" } : {}),
+			...(quotesTarget && m.replyTo
+				? { replyTo: { ...m.replyTo, recalled: true, content: "" } }
+				: {}),
+		};
+	});
+	return touched ? next : list;
 }
 
 function extractCachedSelfProfile(messages: PublicChatRoomMessage[] | undefined): {
@@ -92,6 +114,7 @@ export interface UsePublicChatRoomResult {
 		type: ChatRoomMessageType,
 		content: string,
 		previewContent?: string,
+		replyTo?: PublicChatRoomQuotedMessage | null,
 	) => Promise<void>;
 	retryMessage: (failed: PublicChatRoomMessage) => Promise<void>;
 	recallMessage: (messageId: string) => Promise<void>;
@@ -456,11 +479,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 								data.conversationId === conversationIdRef.current)
 						) {
 							setMessages((prev) => {
-								const next = prev.map((m) =>
-									m.messageId === recalledId
-										? { ...m, status: 2, recalled: true, content: "" }
-										: m,
-								);
+								const next = markRecalledInList(prev, recalledId);
 								messagesRef.current = next;
 								return next;
 							});
@@ -714,6 +733,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			type: ChatRoomMessageType,
 			content: string,
 			previewContent?: string,
+			replyTo?: PublicChatRoomQuotedMessage | null,
 		) => {
 			const trimmed = content.trim();
 			if (!trimmed) return;
@@ -731,6 +751,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				recalled: false,
 				createTime: formatLocalIsoDate(),
 				mine: true,
+				replyTo: replyTo ?? null,
 				localState: "sending",
 				retryContent: trimmed,
 			};
@@ -747,6 +768,9 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 						type,
 						content: trimmed,
 						clientMsgId,
+						...(replyTo && isServerMessageId(replyTo.messageId)
+							? { replyToMessageId: replyTo.messageId }
+							: {}),
 					}),
 				);
 				if (!mountedRef.current) return;
@@ -814,6 +838,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				failed.type,
 				failed.retryContent || failed.content,
 				failed.content,
+				failed.replyTo ?? null,
 			);
 		},
 		[sendMessage],
@@ -824,11 +849,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			await recallPublicChatRoomMessage(messageId);
 			if (!mountedRef.current) return;
 			setMessages((prev) => {
-				const next = prev.map((m) =>
-					m.messageId === messageId
-						? { ...m, status: 2, recalled: true, content: "" }
-						: m,
-				);
+				const next = markRecalledInList(prev, messageId);
 				messagesRef.current = next;
 				return next;
 			});
