@@ -10,6 +10,7 @@ import {
 } from "react-icons/fi";
 import AppLink from "@/components/ui/AppLink";
 import ThemeButton from "@/components/ui/ThemeButton";
+import PublicChatRoomCard from "./PublicChatRoomCard";
 import { squareContent } from "./content/square";
 import "./square.css";
 
@@ -96,6 +97,9 @@ export default function SquarePage() {
 				</section>
 
 				<nav aria-label="广场快捷入口" className="space-y-3">
+					{/* 0. Live Public Chatroom Entry */}
+					<PublicChatRoomCard />
+
 					{/* 1. Dark-Ink Editorial Spotlight: Rating Board */}
 					{spotlight && (
 						<AppLink
