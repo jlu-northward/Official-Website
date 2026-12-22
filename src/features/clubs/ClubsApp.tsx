@@ -200,14 +200,19 @@ function ClubLogoMark({
 
 function ClubGridSkeleton() {
 	return (
-		<div className="grid grid-cols-2 gap-x-3.5 gap-y-6" aria-hidden="true">
+		<div
+			className="grid grid-cols-2 gap-x-3.5 gap-y-6 sm:gap-x-4"
+			role="status"
+			aria-busy="true"
+			aria-label="正在加载社团列表"
+		>
 			{Array.from({ length: 6 }).map((_, index) => (
-				<div key={index} className="space-y-2.5">
-					<Skeleton className="aspect-[4/3] w-full rounded-xl" />
+				<div key={index} className="space-y-2.5" aria-hidden="true">
+					<Skeleton className="aspect-[4/3] w-full rounded-xl bg-muted/70 ring-1 ring-black/[0.04] dark:ring-white/[0.06]" />
 					<div className="space-y-1.5 px-0.5">
-						<Skeleton className="h-4 w-3/4 rounded-md" />
-						<Skeleton className="h-3 w-full rounded-md" />
-						<Skeleton className="h-3 w-1/2 rounded-md" />
+						<Skeleton className="h-4 w-3/4 rounded-md bg-muted/75" />
+						<Skeleton className="h-3 w-full rounded-md bg-muted/60" />
+						<Skeleton className="h-3 w-1/2 rounded-md bg-muted/55" />
 					</div>
 				</div>
 			))}
@@ -530,13 +535,7 @@ function ClubsAppContent() {
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 	const detailRequest = useRef(false);
-	const initialCache = useRef<ClubsListCache | null | undefined>(undefined);
-	if (initialCache.current === undefined) {
-		initialCache.current = readClubsCache();
-	}
-	const [clubs, setClubs] = useState<Club[]>(
-		() => initialCache.current?.records ?? [],
-	);
+	const [clubs, setClubs] = useState<Club[]>([]);
 	const clubsRef = useRef(clubs);
 	clubsRef.current = clubs;
 	const [selected, setSelected] = useState<Club | null>(null);
@@ -544,18 +543,29 @@ function ClubsAppContent() {
 	const [currentUid, setCurrentUid] = useState<number | null>(null);
 	const [error, setError] = useState("");
 	const [retry, setRetry] = useState(0);
-	const [page, setPage] = useState(() => (initialCache.current ? 1 : 0));
-	const [pages, setPages] = useState(() => initialCache.current?.pages ?? 1);
-	const [total, setTotal] = useState(() => initialCache.current?.total ?? 0);
-	const [hasLoaded, setHasLoaded] = useState(() =>
-		Boolean(initialCache.current),
-	);
-	const [loading, setLoading] = useState(() => !initialCache.current);
+	const [page, setPage] = useState(0);
+	const [pages, setPages] = useState(1);
+	const [total, setTotal] = useState(0);
+	const [hasLoaded, setHasLoaded] = useState(false);
+	const [loading, setLoading] = useState(true);
 	const pendingReload = useRef(false);
 	const [view, setView] = useState<ClubsView>(() => {
-		const route = window.location.hash;
+		const route = typeof window !== "undefined" ? window.location.hash : "";
 		return /^#clubs-detail\/[1-9]\d*$/.test(route) ? "detail" : "list";
 	});
+
+	// 水合完成后在首帧绘制前同步回填本地缓存，确保构建期静态骨架与水合 DOM 100% 一致
+	useIsomorphicLayoutEffect(() => {
+		const cached = readClubsCache();
+		if (!cached) return;
+		clubsRef.current = cached.records;
+		setClubs(cached.records);
+		setPage(1);
+		setPages(cached.pages);
+		setTotal(cached.total);
+		setHasLoaded(true);
+		setLoading(false);
+	}, []);
 	const [detailLoading, setDetailLoading] = useState(false);
 	const [detailError, setDetailError] = useState("");
 	const [detailRetry, setDetailRetry] = useState(0);
@@ -1215,9 +1225,16 @@ function ClubsAppContent() {
 						</p>
 					</div>
 					<div className="flex shrink-0 items-center gap-2">
-						<span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
-							{hasLoaded ? `${String(total).padStart(2, "0")} 社团` : "…"}
-						</span>
+						{hasLoaded ? (
+							<span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+								{`${String(total).padStart(2, "0")} 社团`}
+							</span>
+						) : (
+							<Skeleton
+								className="h-3.5 w-12 rounded-md bg-muted/70"
+								aria-hidden="true"
+							/>
+						)}
 						<Button
 							type="button"
 							variant="outline"
@@ -1441,7 +1458,7 @@ function ClubsAppContent() {
 					</p>
 				)}
 
-				{!error && page < pages && (
+				{!error && clubs.length > 0 && page < pages && (
 					<div className="mt-6 flex justify-center">
 						<Button
 							type="button"
