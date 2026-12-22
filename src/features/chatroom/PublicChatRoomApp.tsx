@@ -56,7 +56,8 @@ import {
 } from "./virtualWindow";
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
-const LONG_PRESS_MS = 420;
+// 320ms 弹出长按菜单，让用户在 iOS WKWebView 500ms 原生长按识别器触发前自然抬手，避免首点被原生手势吞掉
+const LONG_PRESS_MS = 320;
 const LONG_PRESS_MOVE_LIMIT_PX = 10;
 const DEFAULT_KEYBOARD_HEIGHT = 248;
 
@@ -425,6 +426,7 @@ export default function PublicChatRoomApp() {
 	const longPressTriggeredRef = useRef<boolean>(false);
 	const suppressClickUntilRef = useRef<number>(0);
 	const menuTouchStartRef = useRef<{
+		id: number;
 		x: number;
 		y: number;
 		action: "reply" | "copy" | "recall" | "report" | "backdrop";
@@ -540,8 +542,20 @@ export default function PublicChatRoomApp() {
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") setMenuState(null);
 		};
+		const onSelectStart = (e: Event) => {
+			e.preventDefault();
+		};
+		const onContextMenuCapture = (e: Event) => {
+			e.preventDefault();
+		};
 		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
+		document.addEventListener("selectstart", onSelectStart, true);
+		document.addEventListener("contextmenu", onContextMenuCapture, true);
+		return () => {
+			window.removeEventListener("keydown", onKeyDown);
+			document.removeEventListener("selectstart", onSelectStart, true);
+			document.removeEventListener("contextmenu", onContextMenuCapture, true);
+		};
 	}, [menuState]);
 
 	// 直接更新单个叶子 spacer 高度，彻底避免在 <html> 或根容器写 CSS 自定义变量引发 500+ 节点样式重算
@@ -1022,6 +1036,12 @@ export default function PublicChatRoomApp() {
 			rootRect,
 			headerHeight,
 		);
+		menuTouchStartRef.current = null;
+		try {
+			window.getSelection()?.removeAllRanges();
+		} catch {
+			// ignore
+		}
 		setMenuState({
 			message: msg,
 			canRecall,
@@ -1098,6 +1118,11 @@ export default function PublicChatRoomApp() {
 		if (longPressTriggeredRef.current) {
 			longPressTriggeredRef.current = false;
 			suppressClickUntilRef.current = Date.now() + 450;
+			try {
+				window.getSelection()?.removeAllRanges();
+			} catch {
+				// ignore
+			}
 		}
 		listTouchStartYRef.current = null;
 		didDismissOnDragRef.current = false;
@@ -1204,12 +1229,11 @@ export default function PublicChatRoomApp() {
 			e: React.TouchEvent<HTMLButtonElement>,
 		) => {
 			e.stopPropagation();
-			if (e.touches.length !== 1) {
-				menuTouchStartRef.current = null;
-				return;
-			}
-			const touch = e.touches[0];
+			// 取 changedTouches[0] 并按 identifier 追踪，兼容长按手指尚未完全抬起时的双手快点
+			const touch = e.changedTouches[0];
+			if (!touch) return;
 			menuTouchStartRef.current = {
+				id: touch.identifier,
 				x: touch.clientX,
 				y: touch.clientY,
 				action,
@@ -1226,13 +1250,20 @@ export default function PublicChatRoomApp() {
 		) => {
 			e.stopPropagation();
 			const start = menuTouchStartRef.current;
-			menuTouchStartRef.current = null;
 			if (!start || start.action !== action || recallingId !== null) return;
-			const touch = e.changedTouches[0];
+			let touch: React.Touch | null = null;
+			for (let i = 0; i < e.changedTouches.length; i++) {
+				const candidate = e.changedTouches[i];
+				if (candidate.identifier === start.id) {
+					touch = candidate;
+					break;
+				}
+			}
 			if (!touch) return;
+			menuTouchStartRef.current = null;
 			const moved =
-				Math.abs(touch.clientX - start.x) > 16 ||
-				Math.abs(touch.clientY - start.y) > 16;
+				Math.abs(touch.clientX - start.x) > 24 ||
+				Math.abs(touch.clientY - start.y) > 24;
 			if (moved) return;
 			// 移动端在 touchend 立即响应并拦截后续延迟 click，避免长按残留态吞点击或点击穿透到新弹窗
 			e.preventDefault();
@@ -1242,8 +1273,12 @@ export default function PublicChatRoomApp() {
 		[recallingId],
 	);
 
+	const cancelMenuTouch = useCallback(() => {
+		menuTouchStartRef.current = null;
+	}, []);
+
 	const runMenuClickAction = useCallback((handler: () => void) => {
-		if (Date.now() - menuTouchHandledAtRef.current < 500) return;
+		if (Date.now() - menuTouchHandledAtRef.current < 450) return;
 		handler();
 	}, []);
 
@@ -1576,20 +1611,23 @@ export default function PublicChatRoomApp() {
 				className="chatroom-kb-spacer shrink-0 bg-card dark:bg-background"
 			/>
 
-			{/* 气泡上方悬浮操作菜单：复用 shadcn popover 语义表面与 Separator */}
+			{/* 气泡上方悬浮操作菜单：使用纯原生 button + @media (hover: hover) 隔离悬停，杜绝 iOS WKWebView 首点仅触发 hover */}
 			{menuState && floatingMenuLayout && (
 				<div
 					role="presentation"
+					onContextMenu={(e) => e.preventDefault()}
 					onClick={() => {
 						if (recallingId !== null) return;
-						if (Date.now() - menuTouchHandledAtRef.current < 500) return;
+						if (Date.now() - menuTouchHandledAtRef.current < 450) return;
 						if (Date.now() - menuState.openedAt < 350) return;
 						setMenuState(null);
 					}}
 					onTouchStart={(e) => {
-						if (recallingId !== null || e.touches.length !== 1) return;
-						const touch = e.touches[0];
+						if (recallingId !== null) return;
+						const touch = e.changedTouches[0];
+						if (!touch) return;
 						menuTouchStartRef.current = {
+							id: touch.identifier,
 							x: touch.clientX,
 							y: touch.clientY,
 							action: "backdrop",
@@ -1597,22 +1635,36 @@ export default function PublicChatRoomApp() {
 					}}
 					onTouchEnd={(e) => {
 						const start = menuTouchStartRef.current;
-						menuTouchStartRef.current = null;
 						if (recallingId !== null || start?.action !== "backdrop") return;
+						let matched = false;
+						for (let i = 0; i < e.changedTouches.length; i++) {
+							if (e.changedTouches[i].identifier === start.id) {
+								matched = true;
+								break;
+							}
+						}
+						if (!matched) return;
+						menuTouchStartRef.current = null;
 						if (Date.now() - menuState.openedAt < 200) return;
 						e.preventDefault();
 						e.stopPropagation();
 						menuTouchHandledAtRef.current = Date.now();
 						setMenuState(null);
 					}}
-					className="absolute inset-0 z-40"
+					onTouchCancel={cancelMenuTouch}
+					className="chatroom-floating-menu-backdrop absolute inset-0 z-40"
 				>
 					<div
 						role="menu"
 						aria-label="消息操作"
+						onContextMenu={(e) => e.preventDefault()}
 						onClick={(e) => e.stopPropagation()}
 						onTouchStart={(e) => e.stopPropagation()}
 						onTouchEnd={(e) => e.stopPropagation()}
+						onTouchCancel={(e) => {
+							e.stopPropagation();
+							cancelMenuTouch();
+						}}
 						style={{
 							left: `${floatingMenuLayout.left}px`,
 							width: `${floatingMenuLayout.width}px`,
@@ -1637,22 +1689,21 @@ export default function PublicChatRoomApp() {
 							}`}
 						/>
 
-						<Button
+						<button
 							type="button"
-							variant="ghost"
-							size="sm"
 							role="menuitem"
 							disabled={recallingId !== null}
 							onTouchStart={(e) => startMenuItemTouch("reply", e)}
 							onTouchEnd={(e) =>
 								endMenuItemTouch("reply", handleReplyAction, e)
 							}
+							onTouchCancel={cancelMenuTouch}
 							onClick={() => runMenuClickAction(handleReplyAction)}
-							className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80"
+							className="chatroom-menu-btn relative z-10 inline-flex h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-popover-foreground transition-colors active:bg-accent/80 disabled:pointer-events-none disabled:opacity-50"
 						>
-							<FiCornerUpLeft className="h-3.5 w-3.5 shrink-0" />
+							<FiCornerUpLeft className="pointer-events-none h-3.5 w-3.5 shrink-0" />
 							<span>引用</span>
-						</Button>
+						</button>
 
 						{floatingMenuLayout.hasCopy && (
 							<>
@@ -1660,10 +1711,8 @@ export default function PublicChatRoomApp() {
 									orientation="vertical"
 									className="pointer-events-none h-4"
 								/>
-								<Button
+								<button
 									type="button"
-									variant="ghost"
-									size="sm"
 									role="menuitem"
 									disabled={recallingId !== null}
 									onTouchStart={(e) => startMenuItemTouch("copy", e)}
@@ -1676,16 +1725,17 @@ export default function PublicChatRoomApp() {
 											e,
 										)
 									}
+									onTouchCancel={cancelMenuTouch}
 									onClick={() =>
 										runMenuClickAction(() => {
 											void handleCopyAction();
 										})
 									}
-									className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80"
+									className="chatroom-menu-btn relative z-10 inline-flex h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-popover-foreground transition-colors active:bg-accent/80 disabled:pointer-events-none disabled:opacity-50"
 								>
-									<FiCopy className="h-3.5 w-3.5 shrink-0" />
+									<FiCopy className="pointer-events-none h-3.5 w-3.5 shrink-0" />
 									<span>复制</span>
-								</Button>
+								</button>
 							</>
 						)}
 
@@ -1695,10 +1745,8 @@ export default function PublicChatRoomApp() {
 									orientation="vertical"
 									className="pointer-events-none h-4"
 								/>
-								<Button
+								<button
 									type="button"
-									variant="ghost"
-									size="sm"
 									role="menuitem"
 									disabled={recallingId !== null}
 									onTouchStart={(e) => startMenuItemTouch("recall", e)}
@@ -1711,20 +1759,21 @@ export default function PublicChatRoomApp() {
 											e,
 										)
 									}
+									onTouchCancel={cancelMenuTouch}
 									onClick={() =>
 										runMenuClickAction(() => {
 											void handleConfirmRecall();
 										})
 									}
-									className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
+									className="chatroom-menu-btn chatroom-menu-btn-danger relative z-10 inline-flex h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-destructive transition-colors active:bg-destructive/15 disabled:pointer-events-none disabled:opacity-50"
 								>
 									{recallingId !== null ? (
-										<FiLoader className="h-3.5 w-3.5 shrink-0 animate-spin" />
+										<FiLoader className="pointer-events-none h-3.5 w-3.5 shrink-0 animate-spin" />
 									) : (
-										<FiRotateCcw className="h-3.5 w-3.5 shrink-0" />
+										<FiRotateCcw className="pointer-events-none h-3.5 w-3.5 shrink-0" />
 									)}
 									<span>{recallingId !== null ? "撤回中" : "撤回"}</span>
-								</Button>
+								</button>
 							</>
 						)}
 
@@ -1734,22 +1783,21 @@ export default function PublicChatRoomApp() {
 									orientation="vertical"
 									className="pointer-events-none h-4"
 								/>
-								<Button
+								<button
 									type="button"
-									variant="ghost"
-									size="sm"
 									role="menuitem"
 									disabled={recallingId !== null}
 									onTouchStart={(e) => startMenuItemTouch("report", e)}
 									onTouchEnd={(e) =>
 										endMenuItemTouch("report", handleReportAction, e)
 									}
+									onTouchCancel={cancelMenuTouch}
 									onClick={() => runMenuClickAction(handleReportAction)}
-									className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
+									className="chatroom-menu-btn chatroom-menu-btn-danger relative z-10 inline-flex h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-destructive transition-colors active:bg-destructive/15 disabled:pointer-events-none disabled:opacity-50"
 								>
-									<FiFlag className="h-3.5 w-3.5 shrink-0" />
+									<FiFlag className="pointer-events-none h-3.5 w-3.5 shrink-0" />
 									<span>举报</span>
-								</Button>
+								</button>
 							</>
 						)}
 					</div>
