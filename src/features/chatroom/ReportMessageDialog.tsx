@@ -15,6 +15,7 @@ import {
 	MAX_REPORT_REASON_LENGTH,
 	buildPublicRoomReportPayload,
 } from "./report";
+import { formatQuotePreviewText } from "./storage";
 import type { PublicChatRoomMessage, ReportReasonType } from "./types";
 
 interface ReportMessageDialogProps {
@@ -71,7 +72,9 @@ export default function ReportMessageDialog({
 
 	const open = message !== null;
 	const previewText =
-		message?.type === "image" ? "[图片消息]" : message?.content || "";
+		message?.type === "image"
+			? "[图片消息]"
+			: formatQuotePreviewText(message?.content || "");
 
 	return (
 		<Dialog
@@ -92,9 +95,9 @@ export default function ReportMessageDialog({
 				</DialogHeader>
 
 				{message && (
-					<div className="grid gap-4">
+					<div className="grid min-w-0 gap-4">
 						{/* 被举报消息预览 */}
-						<div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/45 px-3 py-2.5 text-xs">
+						<div className="flex min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border border-border/70 bg-muted/45 px-3 py-2.5 text-xs">
 							{message.type === "image" && message.content && (
 								<img
 									src={message.content}
@@ -102,11 +105,11 @@ export default function ReportMessageDialog({
 									className="h-10 w-10 shrink-0 rounded-lg border border-border/60 object-cover"
 								/>
 							)}
-							<div className="min-w-0 flex-1">
+							<div className="min-w-0 flex-1 overflow-hidden">
 								<div className="truncate font-semibold text-foreground/85">
 									{message.senderNickname || "向北用户"}
 								</div>
-								<div className="mt-0.5 line-clamp-2 break-words text-muted-foreground">
+								<div className="mt-0.5 line-clamp-2 break-words [overflow-wrap:anywhere] text-muted-foreground">
 									{previewText}
 								</div>
 							</div>

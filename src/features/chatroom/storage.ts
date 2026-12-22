@@ -318,3 +318,9 @@ export function formatPreviewUnreadBadge(
 	// 兼容旧后端尚未返回 unreadCount 的过渡窗口
 	return "[新消息]";
 }
+
+/** 将引用预览文本中的换行折叠为空格，避免多行长消息在有限预览行内被空白撑掉有效内容 */
+export function formatQuotePreviewText(text: string): string {
+	if (!text) return "";
+	return text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+}

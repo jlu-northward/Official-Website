@@ -11,6 +11,7 @@ import {
 import {
 	formatLocalIsoDate,
 	formatPreviewUnreadBadge,
+	formatQuotePreviewText,
 	getMessageRenderKey,
 	mergeMessagesAscending,
 	normalizeServerMessage,
@@ -372,5 +373,17 @@ test("buildPublicRoomReportPayload preserves 64-bit snowflake target_id as strin
 			"spam",
 			"长".repeat(MAX_REPORT_REASON_LENGTH + 1),
 		),
+	);
+});
+
+test("formatQuotePreviewText collapses multiline breaks into single spaces for compact previews", () => {
+	assert.equal(formatQuotePreviewText(""), "");
+	assert.equal(
+		formatQuotePreviewText("第一行\n\n\n第二行\r\n  第三行  "),
+		"第一行 第二行 第三行",
+	);
+	assert.equal(
+		formatQuotePreviewText("https://example.com/" + "a".repeat(200)),
+		"https://example.com/" + "a".repeat(200),
 	);
 });
