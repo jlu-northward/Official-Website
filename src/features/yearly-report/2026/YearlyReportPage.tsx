@@ -8,15 +8,13 @@ import {
 } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
+	FiArrowRight,
 	FiArrowUp,
-	FiAward,
 	FiBookOpen,
 	FiBox,
 	FiChevronDown,
 	FiCompass,
 	FiDownload,
-	FiEye,
-	FiHeart,
 	FiLoader,
 	FiMapPin,
 	FiRefreshCw,
@@ -35,7 +33,6 @@ import {
 	ConstellationVisual,
 	CountUpNumber,
 	EchoActivityRings,
-	GinkgoLeaf,
 	HoloTiltCard,
 	JluCampusMarquee,
 	JluSwanMark,
@@ -68,7 +65,7 @@ const SLIDE_META = [
 	{
 		chapter: "序幕 · 前卫南区",
 		label: "封面",
-		landmark: "1:1 实景沙盘 · 吉林大学",
+		landmark: "校园微缩沙盘 · 吉林大学",
 	},
 	{
 		chapter: "01 · 真实清湖",
@@ -140,7 +137,7 @@ function ReportLoading() {
 				</div>
 				<span className="yr-kicker">JLU 1946–{YEAR} · NORTHWARD</span>
 				<h1>正在点亮你的吉大 3D 雪岛</h1>
-				<p>从清湖天鹅、鼎新楼到地质宫，正在收拢这一年的足迹…</p>
+				<p>{"正在翻开这一年的记录，\n请稍等一会儿。"}</p>
 			</div>
 		</main>
 	);
@@ -170,8 +167,8 @@ function ReportFallback({
 				<h1>{error ? "这一页暂时没有打开" : "这一年，还没有生成报告"}</h1>
 				<p>
 					{error
-						? "向北暂时没有顺利读到你的年度回顾，请检查网络后再试一次。"
-						: "这一年你还没有在向北留下足够的足迹。等下一次故事开始，我们再一起翻开它。"}
+						? "暂时没有读到你的年度回顾。\n检查网络后，再试一次。"
+						: "这一年，还没有可回看的报告。\n下一次来时，再慢慢留下你的日常。"}
 				</p>
 				<button type="button" className="yr-btn-primary" onClick={retry}>
 					<FiRefreshCw aria-hidden="true" />
@@ -187,12 +184,14 @@ function RatingCollectorCard({
 	title,
 	score,
 	cover,
+	comment,
 	tone,
 }: {
 	tag: string;
 	title?: string;
 	score?: number;
 	cover?: string;
+	comment?: string;
 	tone: "high" | "low";
 }) {
 	const [imgError, setImgError] = useState(false);
@@ -230,6 +229,7 @@ function RatingCollectorCard({
 					{score != null && <small>分</small>}
 				</div>
 			</div>
+			{comment && <p className="yr-rating-comment">“{comment}……”</p>}
 		</article>
 	);
 }
@@ -255,9 +255,10 @@ function ReportExperience({
 	const toastTimer = useRef<number | undefined>(undefined);
 
 	const portrait = portraitFor(report.portrait?.code);
-	const name = profile.nickname?.trim() || "向北同学";
+	const name = profile.nickname?.trim() || "同学";
 	const avatar = safeImageUrl(profile.avatar) || "/avatars/default.png";
 	const topPost = report.creation.topViewedPosts?.[0];
+	const topPostCover = safeImageUrl(topPost?.coverUrl);
 	const studyHasData = report.study.hasSchedule && report.study.courseCount > 0;
 	const periodVisual = periodVisualFor(report.footprint.frequentActivePeriod);
 	const coverage = yearCoveragePercent(report.footprint.activeDays, YEAR);
@@ -383,7 +384,7 @@ function ReportExperience({
 	return (
 		<MotionConfig reducedMotion="user">
 			<main className={`yr-root yr-mood--${activePage}`}>
-				{/* Real-time 1:1 JLU Qianwei South 3D Digital Twin (Three.js + HDR + Bloom) */}
+				{/* Stylized 3D reconstruction of JLU Qianwei South Campus landmarks. */}
 				<Suspense fallback={null}>
 					<Northward3DScene
 						activePage={activePage}
@@ -453,7 +454,7 @@ function ReportExperience({
 							<div
 								className="yr-scenic-strip"
 								role="tablist"
-								aria-label="飞跃至吉大真实地标"
+								aria-label="飞跃至吉林大学校园地标"
 							>
 								{JLU_DRONE_STOPS.slice(0, 8).map((stop, idx) => (
 									<button
@@ -468,7 +469,7 @@ function ReportExperience({
 									</button>
 								))}
 							</div>
-							<p>点击飞跃真实地标 · 单指 360° 旋转 · 双指捏合/滚轮缩放</p>
+							<p>选择校园地标 · 单指 360° 旋转 · 双指捏合/滚轮缩放</p>
 						</motion.div>
 					)}
 				</AnimatePresence>
@@ -520,7 +521,9 @@ function ReportExperience({
 									<em>星河向北</em>
 								</h1>
 								<p className="yr-gate-desc">
-									求实创新 · 励志图强 · 启封你的 {YEAR} 吉大记忆
+									求实创新 · 励志图强
+									<br />
+									启封你的 {YEAR} 吉大记忆
 								</p>
 								<button
 									type="button"
@@ -528,7 +531,7 @@ function ReportExperience({
 									onClick={handleEnter}
 								>
 									<span>启封我的 {YEAR}</span>
-									<FiChevronDown aria-hidden="true" />
+									<FiArrowRight aria-hidden="true" />
 								</button>
 							</div>
 						</motion.div>
@@ -566,13 +569,6 @@ function ReportExperience({
 						<div className="yr-content yr-content-center yr-editorial-dock">
 							<motion.div
 								{...reveal(entered && activePage === 0, 0.04)}
-								className="yr-jlu-stamp"
-							>
-								<JluSwanMark className="yr-swan-icon" />
-								<span>吉林大学 · 1946–{YEAR} · 43°49′N</span>
-							</motion.div>
-							<motion.div
-								{...reveal(entered && activePage === 0, 0.12)}
 								className="yr-cover-identity"
 							>
 								<img
@@ -584,18 +580,30 @@ function ReportExperience({
 								/>
 								<span>你好，{name}</span>
 							</motion.div>
+							<motion.div
+								{...reveal(entered && activePage === 0, 0.12)}
+								className="yr-jlu-stamp"
+							>
+								<JluSwanMark className="yr-swan-icon" />
+								<span>吉林大学 · 1946–{YEAR} · 43°49′N</span>
+							</motion.div>
 							<motion.h1
 								{...reveal(entered && activePage === 0, 0.2)}
 								className="yr-hero-title"
 							>
-								你的 {YEAR}，<em>落在向北。</em>
+								你的{YEAR}
+								<br />
+								<em>落在向北</em>
 							</motion.h1>
 							<motion.p
 								{...reveal(entered && activePage === 0, 0.28)}
 								className="yr-lead"
 							>
-								基于真实地理测绘构建的 3D
-								吉林大学前卫南区：清湖、鼎新、逸夫、敬信与唐敖庆楼，每一处都为你亮灯。
+								清湖边，教学楼里，
+								<br />
+								有些地方，你也许已经走过很多遍。
+								<br />
+								这一次，和这一年的自己再见一面。
 							</motion.p>
 							<motion.div
 								{...reveal(entered && activePage === 0, 0.36)}
@@ -633,7 +641,9 @@ function ReportExperience({
 								{...reveal(activePage === 1, 0.1)}
 								className="yr-title"
 							>
-								北纬 43° 的雪，<em>记得你来过。</em>
+								那些来过的日子，
+								<br />
+								<em>你还记得吗？</em>
 							</motion.h2>
 							<motion.div
 								{...reveal(activePage === 1, 0.16)}
@@ -663,10 +673,12 @@ function ReportExperience({
 								/>
 							</motion.div>
 							<motion.p {...reveal(activePage === 1, 0.32)} className="yr-copy">
-								{activeDaysCopy(report.footprint.activeDays)}{" "}
-								<span className="yr-copy-dim">
-									{streakCopy(report.footprint.longestStreakDays)}
-								</span>
+								{activeDaysCopy(report.footprint.activeDays)}
+								{report.footprint.longestStreakDays > 2 && (
+									<span className="yr-copy-dim yr-streak-copy">
+										{streakCopy(report.footprint.longestStreakDays)}
+									</span>
+								)}
 							</motion.p>
 						</div>
 					</section>
@@ -688,7 +700,9 @@ function ReportExperience({
 								{...reveal(activePage === 2, 0.1)}
 								className="yr-title"
 							>
-								你最常在 <em>{periodVisual.label}</em> 出现。
+								你最常来的时候，
+								<br />
+								<em>是{periodVisual.label}</em>
 							</motion.h2>
 							<motion.div {...reveal(activePage === 2, 0.18)}>
 								<CelestialAstrolabe
@@ -719,7 +733,9 @@ function ReportExperience({
 								{...reveal(activePage === 3, 0.1)}
 								className="yr-title"
 							>
-								把大吉大走成<em>自己的地图。</em>
+								一堂又一堂课，
+								<br />
+								<em>陪你走过这一年。</em>
 							</motion.h2>
 							{studyHasData ? (
 								<motion.div
@@ -728,8 +744,10 @@ function ReportExperience({
 								>
 									<div className="yr-ticket-top">
 										<span>JLU ACADEMIC PASS · 求实创新</span>
-										<b>{report.study.courseCount} 门课程</b>
 									</div>
+									<p className="yr-ticket-courses">
+										这一年，你上了 <b>{report.study.courseCount}</b> 门课
+									</p>
 									<div className="yr-hero-metric-val">
 										<CountUpNumber
 											value={studyHours}
@@ -739,16 +757,14 @@ function ReportExperience({
 										<small>小时</small>
 									</div>
 									<p className="yr-ticket-sub">
-										{report.study.totalClassMinutes.toLocaleString()} 分钟 ·
 										约等于连看 <b>{studyMovies}</b> 部电影的专注时光
 									</p>
 									{studyPct != null && (
 										<div className="yr-gauge-inline">
 											<div className="yr-gauge-head">
 												<span>
-													<FiAward aria-hidden="true" /> 超过向北同学
+													超过了 <strong>{studyPct}%</strong> 的同学
 												</span>
-												<strong>{studyPct}%</strong>
 											</div>
 											<div className="yr-gauge-track">
 												<motion.div
@@ -779,8 +795,8 @@ function ReportExperience({
 									</strong>
 									<p>
 										{report.study.hasSchedule
-											? "这一年，你的课表里还没有可统计的课程。"
-											: "这一年，你还没有把课表交给向北。下学期导入后，这里会记下你的每一堂课。"}
+											? "课表已经导入，\n只是这一年还没有可统计的课程。"
+											: "这一年，你还没有导入课表。\n那些上课的日子，先留在记忆里。"}
 									</p>
 								</motion.div>
 							)}
@@ -804,7 +820,9 @@ function ReportExperience({
 								{...reveal(activePage === 4, 0.1)}
 								className="yr-title"
 							>
-								你常去的地方，<em>也有熟悉的名字。</em>
+								那些熟悉的名字，
+								<br />
+								<em>也留在了课表里。</em>
 							</motion.h2>
 							<motion.div
 								{...reveal(activePage === 4, 0.18)}
@@ -816,10 +834,18 @@ function ReportExperience({
 										<FiMapPin aria-hidden="true" />
 									</div>
 									<div className="yr-waypoint-body">
-										<span>WAYPOINT 01 · 最常去的教学楼</span>
-										<strong>
-											{report.study.topClassBuilding || "还没有教学楼记录"}
-										</strong>
+										<span>
+											{report.study.topClassBuilding ? (
+												<>
+													你常去
+													<strong className="yr-waypoint-inline">
+														「{report.study.topClassBuilding}」
+													</strong>
+												</>
+											) : (
+												"还没有教学楼记录"
+											)}
+										</span>
 									</div>
 								</div>
 								<div className="yr-waypoint-connector" aria-hidden="true" />
@@ -829,10 +855,14 @@ function ReportExperience({
 										<FiBookOpen aria-hidden="true" />
 									</div>
 									<div className="yr-waypoint-body">
-										<span>WAYPOINT 02 · 累计最久的课程</span>
 										<strong>
-											{report.study.topClassNameByMinutes || "还没有课程记录"}
+											{report.study.topClassNameByMinutes
+												? `「${report.study.topClassNameByMinutes}」`
+												: "还没有课程记录"}
 										</strong>
+										{report.study.topClassNameByMinutes && (
+											<span>是陪伴了你最久的一门课</span>
+										)}
 									</div>
 								</div>
 							</motion.div>
@@ -859,39 +889,40 @@ function ReportExperience({
 								{...reveal(activePage === 5, 0.1)}
 								className="yr-title"
 							>
-								你把想法写下来，<em>它就有了回声。</em>
+								写下当时的想法，
+								<br />
+								<em>也留住了那一刻。</em>
 							</motion.h2>
 							<motion.div
 								{...reveal(activePage === 5, 0.16)}
-								className="yr-glass-grid yr-glass-grid--3"
+								className="yr-glass-grid yr-glass-grid--2"
 							>
 								<div className="yr-glass-stat">
-									<span className="yr-stat-label">发布帖子</span>
+									<span className="yr-stat-label">今年发表</span>
 									<strong>
 										<CountUpNumber
 											value={report.creation.postCount}
 											active={activePage === 5}
 										/>
-										<small>篇</small>
+										<small>篇帖子</small>
 									</strong>
 								</div>
 								<div className="yr-glass-stat">
-									<span className="yr-stat-label">收获点赞</span>
+									<span className="yr-stat-label">今年收获</span>
 									<strong className="yr-accent-cyan">
 										<CountUpNumber
-											value={report.creation.postLikeReceived}
+											value={
+												report.creation.postLikeReceived +
+												report.creation.postFavoriteReceived
+											}
 											active={activePage === 5}
 										/>
+										<small>次点赞与收藏</small>
 									</strong>
-								</div>
-								<div className="yr-glass-stat">
-									<span className="yr-stat-label">被收藏</span>
-									<strong className="yr-accent-gold">
-										<CountUpNumber
-											value={report.creation.postFavoriteReceived}
-											active={activePage === 5}
-										/>
-									</strong>
+									<p className="yr-stat-detail">
+										{report.creation.postLikeReceived} 次点赞 ·{" "}
+										{report.creation.postFavoriteReceived} 次收藏
+									</p>
 								</div>
 							</motion.div>
 							{topPost ? (
@@ -899,16 +930,30 @@ function ReportExperience({
 									{...reveal(activePage === 5, 0.26)}
 									className="yr-quote-card"
 								>
-									<GinkgoLeaf className="yr-ginkgo-seal" />
-									<span className="yr-quote-badge">TOP STORY · 年度焦点</span>
+									<p className="yr-quote-intro">还记得你发表的那篇</p>
 									<p className="yr-quote-text">“{topPost.title || "无标题"}”</p>
-									<div className="yr-quote-meta">
-										<span>全年最高浏览</span>
-										<b>
-											<FiEye aria-hidden="true" /> {topPost.pv.toLocaleString()}{" "}
-											次
-										</b>
-									</div>
+									{topPostCover && (
+										<img
+											className="yr-quote-cover"
+											src={topPostCover}
+											alt=""
+											loading="lazy"
+										/>
+									)}
+									{topPost.contentSummary && (
+										<p className="yr-quote-excerpt">
+											“{topPost.contentSummary}……”
+										</p>
+									)}
+									<p className="yr-quote-summary">
+										它被浏览了 <b>{topPost.pv.toLocaleString()}</b> 次，
+										这一年，你的帖子里，它被看见的次数最多。
+									</p>
+									<p className="yr-quote-reflection">
+										再读到这里，
+										<br />
+										还记得当时的心情吗？
+									</p>
 								</motion.article>
 							) : (
 								<motion.div
@@ -916,7 +961,11 @@ function ReportExperience({
 									className="yr-empty-glass"
 								>
 									<strong>这一年还没有发表帖子</strong>
-									<p>有些想法还在心里慢慢酿着，等你准备好再写给大家看。</p>
+									<p>
+										也许有些事，还没来得及写下。
+										<br />
+										下次想分享的时候，再说给大家听。
+									</p>
 								</motion.div>
 							)}
 						</div>
@@ -939,20 +988,26 @@ function ReportExperience({
 								{...reveal(activePage === 6, 0.1)}
 								className="yr-title"
 							>
-								你的回应，<em>也被认真接住。</em>
+								你曾留下的话，
+								<br />
+								<em>也等来过回应。</em>
 							</motion.h2>
 							<motion.div {...reveal(activePage === 6, 0.18)}>
 								<EchoActivityRings
 									comments={report.creation.commentCount}
 									likes={report.creation.commentLikeReceived}
-									rates={report.creation.rateCount}
+									replies={report.connection.replyReceivedCount}
+									rateLikes={report.creation.rateCommentLikeReceived ?? 0}
 									active={activePage === 6}
 								/>
 							</motion.div>
 							<motion.p {...reveal(activePage === 6, 0.28)} className="yr-copy">
-								{report.creation.commentCount || report.creation.rateCount
-									? "你在别人的故事里留下回应，也让吉大社区多了一份真实的温度。"
-									: "这一年还没有留下评论或评分记录，随时可以从下一句回应开始。"}
+								{report.creation.commentCount ||
+								report.connection.replyReceivedCount ||
+								report.creation.commentLikeReceived ||
+								report.creation.rateCommentLikeReceived
+									? "一句评论，一次回复，\n现在回头看，也是一段有来有往。"
+									: "这一年，还没有记下这些互动。\n下次看到想回应的话题，再聊一聊。"}
 							</motion.p>
 						</div>
 					</section>
@@ -974,16 +1029,34 @@ function ReportExperience({
 								{...reveal(activePage === 7, 0.1)}
 								className="yr-title"
 							>
-								你给出的分数，<em>留下了自己的标准。</em>
+								那些喜欢与不喜欢，
+								<br />
+								<em>你都认真说过。</em>
 							</motion.h2>
+							<motion.p
+								{...reveal(activePage === 7, 0.16)}
+								className="yr-copy yr-rating-summary"
+							>
+								{report.creation.rateCount > 0 ? (
+									<>
+										这一年，你为 <strong>{report.creation.rateCount}</strong>{" "}
+										个校园里的事物，
+										<br />
+										留下了自己的评价。
+									</>
+								) : (
+									"这一年，还没有留下评分。\n下次遇到想分享的体验，\n再写下你的感受。"
+								)}
+							</motion.p>
 							<motion.div
-								{...reveal(activePage === 7, 0.18)}
+								{...reveal(activePage === 7, 0.24)}
 								className="yr-vinyl-stack"
 							>
 								<RatingCollectorCard
 									tag="★ 年度偏爱 · 最高评分"
 									title={report.creation.highestRatedSubjectTitle}
 									score={report.creation.highestRatedScore}
+									comment={report.creation.highestRatedCommentSummary}
 									cover={safeImageUrl(
 										report.creation.highestRatedSubjectCoverUrl,
 									)}
@@ -993,17 +1066,13 @@ function ReportExperience({
 									tag="✦ 诚实锐评 · 最低评分"
 									title={report.creation.lowestRatedSubjectTitle}
 									score={report.creation.lowestRatedScore}
+									comment={report.creation.lowestRatedCommentSummary}
 									cover={safeImageUrl(
 										report.creation.lowestRatedSubjectCoverUrl,
 									)}
 									tone="low"
 								/>
 							</motion.div>
-							<motion.p {...reveal(activePage === 7, 0.28)} className="yr-copy">
-								{report.creation.rateCount
-									? `这一年，你为 ${report.creation.rateCount} 个吉大校园对象给出了自己的真实判断。`
-									: "这一年还没有留下评分对象，去向北评分榜记下你的第一份评价吧。"}
-							</motion.p>
 						</div>
 					</section>
 
@@ -1024,36 +1093,25 @@ function ReportExperience({
 								{...reveal(activePage === 8, 0.1)}
 								className="yr-title yr-title-center"
 							>
-								有人读到你的话，<em>也有人记住了你。</em>
+								从一个陌生的昵称，
+								<br />
+								<em>到一次有来有往。</em>
 							</motion.h2>
 							<motion.div {...reveal(activePage === 8, 0.16)}>
 								<ConstellationVisual
 									count={report.connection.connectedUserCount}
+									connections={connBreakdown}
 									active={activePage === 8}
 								/>
 							</motion.div>
-							<motion.div
+							<motion.p
 								{...reveal(activePage === 8, 0.24)}
-								className="yr-reply-pill"
+								className="yr-copy yr-connection-copy"
 							>
-								<FiHeart aria-hidden="true" />
-								<span>
-									这一年共收到 <b>{report.connection.replyReceivedCount}</b>{" "}
-									次回复
-								</span>
-							</motion.div>
-							{connBreakdown.length > 0 && (
-								<motion.div
-									{...reveal(activePage === 8, 0.3)}
-									className="yr-conn-chips"
-								>
-									{connBreakdown.map((item) => (
-										<span key={item.key}>
-											{item.label} · <b>{item.count}</b>
-										</span>
-									))}
-								</motion.div>
-							)}
+								{report.connection.connectedUserCount > 0
+									? "一次回应，一句问候，\n你们在向北，慢慢有了联系。"
+									: "有些相遇，还在路上。\n下次来时，也许就有了新的联系。"}
+							</motion.p>
 						</div>
 					</section>
 
@@ -1142,6 +1200,15 @@ function ReportExperience({
 							>
 								<button
 									type="button"
+									className="yr-btn-ghost"
+									onClick={() => jumpTo(0)}
+									aria-label="回到封面重温"
+								>
+									<FiRotateCcw aria-hidden="true" />
+									<span>重温</span>
+								</button>
+								<button
+									type="button"
 									className="yr-btn-primary yr-btn-shimmer"
 									disabled={exportState === "saving"}
 									onClick={handleExportPortrait}
@@ -1152,19 +1219,8 @@ function ReportExperience({
 										<FiDownload aria-hidden="true" />
 									)}
 									<span>
-										{exportState === "saving"
-											? "正在绘制高清海报…"
-											: "保存高清年度海报"}
+										{exportState === "saving" ? "正在生成…" : "保存海报"}
 									</span>
-								</button>
-								<button
-									type="button"
-									className="yr-btn-ghost"
-									onClick={() => jumpTo(0)}
-									aria-label="回到封面重温"
-								>
-									<FiRotateCcw aria-hidden="true" />
-									<span>重温</span>
 								</button>
 							</motion.div>
 							{exportMessage && (

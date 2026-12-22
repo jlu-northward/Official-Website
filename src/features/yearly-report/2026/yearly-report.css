@@ -159,7 +159,7 @@
 	z-index: 19;
 	left: 1.15rem;
 	right: 1.15rem;
-	top: calc(0.9rem + env(safe-area-inset-top));
+	top: calc(0.125rem + env(safe-area-inset-top));
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -260,11 +260,12 @@
 /* 3D Scenic Switcher Bottom HUD */
 .yr-explore-hud {
 	position: fixed;
-	left: 50%;
+	left: 0;
+	right: 0;
 	bottom: calc(1.25rem + env(safe-area-inset-bottom));
-	transform: translateX(-50%);
 	z-index: 19;
-	width: min(94vw, 34rem);
+	width: min(calc(100vw - 2rem), 34rem);
+	margin-inline: auto;
 	text-align: center;
 	pointer-events: auto;
 }
@@ -759,7 +760,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.42rem;
-	margin-bottom: 0.75rem;
+	margin: 0.65rem 0 0;
 	padding: 0.25rem 0.74rem;
 	border-radius: 999px;
 	border: 1px solid rgba(247, 201, 110, 0.38);
@@ -1023,9 +1024,15 @@
 	color: var(--yr-ink-dim);
 }
 
-.yr-ticket-top b {
+.yr-ticket-courses {
+	margin: 0 0 0.75rem;
+	font-size: 0.95rem;
+	color: var(--yr-ink-soft);
+}
+
+.yr-ticket-courses b {
 	color: var(--yr-gold);
-	font-size: 0.74rem;
+	font-size: 1.35rem;
 }
 
 .yr-hero-metric-val {
@@ -1056,23 +1063,16 @@
 }
 
 .yr-gauge-inline {
-	margin-top: 0.85rem;
-	padding-top: 0.7rem;
-	border-top: 1px solid rgba(255, 255, 255, 0.12);
+	margin-top: 0.35rem;
 }
 
 .yr-gauge-head {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	font-size: 0.78rem;
 	color: var(--yr-ink-soft);
-}
-
-.yr-gauge-head span {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
+	text-align: right;
 }
 
 .yr-gauge-head strong {
@@ -1174,18 +1174,29 @@
 
 .yr-waypoint-body span {
 	display: block;
-	font-size: 0.64rem;
-	letter-spacing: 0.08em;
-	color: var(--yr-ink-dim);
+	font-size: 1.18rem;
+	font-weight: 600;
+	color: var(--yr-ink);
 }
 
 .yr-waypoint-body strong {
 	display: block;
-	margin-top: 0.2rem;
+	margin-top: 0.35rem;
 	font-family: var(--yr-serif);
-	font-size: 1.18rem;
+	font-size: 1.05rem;
 	font-weight: 700;
+	color: var(--yr-gold);
 	word-break: break-word;
+}
+
+.yr-waypoint-body .yr-waypoint-inline {
+	display: inline;
+	margin-top: 0;
+	font-size: inherit;
+}
+
+.yr-waypoint-body strong + span {
+	margin-top: 0.35rem;
 }
 
 .yr-waypoint-connector {
@@ -1245,8 +1256,8 @@
 	gap: 0.55rem;
 }
 
-.yr-glass-grid--3 {
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+.yr-glass-grid--2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .yr-glass-stat {
@@ -1258,7 +1269,14 @@
 
 .yr-stat-label {
 	display: block;
-	font-size: 0.68rem;
+	font-size: 0.9rem;
+	color: var(--yr-ink-soft);
+}
+
+.yr-stat-detail {
+	margin: 0.45rem 0 0;
+	font-size: 0.7rem;
+	line-height: 1.5;
 	color: var(--yr-ink-dim);
 }
 
@@ -1298,27 +1316,10 @@
 	);
 }
 
-.yr-ginkgo-seal {
-	position: absolute;
-	right: 0.8rem;
-	top: 0.7rem;
-	width: 30px;
-	height: 30px;
-	color: var(--yr-gold);
-	opacity: 0.8;
-	pointer-events: none;
-}
-
-.yr-quote-badge {
-	display: inline-block;
-	margin-bottom: 0.45rem;
-	padding: 0.16rem 0.56rem;
-	border-radius: 999px;
-	background: rgba(247, 201, 110, 0.2);
-	color: var(--yr-gold);
-	font-size: 0.62rem;
-	font-weight: 600;
-	letter-spacing: 0.12em;
+.yr-quote-intro {
+	margin: 0 0 0.4rem;
+	font-size: 0.9rem;
+	color: var(--yr-ink-soft);
 }
 
 .yr-quote-text {
@@ -1327,25 +1328,52 @@
 	font-size: 1.08rem;
 	font-weight: 600;
 	line-height: 1.5;
-	color: #fff;
-}
-
-.yr-quote-meta {
-	margin-top: 0.7rem;
-	padding-top: 0.58rem;
-	border-top: 1px solid rgba(255, 255, 255, 0.12);
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	font-size: 0.74rem;
-	color: var(--yr-ink-dim);
-}
-
-.yr-quote-meta b {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.3rem;
 	color: var(--yr-gold);
+	overflow-wrap: anywhere;
+}
+
+.yr-quote-summary {
+	margin: 0.55rem 0 0;
+	font-size: 0.85rem;
+	line-height: 1.7;
+	color: var(--yr-ink-soft);
+}
+
+.yr-quote-cover {
+	display: block;
+	width: 100%;
+	height: 6rem;
+	margin-top: 0.55rem;
+	border-radius: 10px;
+	object-fit: cover;
+}
+
+.yr-quote-excerpt {
+	margin: 0.45rem 0 0;
+	font-size: 0.82rem;
+	line-height: 1.6;
+	color: var(--yr-ink-soft);
+}
+
+.yr-rating-comment {
+	position: relative;
+	margin: 0;
+	padding: 0 0.85rem 0.75rem;
+	font-size: 0.8rem;
+	line-height: 1.6;
+	color: var(--yr-ink-soft);
+}
+
+.yr-quote-summary b {
+	color: var(--yr-gold);
+}
+
+.yr-quote-reflection {
+	margin: 0.6rem 0 0;
+	font-family: var(--yr-serif);
+	font-size: 0.8rem;
+	line-height: 1.7;
+	color: var(--yr-ink-dim);
 }
 
 /* Slide 6: Echo Activity Rings */
@@ -1448,6 +1476,14 @@
 }
 
 /* Slide 7: Ratings Collector Cards */
+.yr-rating-summary {
+	margin: 0 0 0.9rem;
+}
+
+.yr-rating-summary strong {
+	font-size: 1.35em;
+	color: var(--yr-gold);
+}
 .yr-vinyl-stack {
 	display: grid;
 	gap: 0.7rem;
@@ -1559,26 +1595,33 @@
 /* Slide 8: Connection Constellation */
 .yr-orbit-stage {
 	position: relative;
-	width: 176px;
-	height: 176px;
+	width: min(84vw, 44svh, 400px);
+	aspect-ratio: 1;
 	margin: 0.1rem auto 0.55rem;
-	display: grid;
-	place-items: center;
 }
 
 .yr-orbit-svg {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
 	width: 100%;
 	height: 100%;
 }
 
 .yr-orbit-core {
 	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
 	text-align: center;
 }
 
 .yr-orbit-core strong {
 	display: block;
-	font-size: 2.35rem;
+	font-size: clamp(2.35rem, 11vw, 3.6rem);
 	font-weight: 800;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
@@ -1598,45 +1641,164 @@
 	color: var(--yr-ink-dim);
 }
 
-.yr-reply-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.42rem;
-	padding: 0.4rem 0.9rem;
-	border-radius: 999px;
-	border: 1px solid rgba(247, 201, 110, 0.34);
-	background: rgba(247, 201, 110, 0.1);
-	font-size: 0.8rem;
-	color: var(--yr-ink-soft);
+.yr-orbit-sweep {
+	position: absolute;
+	inset: 4%;
+	border-radius: 50%;
+	background: conic-gradient(
+		from 0deg,
+		transparent 65%,
+		rgba(114, 220, 255, 0.13) 98%,
+		rgba(247, 201, 110, 0.3)
+	);
+	mask-image: radial-gradient(
+		circle,
+		transparent 28%,
+		black 45%,
+		transparent 72%
+	);
+	animation: yr-spin 18s linear infinite;
+	animation-play-state: paused;
 }
 
-.yr-reply-pill svg {
-	color: var(--yr-rose);
+.yr-orbit-stage.is-active .yr-orbit-sweep {
+	animation-play-state: running;
 }
 
-.yr-reply-pill b {
-	color: var(--yr-gold);
+/* 星图的中央叙述保持静止，动势只发生在外围星轨与相遇的光点上。 */
+.yr-orbit-aura {
+	position: absolute;
+	inset: 8%;
+	border-radius: 50%;
+	background:
+		radial-gradient(ellipse at 24% 30%, #72dcff25, transparent 60%),
+		radial-gradient(ellipse at 75% 66%, #c4a5ff1f, transparent 58%);
+	filter: blur(14px);
+	animation: yr-network-breathe 9s ease-in-out infinite;
 }
 
-.yr-conn-chips {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.38rem;
-	margin-top: 0.6rem;
+.yr-orbit-core .yr-orbit-intro {
+	margin: 0 0 0.35rem;
+	font-size: 0.65rem;
+	letter-spacing: 0.12em;
+	color: #bcd9e8;
 }
 
-.yr-conn-chips span {
-	padding: 0.25rem 0.62rem;
-	border-radius: 999px;
-	border: 1px solid rgba(255, 255, 255, 0.15);
-	background: rgba(255, 255, 255, 0.07);
-	font-size: 0.72rem;
-	color: var(--yr-ink-soft);
+.yr-orbit-core strong {
+	text-shadow: 0 0 22px #72dcff55;
 }
 
-.yr-conn-chips b {
-	color: var(--yr-cyan);
+.yr-orbit-ring,
+.yr-orbit-sky {
+	transform-origin: 180px 180px;
+	animation: yr-spin 100s linear infinite;
+}
+
+.yr-orbit-cluster {
+	animation: yr-network-drift 9s ease-in-out infinite;
+}
+
+.yr-orbit-dust {
+	animation: yr-spin 32s linear infinite;
+}
+
+.yr-orbit-star {
+	animation: yr-network-twinkle 4s ease-in-out infinite alternate;
+}
+
+.yr-orbit-count-label text {
+	fill: #e4f4ff;
+	font-size: 7.5px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+.yr-orbit-halo {
+	animation: yr-network-halo 4.6s ease-out infinite;
+}
+
+.yr-orbit-stream {
+	animation: yr-network-stream 5s linear infinite;
+	filter: drop-shadow(0 0 3px currentColor);
+}
+
+.yr-orbit-stage:not(.is-active) * {
+	animation-play-state: paused;
+}
+
+@keyframes yr-network-drift {
+	0%,
+	100% {
+		transform: translate(0, -3px);
+	}
+	33% {
+		transform: translate(4px, 3px);
+	}
+	66% {
+		transform: translate(-3px, 5px);
+	}
+}
+
+@keyframes yr-network-twinkle {
+	0% {
+		opacity: 0.22;
+	}
+	55% {
+		opacity: 0.65;
+	}
+	100% {
+		opacity: 1;
+	}
+}
+
+@keyframes yr-network-halo {
+	0% {
+		transform: scale(0.7);
+		opacity: 0.65;
+	}
+	85%,
+	100% {
+		transform: scale(2.3);
+		opacity: 0;
+	}
+}
+
+@keyframes yr-network-stream {
+	from {
+		stroke-dashoffset: 95;
+		opacity: 0;
+	}
+	25%,
+	75% {
+		opacity: 0.85;
+	}
+	to {
+		stroke-dashoffset: -95;
+		opacity: 0;
+	}
+}
+
+@keyframes yr-network-breathe {
+	0%,
+	100% {
+		opacity: 0.45;
+		transform: scale(0.9) rotate(-8deg);
+	}
+	50% {
+		opacity: 0.95;
+		transform: scale(1.06) rotate(8deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.yr-orbit-stage * {
+		animation: none !important;
+	}
+}
+
+.yr-connection-copy {
+	max-width: 21rem;
+	margin-top: 0;
 }
 
 /* Slide 9: Interactive 3D Holographic Neon-Bordered Collector Card */
@@ -1941,10 +2103,6 @@
 		width: 118px;
 		height: 118px;
 	}
-	.yr-orbit-stage {
-		width: 150px;
-		height: 150px;
-	}
 	.yr-poster-crest-stage {
 		width: 92px;
 		height: 92px;
@@ -2007,6 +2165,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.yr-orbit-sweep,
 	.yr-art-bg--kenburns,
 	.yr-loader-crest,
 	.yr-gate-crest,
@@ -2018,4 +2177,21 @@
 	.yr-btn-shimmer::after {
 		animation: none;
 	}
+}
+
+/* 回顾语使用主动分句；用户的标题和摘要保留原文，不按标点自动拆分。 */
+.yr-lead,
+.yr-copy,
+.yr-quote-reflection,
+.yr-poster-tagline,
+.yr-poster-body,
+.yr-empty-glass p,
+.yr-fallback-glass p,
+.yr-loader-card p {
+	white-space: pre-line;
+}
+
+.yr-streak-copy {
+	display: block;
+	margin-top: 0.35rem;
 }

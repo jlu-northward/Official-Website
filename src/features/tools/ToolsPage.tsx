@@ -4,6 +4,7 @@ import {
 	FiArrowUpRight,
 	FiBook,
 	FiBookOpen,
+	FiAlertTriangle,
 	FiCheck,
 	FiCheckCircle,
 	FiCode,
@@ -17,6 +18,7 @@ import {
 	FiHeart,
 	FiHome,
 	FiMapPin,
+	FiMail,
 	FiSearch,
 	FiShield,
 	FiSmartphone,
@@ -67,6 +69,7 @@ const icons: Record<string, IconType> = {
 	seat: FiMapPin,
 	utilities: FiTool,
 	phone: FiSmartphone,
+	mail: FiMail,
 	code: FiCode,
 };
 
@@ -210,41 +213,50 @@ function CampusNavigation() {
 						沿用 App 工具箱里的熟悉入口，在浏览器也能轻松访问。
 					</p>
 				</div>
-				<form
-					role="search"
-					className="relative w-full shrink-0 sm:w-72"
-					onSubmit={(event) => {
-						event.preventDefault();
-						(document.activeElement as HTMLElement | null)?.blur();
-					}}
-				>
-					<FiSearch
-						className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground"
-						aria-hidden="true"
-					/>
-					<Input
-						type="search"
-						enterKeyHint="search"
-						autoComplete="off"
-						aria-label="搜索校园网站"
-						placeholder="搜索网站、服务或关键词"
-						value={query}
-						onChange={(event) => setQuery(event.target.value)}
-						className="h-11 rounded-xl border-border bg-card pl-10 pr-10 text-base sm:text-sm"
-					/>
-					{query && (
-						<Button
-							type="button"
-							size="icon"
-							variant="ghost"
-							className="absolute right-1 top-1 h-9 w-9 rounded-lg"
-							aria-label="清空搜索"
-							onClick={() => setQuery("")}
-						>
-							<FiX className="h-4 w-4" />
-						</Button>
-					)}
-				</form>
+				<div className="w-full shrink-0 sm:w-72">
+					<div className="mb-2.5 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-5 text-amber-900 sm:mb-3 dark:text-amber-200">
+						<FiAlertTriangle
+							className="mt-0.5 h-3.5 w-3.5 shrink-0"
+							aria-hidden="true"
+						/>
+						<p>部分校内服务需要校园网或 WebVPN。</p>
+					</div>
+					<form
+						role="search"
+						className="relative w-full"
+						onSubmit={(event) => {
+							event.preventDefault();
+							(document.activeElement as HTMLElement | null)?.blur();
+						}}
+					>
+						<FiSearch
+							className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground"
+							aria-hidden="true"
+						/>
+						<Input
+							type="search"
+							enterKeyHint="search"
+							autoComplete="off"
+							aria-label="搜索校园网站"
+							placeholder="搜索网站、服务或关键词"
+							value={query}
+							onChange={(event) => setQuery(event.target.value)}
+							className="h-11 rounded-xl border-border bg-card pl-10 pr-10 text-base sm:text-sm"
+						/>
+						{query && (
+							<Button
+								type="button"
+								size="icon"
+								variant="ghost"
+								className="absolute right-1 top-1 h-9 w-9 rounded-lg"
+								aria-label="清空搜索"
+								onClick={() => setQuery("")}
+							>
+								<FiX className="h-4 w-4" />
+							</Button>
+						)}
+					</form>
+				</div>
 			</div>
 			<div className="flex min-w-0 flex-col gap-5 sm:gap-7 lg:flex-row lg:gap-9">
 				<aside className="min-w-0 lg:w-40 lg:shrink-0">
@@ -289,12 +301,6 @@ function CampusNavigation() {
 								</button>
 							);
 						})}
-						<div className="mt-6 hidden border-t px-3 pt-5 text-xs leading-6 text-muted-foreground lg:block">
-							<FiShield className="mb-2 h-4 w-4 text-primary/70" />
-							部分校内服务需要
-							<br />
-							校园网或 WebVPN。
-						</div>
 					</nav>
 				</aside>
 				<div className="min-w-0 flex-1 space-y-6 sm:space-y-8 lg:space-y-10">
@@ -357,10 +363,6 @@ function CampusNavigation() {
 							</Button>
 						</div>
 					)}
-					<p className="flex items-start gap-2 pt-1 text-xs leading-5 text-muted-foreground lg:hidden">
-						<FiShield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-						部分校内服务需要校园网或 WebVPN。
-					</p>
 				</div>
 			</div>
 		</div>
@@ -554,7 +556,7 @@ export default function ToolsPage() {
 								<strong className="mr-1.5 font-mono text-sm font-medium text-foreground">
 									{totalLinks}
 								</strong>
-								校园入口
+								常用入口
 							</span>
 							<span className="h-3 w-px bg-border" />
 							<span>

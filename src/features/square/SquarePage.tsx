@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import {
 	FiArrowLeft,
 	FiArrowRight,
-	FiArrowUpRight,
 	FiCompass,
+	FiBookOpen,
+	FiMessageCircle,
 	FiStar,
 	FiUsers,
 } from "react-icons/fi";
@@ -99,35 +100,35 @@ export default function SquarePage() {
 					{spotlight && (
 						<AppLink
 							href={withPreview(spotlight.href)}
-							className="group relative isolate block overflow-hidden rounded-xl bg-zinc-950 p-5 text-white outline-none transition-[transform,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] dark:border dark:border-white/10 dark:bg-zinc-900"
+							className="group relative isolate block overflow-hidden rounded-xl border border-amber-400/40 bg-amber-50 p-5 text-foreground outline-none transition-[transform,opacity,background-color] duration-200 hover:bg-amber-100/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] dark:border-amber-300/20 dark:bg-amber-200/[0.08] dark:hover:bg-amber-200/[0.12]"
 						>
-							{/* Subtle architectural hairline grid */}
+							{/* Subtle warm hairline grid */}
 							<span
 								aria-hidden="true"
-								className="pointer-events-none absolute inset-0 -z-10 opacity-[0.18] [background-image:linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(135deg,transparent_25%,black)]"
+								className="pointer-events-none absolute inset-0 -z-10 opacity-[0.25] [background-image:linear-gradient(to_right,rgba(180,83,9,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(180,83,9,0.08)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(135deg,transparent_25%,black)]"
 							/>
 							<div className="flex items-center justify-between gap-3">
-								<span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber-400">
-									<FiStar className="h-3.5 w-3.5 fill-amber-400" />
+								<span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+									<FiStar className="h-3.5 w-3.5 fill-amber-500 dark:fill-amber-300" />
 									CAMPUS RATING
 								</span>
-								<span className="inline-flex items-center gap-1 text-xs font-medium text-white/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-white">
+								<span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground">
 									进入榜单
 									<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
 								</span>
 							</div>
 
-							<h2 className="mt-3.5 text-[22px] font-bold leading-snug tracking-[-0.025em] text-white sm:text-[24px]">
+							<h2 className="mt-3.5 text-[22px] font-bold leading-snug tracking-[-0.025em] text-foreground sm:text-[24px]">
 								{spotlight.name}
 							</h2>
-							<p className="mt-1.5 max-w-[34ch] text-[13px] leading-relaxed text-zinc-400">
+							<p className="mt-1.5 max-w-[34ch] text-[13px] leading-relaxed text-muted-foreground">
 								{spotlight.subtitle}
 							</p>
 
 							{spotlight.meta && (
-								<div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-[11.5px] text-zinc-400">
+								<div className="mt-4 flex items-center justify-between gap-3 border-t border-amber-900/10 pt-3 text-[11.5px] text-muted-foreground dark:border-amber-200/10">
 									<span>{spotlight.meta}</span>
-									<span className="font-mono text-[11px] font-semibold tabular-nums text-amber-400">
+									<span className="font-mono text-[11px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
 										TOP 5 榜单
 									</span>
 								</div>
@@ -140,16 +141,16 @@ export default function SquarePage() {
 						{clubs && (
 							<AppLink
 								href={withPreview(clubs.href)}
-								className="group col-span-7 flex min-h-[136px] flex-col justify-between rounded-xl border border-border/75 bg-card p-4 outline-none transition-[transform,border-color] duration-200 hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]"
+								className="group col-span-7 flex min-h-[136px] flex-col justify-between rounded-xl border border-emerald-400/35 bg-emerald-50 p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-emerald-500/50 hover:bg-emerald-100/80 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:border-emerald-300/20 dark:bg-emerald-200/[0.08] dark:hover:bg-emerald-200/[0.12]"
 							>
 								<div className="flex items-center justify-between gap-2">
 									<span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
 										<FiUsers className="h-4 w-4" aria-hidden="true" />
 										<span>CLUBS</span>
 									</span>
-									<FiArrowUpRight
+									<FiArrowRight
 										aria-hidden="true"
-										className="h-4 w-4 text-muted-foreground/70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+										className="h-4 w-4 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
 									/>
 								</div>
 								<div className="mt-4">
@@ -166,16 +167,16 @@ export default function SquarePage() {
 						{tools && (
 							<AppLink
 								href={withPreview(tools.href)}
-								className="group col-span-5 flex min-h-[136px] flex-col justify-between rounded-xl border border-primary/25 bg-primary/[0.06] p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-primary/45 hover:bg-primary/[0.09] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:bg-primary/[0.12]"
+								className="group col-span-5 flex min-h-[136px] flex-col justify-between rounded-xl border border-violet-300/70 bg-violet-50 p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-violet-400 hover:bg-violet-100/80 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:border-violet-300/20 dark:bg-violet-200/[0.08] dark:hover:bg-violet-200/[0.12]"
 							>
 								<div className="flex items-center justify-between gap-2">
 									<FiCompass
-										className="h-[18px] w-[18px] text-primary"
+										className="h-[18px] w-[18px] text-violet-700 dark:text-violet-300"
 										aria-hidden="true"
 									/>
-									<FiArrowUpRight
+									<FiArrowRight
 										aria-hidden="true"
-										className="h-4 w-4 text-primary/70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+										className="h-4 w-4 text-violet-700/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-violet-800 dark:text-violet-300/70 dark:group-hover:text-violet-200"
 									/>
 								</div>
 								<div className="mt-4">
@@ -232,14 +233,18 @@ export default function SquarePage() {
 							</h2>
 						</div>
 						<div className="divide-y divide-border/65 border-b border-t border-border/65">
-							{listItems.map((item, idx) => (
+							{listItems.map((item) => (
 								<AppLink
 									key={item.href}
 									href={withPreview(item.href)}
 									className="group flex items-center gap-3.5 py-3.5 outline-none transition-colors hover:bg-muted/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted/60"
 								>
-									<span className="w-6 shrink-0 font-mono text-xs font-semibold tabular-nums text-muted-foreground/70">
-										{String(idx + 1).padStart(2, "0")}
+									<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/[0.08] text-primary dark:bg-primary/[0.16]">
+										{item.icon === "comments" ? (
+											<FiMessageCircle className="h-4 w-4" aria-hidden="true" />
+										) : (
+											<FiBookOpen className="h-4 w-4" aria-hidden="true" />
+										)}
 									</span>
 									<div className="min-w-0 flex-1">
 										<h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
@@ -249,9 +254,9 @@ export default function SquarePage() {
 											{item.subtitle}
 										</p>
 									</div>
-									<FiArrowUpRight
+									<FiArrowRight
 										aria-hidden="true"
-										className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+										className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
 									/>
 								</AppLink>
 							))}

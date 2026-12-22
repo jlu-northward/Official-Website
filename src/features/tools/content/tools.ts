@@ -21,7 +21,7 @@ export interface ToolCategory {
 export const toolCategories: ToolCategory[] = [
 	{
 		id: "campus",
-		name: "校园入口",
+		name: "常用入口",
 		description: "从这里，连接吉大生活。",
 		icon: "campus",
 		links: [
@@ -32,10 +32,23 @@ export const toolCategories: ToolCategory[] = [
 				icon: "campus",
 			},
 			{
+				name: "校内OA通知",
+				href: "https://oa.jlu.edu.cn",
+				description: "及时了解校内通知",
+				icon: "news",
+				keywords: "OA 办公",
+			},
+			{
 				name: "向北 App 官网",
 				href: "https://northward.zone",
 				description: "吉大人自己的校园社区",
 				icon: "northward",
+			},
+			{
+				name: "吉大 3D 地图",
+				href: "https://map.jlu.edu.cn/",
+				description: "浏览吉林大学校园地图",
+				icon: "campus",
 			},
 		],
 	},
@@ -46,11 +59,32 @@ export const toolCategories: ToolCategory[] = [
 		icon: "academic",
 		links: [
 			{
+				name: "智慧校园",
+				href: "https://i.jlu.edu.cn/up/view?m=up#act=up/appstore/applist",
+				description: "进入吉林大学智慧校园应用",
+				icon: "academic",
+				keywords: "智慧校园 校内应用",
+			},
+			{
 				name: "教务管理系统",
 				href: "https://iedu.jlu.edu.cn",
 				description: "本科教务综合服务",
 				icon: "academic",
 				keywords: "选课 成绩 绩点",
+			},
+			{
+				name: "学在吉大",
+				href: "https://ilearntec.jlu.edu.cn/studycenter-web/index#/",
+				description: "在线学习平台与课程资源中心",
+				icon: "academic",
+				keywords: "在线学习 课程资源",
+			},
+			{
+				name: "学生选课系统",
+				href: "https://icourses.jlu.edu.cn/xsxk/profile/index.html",
+				description: "进入学生选课与课程管理系统",
+				icon: "academic",
+				keywords: "选课 课程管理",
 			},
 			{
 				name: "本科教学信息网",
@@ -59,16 +93,18 @@ export const toolCategories: ToolCategory[] = [
 				icon: "news",
 			},
 			{
-				name: "注册与考试中心",
-				href: "https://registry.jlu.edu.cn",
-				description: "注册与考试相关事务",
-				icon: "check",
+				name: "本科考试工作办公室",
+				href: "https://kszx.jlu.edu.cn/index.htm",
+				description: "考试日历、考生报名、成绩查询与考试通知",
+				icon: "file",
+				keywords: "考试日历 报名 成绩查询 考试通知",
 			},
 			{
-				name: "考试中心",
-				href: "https://kszx.jlu.edu.cn",
-				description: "考试通知与信息查询",
-				icon: "file",
+				name: "吉大学生邮箱",
+				href: "https://mails.jlu.edu.cn/",
+				description: "登录吉林大学学生邮箱",
+				icon: "mail",
+				keywords: "邮箱 邮件",
 			},
 		],
 	},
@@ -78,13 +114,6 @@ export const toolCategories: ToolCategory[] = [
 		description: "把校园生活，安排得更顺手。",
 		icon: "services",
 		links: [
-			{
-				name: "校内通知网",
-				href: "https://oa.jlu.edu.cn",
-				description: "及时了解校内通知",
-				icon: "news",
-				keywords: "OA 办公",
-			},
 			{
 				name: "校园卡平台",
 				href: "https://dsf.jlu.edu.cn",
@@ -139,11 +168,11 @@ export const toolCategories: ToolCategory[] = [
 				icon: "campus",
 			},
 			{
-				name: "外网",
+				name: "校外 Web VPN",
 				href: "https://vpns.jlu.edu.cn",
 				description: "WebVPN · 校外访问校园资源",
 				icon: "globe",
-				keywords: "vpn 外网 校外",
+				keywords: "VPN 校外 远程访问",
 			},
 		],
 	},

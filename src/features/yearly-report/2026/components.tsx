@@ -14,7 +14,11 @@ import {
 	useSpring,
 	useTransform,
 } from "framer-motion";
-import { PERIOD_SLOTS, type PeriodVisual } from "./data-2026";
+import {
+	PERIOD_SLOTS,
+	type PeriodVisual,
+	type ConnectionDetailItem,
+} from "./data-2026";
 
 /** Trigger celebratory aurora & champagne-gold confetti burst (respects reduced motion). */
 export function fireReportConfetti(mode: "gate" | "finale" | "save") {
@@ -468,19 +472,22 @@ export function CelestialAstrolabe({
 	);
 }
 
-/** Concentric glowing Activity-style radial rings for comments, likes, and ratings. */
+/** 社区评论、收到的回复与两类评论获赞组成的回响圆环。 */
 export function EchoActivityRings({
 	comments,
 	likes,
-	rates,
+	replies,
+	rateLikes,
 	active,
 }: {
 	comments: number;
 	likes: number;
-	rates: number;
+	replies: number;
+	rateLikes: number;
 	active: boolean;
 }) {
-	const maxVal = Math.max(1, comments, likes, rates);
+	const totalLikes = likes + rateLikes;
+	const maxVal = Math.max(1, comments, totalLikes, replies);
 	const rings = [
 		{
 			label: "留下评论",
@@ -493,9 +500,9 @@ export function EchoActivityRings({
 			dotClass: "is-cyan",
 		},
 		{
-			label: "收到评论赞",
+			label: "收到回复",
 			unit: "次",
-			value: likes,
+			value: replies,
 			r: 65,
 			colorStart: "#f472b6",
 			colorEnd: "#fb7185",
@@ -503,9 +510,9 @@ export function EchoActivityRings({
 			dotClass: "is-rose",
 		},
 		{
-			label: "参与评分",
-			unit: "个",
-			value: rates,
+			label: "收到评论点赞",
+			unit: "次",
+			value: totalLikes,
 			r: 44,
 			colorStart: "#fde047",
 			colorEnd: "#f59e0b",
@@ -574,7 +581,10 @@ export function EchoActivityRings({
 				</svg>
 				<div className="yr-rings-total">
 					<b>
-						<CountUpNumber value={comments + likes + rates} active={active} />
+						<CountUpNumber
+							value={comments + totalLikes + replies}
+							active={active}
+						/>
 					</b>
 					<span>总回响</span>
 				</div>
@@ -597,99 +607,214 @@ export function EchoActivityRings({
 	);
 }
 
-/** Orbital constellation network visual for Connection slide. */
+/** 联系人数决定星团密度，漂浮与轨道只作视觉表达，不代表真实用户轨迹。 */
 export function ConstellationVisual({
 	count,
+	connections,
 	active,
 }: {
 	count: number;
+	connections: ConnectionDetailItem[];
 	active: boolean;
 }) {
-	const satellites = [
-		{ cx: 130, cy: 18, r: 4.5, gold: true },
-		{ cx: 234, cy: 92, r: 3.5, gold: false },
-		{ cx: 218, cy: 204, r: 5, gold: true },
-		{ cx: 68, cy: 222, r: 3.5, gold: false },
-		{ cx: 28, cy: 110, r: 4, gold: false },
-		{ cx: 186, cy: 52, r: 3, gold: true },
-		{ cx: 74, cy: 48, r: 3.2, gold: false },
-	];
+	const colors = ["#72dcff", "#f7c96e", "#c4a5ff", "#f69bb8"];
+	const clusters = connections.slice(0, 4);
 
 	return (
-		<div className="yr-orbit-stage">
-			<svg className="yr-orbit-svg" viewBox="0 0 260 260" aria-hidden="true">
-				<circle
-					cx="130"
-					cy="130"
-					r="114"
-					fill="none"
-					stroke="rgba(125,211,252,0.22)"
-					strokeWidth="1"
-					strokeDasharray="4 7"
-				/>
-				<circle
-					cx="130"
-					cy="130"
-					r="84"
-					fill="none"
-					stroke="rgba(247,201,110,0.38)"
-					strokeWidth="1.2"
-				/>
-				<circle
-					cx="130"
-					cy="130"
-					r="56"
-					fill="rgba(8, 24, 48, 0.65)"
-					stroke="rgba(125,211,252,0.34)"
-					strokeWidth="1.2"
-				/>
-				{satellites.map((sat, idx) => (
-					<motion.g
-						key={idx}
-						initial={{ opacity: 0, scale: 0 }}
-						animate={
-							active ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0 }
-						}
-						transition={{
-							delay: 0.22 + idx * 0.08,
-							duration: 0.45,
-							ease: [0.22, 1, 0.36, 1],
-						}}
-						style={{ transformOrigin: `${sat.cx}px ${sat.cy}px` }}
+		<div
+			className={`yr-orbit-stage ${active ? "is-active" : ""}`}
+			role="img"
+			aria-label={`这一年，向北将你跟 ${count} 位同学联系在一起`}
+		>
+			<div className="yr-orbit-aura" aria-hidden="true" />
+			<div className="yr-orbit-sweep" aria-hidden="true" />
+			<svg className="yr-orbit-svg" viewBox="0 0 360 360" aria-hidden="true">
+				<defs>
+					<radialGradient id="yr-network-heart">
+						<stop offset="0" stopColor="#17334f" stopOpacity="0.9" />
+						<stop offset="0.8" stopColor="#0b2038" stopOpacity="0.9" />
+						<stop offset="1" stopColor="#72dcff" stopOpacity="0.13" />
+					</radialGradient>
+					<filter
+						id="yr-network-glow"
+						x="-150%"
+						y="-150%"
+						width="400%"
+						height="400%"
 					>
-						<line
-							x1="130"
-							y1="130"
-							x2={sat.cx}
-							y2={sat.cy}
-							stroke={
-								sat.gold ? "rgba(247,201,110,0.26)" : "rgba(125,211,252,0.2)"
-							}
-							strokeWidth="1"
-						/>
-						<circle
-							cx={sat.cx}
-							cy={sat.cy}
-							r={sat.r + 5}
-							fill={
-								sat.gold ? "rgba(247,201,110,0.24)" : "rgba(125,211,252,0.2)"
-							}
-						/>
-						<circle
-							cx={sat.cx}
-							cy={sat.cy}
-							r={sat.r}
-							fill={sat.gold ? "#f7c96e" : "#7dd3fc"}
-						/>
-					</motion.g>
+						<feGaussianBlur stdDeviation="2.4" result="bloom" />
+						<feMerge>
+							<feMergeNode in="bloom" />
+							<feMergeNode in="SourceGraphic" />
+						</feMerge>
+					</filter>
+				</defs>
+				<g className="yr-orbit-sky">
+					{Array.from({ length: 32 }, (_, index) => {
+						const angle = index * 2.399963;
+						const radius = 100 + (index % 5) * 15;
+						return (
+							<circle
+								key={index}
+								className="yr-orbit-background-star"
+								cx={180 + Math.cos(angle) * radius}
+								cy={180 + Math.sin(angle) * radius}
+								r={index % 3 === 0 ? 1.4 : 0.7}
+								fill="#c6e8ff"
+								opacity={0.25 + (index % 4) * 0.12}
+							/>
+						);
+					})}
+				</g>
+				{[82, 120, 164].map((radius, index) => (
+					<circle
+						key={radius}
+						className="yr-orbit-ring"
+						cx="180"
+						cy="180"
+						r={radius}
+						fill="none"
+						stroke={index === 0 ? "#f7c96e" : "#72dcff"}
+						strokeOpacity={index === 0 ? 0.25 : 0.14}
+						strokeWidth="0.65"
+						strokeDasharray={index === 1 ? "45 75 2 42" : "2 9"}
+						style={{
+							animationDuration: `${60 + index * 22}s`,
+							animationDirection: index % 2 ? "reverse" : "normal",
+						}}
+					/>
 				))}
+				<circle
+					cx="180"
+					cy="180"
+					r="68"
+					fill="url(#yr-network-heart)"
+					stroke="rgba(160,220,255,0.35)"
+				/>
+				{clusters.map((item, index) => {
+					const angle = ((index * 90 - 90) * Math.PI) / 180;
+					const cx = 180 + Math.cos(angle) * 126;
+					const cy = 180 + Math.sin(angle) * 126;
+					const color = colors[index];
+					const dots = Math.min(
+						80,
+						24 + Math.ceil(Math.log2(Math.max(1, item.count)) * 6),
+					);
+					const path = `M ${180 + Math.cos(angle) * 72} ${180 + Math.sin(angle) * 72} Q ${180 + Math.cos(angle) * 102 - Math.sin(angle) * 15} ${180 + Math.sin(angle) * 102 + Math.cos(angle) * 15} ${cx} ${cy}`;
+					return (
+						<motion.g
+							key={item.key}
+							data-connection={item.key}
+							data-count={item.count}
+							initial={{ opacity: 0 }}
+							animate={{ opacity: active ? 1 : 0 }}
+							transition={{ duration: 1.2, delay: index * 0.16 }}
+						>
+							<title>{`${item.label}：${item.count}`}</title>
+							<g
+								className="yr-orbit-cluster"
+								style={{
+									color,
+									animationDuration: `${7 + index * 1.3}s`,
+									animationDelay: `${-index * 1.7}s`,
+								}}
+							>
+								<path
+									d={path}
+									fill="none"
+									stroke={color}
+									strokeOpacity="0.26"
+									strokeWidth="0.8"
+								/>
+								<path
+									d={path}
+									className="yr-orbit-stream"
+									fill="none"
+									stroke={color}
+									strokeWidth="1.6"
+									strokeDasharray="5 90"
+									style={{ animationDelay: `${-index * 1.4}s` }}
+								/>
+								<g
+									className="yr-orbit-dust"
+									style={{
+										transformOrigin: `${cx}px ${cy}px`,
+										animationDuration: `${24 + index * 7}s`,
+										animationDirection: index % 2 ? "reverse" : "normal",
+									}}
+								>
+									{Array.from({ length: dots }, (_, dot) => {
+										const theta = dot * 2.399963 + index;
+										const radius = 11 + 26 * Math.sqrt((dot + 1) / dots);
+										return (
+											<circle
+												key={dot}
+												className="yr-orbit-star"
+												cx={cx + Math.cos(theta) * radius}
+												cy={cy + Math.sin(theta) * radius}
+												r={dot % 7 === 0 ? 2 : 0.9 + (dot % 3) * 0.2}
+												fill={color}
+												filter={
+													dot % 7 === 0 ? "url(#yr-network-glow)" : undefined
+												}
+												style={{
+													animationDelay: `${-dot * 0.38}s`,
+													animationDuration: `${2.6 + (dot % 5) * 0.8}s`,
+												}}
+											/>
+										);
+									})}
+								</g>
+								<circle cx={cx} cy={cy} r="18" fill={color} opacity="0.08" />
+								<circle
+									cx={cx}
+									cy={cy}
+									r="11"
+									fill="none"
+									stroke={color}
+									className="yr-orbit-halo"
+									style={{
+										transformOrigin: `${cx}px ${cy}px`,
+										animationDelay: `${-index * 0.9}s`,
+									}}
+								/>
+								<circle
+									cx={cx}
+									cy={cy}
+									r="4.5"
+									fill={color}
+									filter="url(#yr-network-glow)"
+								/>
+								<circle cx={cx - 1} cy={cy - 1} r="1.6" fill="#fff8dc" />
+								<g className="yr-orbit-count-label" aria-hidden="true">
+									<rect
+										x={cx - 35}
+										y={cy + 24}
+										width="70"
+										height="19"
+										rx="9.5"
+										fill="#07182b"
+										fillOpacity="0.86"
+										stroke={color}
+										strokeOpacity="0.5"
+										strokeWidth="0.7"
+									/>
+									<text x={cx} y={cy + 36.5} textAnchor="middle">
+										{item.label} {item.count}
+									</text>
+								</g>
+							</g>
+						</motion.g>
+					);
+				})}
 			</svg>
 			<div className="yr-orbit-core">
-				<strong>
+				<span className="yr-orbit-intro">这一年，向北将你跟</span>
+				<strong style={count >= 1000 ? { fontSize: "1.9rem" } : undefined}>
 					<CountUpNumber value={count} active={active} />
 					<small>位</small>
 				</strong>
-				<span>与你有过交集</span>
+				<span>同学联系在一起</span>
 			</div>
 		</div>
 	);

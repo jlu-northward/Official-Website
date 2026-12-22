@@ -16,25 +16,33 @@ export interface YearlyReport {
 	};
 	creation: {
 		postCount: number;
-		topViewedPosts?: Array<{ postId: number; pv: number; title: string }>;
+		topViewedPosts?: Array<{
+			postId: number;
+			pv: number;
+			title: string;
+			contentSummary: string;
+			coverUrl: string;
+		}>;
 		postLikeReceived: number;
 		postFavoriteReceived: number;
 		commentCount: number;
 		commentLikeReceived: number;
+		rateCommentLikeReceived: number;
 		rateCount: number;
-		highestRatedSubjectId?: number;
 		highestRatedScore?: number;
 		highestRatedSubjectTitle?: string;
 		highestRatedSubjectCoverUrl?: string;
-		lowestRatedSubjectId?: number;
+		highestRatedCommentSummary?: string;
 		lowestRatedScore?: number;
 		lowestRatedSubjectTitle?: string;
 		lowestRatedSubjectCoverUrl?: string;
+		lowestRatedCommentSummary?: string;
 	};
 	connection: {
 		replyReceivedCount: number;
 		connectedUserCount: number;
 		likeConnectedUserCount?: number;
+		favoriteConnectedUserCount?: number;
 		commentConnectedUserCount?: number;
 		replyConnectedUserCount?: number;
 		followConnectedUserCount?: number;
@@ -75,7 +83,7 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		name: "课表航行家",
 		enTitle: "TIMETABLE NAVIGATOR",
 		tagline: "把时间交给一堂又一堂课。",
-		body: "你在教学楼之间走出了自己的路线。那些写进课表的日子，最后都变成了这一年的坐标。",
+		body: "那几栋来回走过的教学楼，\n那一堂堂写进课表的课，\n如今想起，还带着熟悉的名字。",
 		image: "/rating/emoji-studying.webp",
 		accent: "#5cd6ff",
 		glow: "rgba(92, 214, 255, 0.32)",
@@ -84,8 +92,8 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		code: "CONNECTOR",
 		name: "人群连接者",
 		enTitle: "CAMPUS CONNECTOR",
-		tagline: "每一次回应，都让校园更近一点。",
-		body: "你和许多人产生了交集。有人读到你的话，也有人在你的这一年里留下了回声。",
+		tagline: "从一句回应，\n到一点熟悉。",
+		body: "有些人从一句评论开始认识，\n有些问候，后来成了日常。\n这一年，你们在向北相遇。",
 		image: "/rating/emoji-hello.webp",
 		accent: "#f7c96e",
 		glow: "rgba(247, 201, 110, 0.34)",
@@ -94,8 +102,8 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		code: "REGULAR",
 		name: "日常守望者",
 		enTitle: "DAILY KEEPER",
-		tagline: "把普通的一天，也认真地过完。",
-		body: "你一次次回来，让时间有了连续的形状。熟悉的足迹，构成了最可靠的日常。",
+		tagline: "有空的时候，\n就回来看看。",
+		body: "那些接连打开向北的日子，\n当时也许并没觉得特别。\n现在回头看，也是一段日常。",
 		image: "/rating/emoji-fighting.webp",
 		accent: "#72f1b8",
 		glow: "rgba(114, 241, 184, 0.3)",
@@ -104,8 +112,8 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		code: "BALANCED",
 		name: "校园漫游者",
 		enTitle: "CAMPUS WANDERER",
-		tagline: "在不同的方向，都留下了一点自己。",
-		body: "你没有被单一的标签概括。学习、表达和联系各自发生，又一起组成了属于你的这一年。",
+		tagline: "这一年，\n有过自己的节奏。",
+		body: "有过上课的日子，\n也有想说的话、偶然的相遇。\n回头看，每一段都是生活。",
 		image: "/rating/emoji-right.webp",
 		accent: "#88c9ff",
 		glow: "rgba(136, 201, 255, 0.32)",
@@ -114,8 +122,8 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		code: "CHRONICLER",
 		name: "雪线记录员",
 		enTitle: "SNOWLINE CHRONICLER",
-		tagline: "把想法写下来，让它留下回声。",
-		body: "你把校园里的细小瞬间收进文字里。每一次表达，都让这一年多了一页值得回看的记录。",
+		tagline: "把当时想说的话，\n留给后来的自己。",
+		body: "那些当时想分享的事，\n后来留在了一篇篇帖子里。\n再读一遍，还记得那时的心情吗？",
 		image: "/rating/emoji-studying.webp",
 		accent: "#ffb578",
 		glow: "rgba(255, 181, 120, 0.32)",
@@ -125,7 +133,7 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		name: "人群连接者",
 		enTitle: "STORY BRIDGE",
 		tagline: "让不同的故事在这里相遇。",
-		body: "你和许多人发生了真实的交集。连接不是一个数字，而是一年里不断亮起的回应。",
+		body: "从陌生的昵称，\n到有过回应的人。\n这一年，有些联系就这样留下了。",
 		image: "/rating/emoji-hello.webp",
 		accent: "#f7c96e",
 		glow: "rgba(247, 201, 110, 0.34)",
@@ -134,8 +142,8 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		code: "WALKER",
 		name: "校园漫游者",
 		enTitle: "NORTHWARD WALKER",
-		tagline: "在路过的每一天，留下自己的方向。",
-		body: "你把一点点日常收集起来，走成了一条只属于自己的校园路线。",
+		tagline: "偶尔停一停，\n看看校园里的新鲜事。",
+		body: "你曾在一些日子里打开向北，\n看看新帖子，看看别人的生活。\n那些短暂的停留，也留在了这一年。",
 		image: "/rating/emoji-right.webp",
 		accent: "#7dd3fc",
 		glow: "rgba(125, 211, 252, 0.32)",
@@ -144,8 +152,8 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 		code: "DAWN",
 		name: "清晨拾光者",
 		enTitle: "DAWN COLLECTOR",
-		tagline: "这一年，从一个轻轻的开始出发。",
-		body: "即使足迹不多，也有一些瞬间被认真地保留下来。下一段故事，正等着你继续写下去。",
+		tagline: "故事才刚开始。",
+		body: "这一年能回看的记录还不多，\n也不必急着给它一个总结。\n下次想来时，我们还在这里。",
 		image: "/rating/emoji-hello.webp",
 		accent: "#fde68a",
 		glow: "rgba(253, 230, 138, 0.32)",
@@ -157,29 +165,32 @@ export function portraitFor(code?: string): PortraitInfo {
 }
 
 export function activeDaysCopy(days: number): string {
-	if (days <= 7) return "偶尔来过，也留下了自己的脚印。";
-	if (days <= 30) return "慢慢成为日常，向北总有一盏灯为你亮着。";
-	if (days <= 90) return "校园生活里一直有向北，你把日子走成了连续的地图。";
-	return "几乎每天都留下了足迹，普通的日子也因此有了回声。";
+	if (days <= 0) return "这一年，还没有记下你的到访。";
+	if (days <= 7) return "这一年，你偶尔来看看，\n那些停留，我们都记下了。";
+	if (days <= 30) return "那些打开向北的日子，\n后来也成了这一年的一部分。";
+	if (days <= 90)
+		return "这一年，你时常回来看看，\n熟悉的页面，陪你过了一段日常。";
+	return "翻过这一年的记录，\n许多日子里，都有你来过。";
 }
 
 export function streakCopy(days: number): string {
-	if (days <= 2) return "来过，也留下了连续的脚印。";
-	if (days <= 6) return "连续几天都在这里，日常慢慢有了形状。";
-	return "把一段日子过成了连续记录，这份坚持很有自己的节奏。";
+	if (days <= 0) return "";
+	if (days <= 2) return "有时只是短暂停留。";
+	if (days <= 6) return "还记得那几天，\n你接连打开了向北。";
+	return "那段常常见面的日子，\n也留在了这一年的记录里。";
 }
 
 export function periodCopy(period?: string): string {
 	return (
 		(
 			{
-				上午: "一天从这里开始，清晨的校园也收到了你的消息。",
-				中午: "午间也会回来看看，忙碌之间仍然留有一小段呼吸。",
-				下午: "校园最忙的时候，你也在自己的节奏里继续向前。",
-				傍晚: "天色变暗之前，你还在这里，把一天的余温留了下来。",
-				晚上: "夜色落下后，你的足迹依然亮着，像远处的一盏灯。",
+				上午: "那些上午，你常来这里，\n一天的故事才刚刚开始。",
+				中午: "午间的空当，\n你也曾打开向北看看。",
+				下午: "那些下午，你常在这里停留，\n翻过的消息，成了日常的一小段。",
+				傍晚: "天色渐晚的时候，\n你常来这里，看看一天的新消息。",
+				晚上: "那些晚上，你曾打开向北，\n看看别人的一天，也留下自己的。",
 			} as Record<string, string>
-		)[period || ""] || "每个时段都有你的身影，时间在这里留下了柔软的痕迹。"
+		)[period || ""] || "有空时再来看看，\n新的日常还会慢慢展开。"
 	);
 }
 
@@ -265,32 +276,31 @@ export function connectionBreakdown(
 ): ConnectionDetailItem[] {
 	const items: ConnectionDetailItem[] = [
 		{
-			key: "like",
-			label: "点赞交集",
-			count: connection.likeConnectedUserCount ?? 0,
+			key: "resonance",
+			label: "共鸣",
+			count:
+				(connection.likeConnectedUserCount ?? 0) +
+				(connection.favoriteConnectedUserCount ?? 0),
 		},
 		{
-			key: "comment",
-			label: "评论交集",
-			count: connection.commentConnectedUserCount ?? 0,
+			key: "echo",
+			label: "回响",
+			count:
+				(connection.commentConnectedUserCount ?? 0) +
+				(connection.replyConnectedUserCount ?? 0),
 		},
 		{
-			key: "reply",
-			label: "回复交集",
-			count: connection.replyConnectedUserCount ?? 0,
-		},
-		{
-			key: "follow",
-			label: "关注交集",
+			key: "companion",
+			label: "相伴",
 			count: connection.followConnectedUserCount ?? 0,
 		},
 		{
-			key: "message",
-			label: "私信交集",
+			key: "whisper",
+			label: "私语",
 			count: connection.messageConnectedUserCount ?? 0,
 		},
 	];
-	return items.filter((item) => item.count > 0);
+	return items;
 }
 
 export function studyHoursText(totalClassMinutes: number): string {
@@ -320,8 +330,8 @@ export interface JluDroneStop {
 }
 
 /**
- * Exact 3D drone camera stops matched to the real 1:1 OSM coordinates
- * of Jilin University Qianwei South Campus (吉林大学前卫南区).
+ * Scenic camera stops arranged around named landmarks in Jilin University
+ * Qianwei South Campus. The rendered scene is a stylized 3D reconstruction.
  */
 export const JLU_DRONE_STOPS: JluDroneStop[] = [
 	{
@@ -423,19 +433,25 @@ export const DEV_PREVIEW_DATA: {
 					postId: 202601,
 					pv: 4280,
 					title: "前卫南区冬日雪后最适合散步和拍照的五个角落",
+					contentSummary:
+						"雪后的清湖很安静，走过熟悉的小路，又想把这一刻留住。",
+					coverUrl: "/yearly-report/2026/jlu-qinghu-swan.webp",
 				},
 			],
 			postLikeReceived: 318,
 			postFavoriteReceived: 126,
 			commentCount: 64,
 			commentLikeReceived: 142,
+			rateCommentLikeReceived: 36,
 			rateCount: 19,
 			highestRatedSubjectTitle: "湖畔三楼手工酸奶碗",
 			highestRatedScore: 9.8,
 			highestRatedSubjectCoverUrl: "/rating/preview-apple-dessert.webp",
+			highestRatedCommentSummary: "酸奶和水果的搭配刚刚好，下次还想再来。",
 			lowestRatedSubjectTitle: "早八北苑一号门冷风",
 			lowestRatedScore: 3.2,
 			lowestRatedSubjectCoverUrl: "/rating/preview-bakery.webp",
+			lowestRatedCommentSummary: "风真的很大，记得把围巾裹紧一点。",
 		},
 		connection: {
 			replyReceivedCount: 95,

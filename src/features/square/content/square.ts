@@ -14,7 +14,7 @@ export const squareContent = {
 	name: "广场",
 	eyebrow: "NORTHWARD · SQUARE",
 	heading: "校园广场",
-	body: "评分、社团、校园工具与官方社群，一处直达。",
+	body: "评分、社团、校园工具与向北社群，一处直达。",
 	backHome: "返回官网",
 	quickTools: [
 		{ name: "空教室", href: "/tools/#classrooms" },

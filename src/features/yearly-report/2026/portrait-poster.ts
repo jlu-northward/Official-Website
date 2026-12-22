@@ -54,6 +54,11 @@ function wrapText(
 	const lines: string[] = [];
 	let current = "";
 	for (const char of Array.from(text)) {
+		if (char === "\n") {
+			lines.push(current);
+			current = "";
+			continue;
+		}
 		const next = current + char;
 		if (ctx.measureText(next).width > maxWidth && current) {
 			lines.push(current);
@@ -110,7 +115,7 @@ export async function renderPortraitPosterDataUrl(
 	if (!ctx) throw new Error("Canvas context unavailable");
 
 	const portrait = portraitFor(report.portrait?.code);
-	const name = profile.nickname?.trim() || "向北同学";
+	const name = profile.nickname?.trim() || "同学";
 	const avatarSrc = safeImageUrl(profile.avatar) || "/avatars/default.png";
 
 	const [backdropImg, crestImg, logoImg, portraitImg, avatarImg] =
@@ -278,7 +283,14 @@ export async function renderPortraitPosterDataUrl(
 
 	ctx.fillStyle = portrait.accent;
 	ctx.font = `500 34px ${SANS}`;
-	ctx.fillText(`“${portrait.tagline}”`, W / 2, cardY + 886);
+	const taglineLines = wrapText(ctx, `“${portrait.tagline}”`, cardW - 156);
+	taglineLines.forEach((line, index) => {
+		ctx.fillText(
+			line,
+			W / 2,
+			cardY + 886 + (index - (taglineLines.length - 1) / 2) * 44,
+		);
+	});
 
 	ctx.strokeStyle = "rgba(247, 201, 110, 0.55)";
 	ctx.lineWidth = 2;
@@ -361,19 +373,12 @@ export async function renderPortraitPosterDataUrl(
 	ctx.textAlign = "left";
 	ctx.fillStyle = "#ffffff";
 	ctx.font = `600 32px ${SANS}`;
-	ctx.fillText("向北 · 吉林大学校园社区", cardX + 94, footY - 4);
-	ctx.fillStyle = "rgba(186, 220, 245, 0.76)";
-	ctx.font = `400 23px ${SANS}`;
-	ctx.fillText(
-		`求实创新 · 励志图强 · ${year} 年度回顾`,
-		cardX + 94,
-		footY + 32,
-	);
+	ctx.fillText("向北 · 吉大校园社区", cardX + 94, footY + 12);
 
 	ctx.textAlign = "right";
 	ctx.fillStyle = "#f7c96e";
 	ctx.font = `600 24px ${SANS}`;
-	ctx.fillText("northward.zone", W - cardX, footY + 12);
+	ctx.fillText("官网：https://northward.zone", W - cardX, footY + 12);
 
 	return canvas.toDataURL("image/png");
 }

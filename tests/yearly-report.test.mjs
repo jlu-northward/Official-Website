@@ -27,11 +27,12 @@ test("常驻时段视觉配置覆盖全时段并正确区分日落月相", () =>
 	assert.equal(periodVisualFor(undefined).id, "any");
 });
 
-test("互联细分指标仅保留大于零的维度", () => {
+test("互联指标归并为四类并保留零值星团", () => {
 	const items = connectionBreakdown({
 		replyReceivedCount: 20,
 		connectedUserCount: 30,
 		likeConnectedUserCount: 15,
+		favoriteConnectedUserCount: 6,
 		commentConnectedUserCount: 0,
 		replyConnectedUserCount: 8,
 		followConnectedUserCount: undefined,
@@ -40,9 +41,10 @@ test("互联细分指标仅保留大于零的维度", () => {
 	assert.deepEqual(
 		items.map((item) => [item.key, item.count]),
 		[
-			["like", 15],
-			["reply", 8],
-			["message", 3],
+			["resonance", 21],
+			["echo", 8],
+			["companion", 0],
+			["whisper", 3],
 		],
 	);
 });
@@ -67,4 +69,203 @@ test("年度回顾页面加载 ThemeScript 以正确识别 App 内嵌环境与�
 		"utf8",
 	);
 	assert.match(page, /<ThemeScript\s*\/>/);
+});
+
+test("评论获赞合计包含评分评论，只显示合计并正确处理零值", async (t) => {
+	const { createServer } = await import("vite");
+	const { createElement } = await import("react");
+	const { renderToStaticMarkup } = await import("react-dom/server");
+	const server = await createServer({
+		configFile: false,
+		server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+		esbuild: { jsx: "automatic" },
+	});
+	t.after(() => server.close());
+	const { EchoActivityRings } = await server.ssrLoadModule(
+		"/src/features/yearly-report/2026/components.tsx",
+	);
+	const html = renderToStaticMarkup(
+		createElement(EchoActivityRings, {
+			comments: 3,
+			likes: 4,
+			replies: 5,
+			rateLikes: 6,
+			active: false,
+		}),
+	);
+	const text = html.replace(/<[^>]*>/g, "");
+	assert.match(text, /18总回响/);
+	assert.match(text, /留下评论3条/);
+	assert.match(text, /收到回复5次/);
+	assert.doesNotMatch(text, /参与评分/);
+	assert.match(text, /收到评论点赞10次/);
+	assert.doesNotMatch(text, /社区评论获赞|评分评论获赞/);
+	const empty = renderToStaticMarkup(
+		createElement(EchoActivityRings, {
+			comments: 0,
+			likes: 0,
+			replies: 0,
+			rateLikes: 0,
+			active: false,
+		}),
+	).replace(/<[^>]*>/g, "");
+	assert.match(empty, /0总回响/);
+	assert.match(empty, /收到评论点赞0次/);
+});
+
+test("交集星图始终展示四类星团，人数映射有上下限的星点", async (t) => {
+	const { createServer } = await import("vite");
+	const { createElement } = await import("react");
+	const { renderToStaticMarkup } = await import("react-dom/server");
+	const server = await createServer({
+		configFile: false,
+		server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+		esbuild: { jsx: "automatic" },
+	});
+	t.after(() => server.close());
+	const { ConstellationVisual } = await server.ssrLoadModule(
+		"/src/features/yearly-report/2026/components.tsx",
+	);
+	const render = (count, connections) =>
+		renderToStaticMarkup(
+			createElement(ConstellationVisual, { count, connections, active: false }),
+		);
+	const connections = [
+		{ key: "resonance", label: "共鸣", count: 3 },
+		{ key: "echo", label: "回响", count: 2 },
+		{ key: "companion", label: "相伴", count: 0 },
+		{ key: "whisper", label: "私语", count: 0 },
+	];
+	const html = render(4, connections);
+	const starCount = (markup) =>
+		(markup.match(/class="yr-orbit-star"/g) || []).length;
+	assert.ok(starCount(html) >= 48);
+	assert.ok(starCount(html) <= 160);
+	assert.equal((html.match(/data-connection=/g) || []).length, 4);
+	assert.match(html, /4<small>位<\/small>/);
+	assert.match(html, /data-connection="companion" data-count="0"/);
+	assert.match(html, /data-connection="whisper" data-count="0"/);
+	assert.doesNotMatch(html, /NaN|Infinity/);
+	assert.doesNotMatch(html, /sr-only|星点越密|每个亮点代表/);
+	assert.match(html, /aria-label="这一年，向北将你跟 4 位同学联系在一起"/);
+	assert.match(html, /共鸣 3/);
+	assert.match(html, /相伴 0/);
+	assert.equal((html.match(/class="yr-orbit-count-label"/g) || []).length, 4);
+	assert.equal(render(4, connections), html);
+	const withCount = (index, count) =>
+		connections.map((item, itemIndex) =>
+			itemIndex === index ? { ...item, count } : { ...item, count: 0 },
+		);
+	const one = render(1, withCount(0, 1));
+	assert.equal(starCount(one), 24 * 4);
+	const more = render(40, withCount(0, 40));
+	assert.ok(starCount(more) > starCount(one));
+	const large = render(14000, withCount(0, 14000));
+	assert.equal(starCount(large), 80 + 24 * 3);
+	assert.equal(
+		(render(0, connections).match(/data-connection=/g) || []).length,
+		4,
+	);
+	const breakdown = await server.ssrLoadModule(
+		"/src/features/yearly-report/2026/data-2026.ts",
+	);
+	assert.deepEqual(
+		breakdown.connectionBreakdown({
+			likeConnectedUserCount: 5,
+			favoriteConnectedUserCount: 2,
+			commentConnectedUserCount: 3,
+			replyConnectedUserCount: 2,
+			followConnectedUserCount: 4,
+			messageConnectedUserCount: 1,
+		}),
+		[
+			{ key: "resonance", label: "共鸣", count: 7 },
+			{ key: "echo", label: "回响", count: 5 },
+			{ key: "companion", label: "相伴", count: 4 },
+			{ key: "whisper", label: "私语", count: 1 },
+		],
+	);
+});
+
+test("海报保留原有取图方式并绘制完整品牌栏", async (t) => {
+	const { createServer } = await import("vite");
+	const server = await createServer({
+		configFile: false,
+		server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+	});
+	t.after(() => server.close());
+	const { renderPortraitPosterDataUrl } = await server.ssrLoadModule(
+		"/src/features/yearly-report/2026/portrait-poster.ts",
+	);
+	const { DEV_PREVIEW_DATA } = await server.ssrLoadModule(
+		"/src/features/yearly-report/2026/data-2026.ts",
+	);
+	const saved = {
+		window: globalThis.window,
+		document: globalThis.document,
+		Image: globalThis.Image,
+		fetch: globalThis.fetch,
+	};
+	t.after(() => Object.assign(globalThis, saved));
+	const text = [];
+	const drawn = [];
+	const context = new Proxy(
+		{},
+		{
+			get: (_, method) => {
+				if (method === "measureText")
+					return (value) => ({ width: value.length * 18 });
+				if (
+					method === "createLinearGradient" ||
+					method === "createRadialGradient"
+				)
+					return () => ({ addColorStop() {} });
+				if (method === "fillText") return (value) => text.push(value);
+				if (method === "drawImage") return (image) => drawn.push(image.src);
+				return () => {};
+			},
+		},
+	);
+	globalThis.window = {
+		setTimeout,
+		clearTimeout,
+		location: { origin: "http://10.0.2.2:4321" },
+	};
+	globalThis.document = {
+		createElement: () => ({
+			getContext: () => context,
+			toDataURL: () => "data:image/png;base64,test",
+		}),
+	};
+	globalThis.Image = class {
+		width = 160;
+		height = 160;
+		set src(value) {
+			this.value = value;
+			queueMicrotask(() => this.onload());
+		}
+		get src() {
+			return this.value;
+		}
+	};
+
+	const profile = {
+		uid: 1001,
+		nickname: "真实用户",
+		avatar: "https://cdn.example/avatar.webp?signature=unchanged",
+	};
+	await renderPortraitPosterDataUrl(DEV_PREVIEW_DATA.report, profile, 2026);
+	assert.ok(drawn.includes(profile.avatar));
+	assert.ok(!drawn.includes("/avatars/default.png"));
+	assert.ok(text.includes("向北 · 吉大校园社区"));
+	assert.ok(text.includes("官网：https://northward.zone"));
+	assert.ok(!text.some((value) => value.includes("求实创新")));
+	const portrait = portraitFor(DEV_PREVIEW_DATA.report.portrait.code);
+	for (const line of portrait.body.split("\n")) {
+		assert.ok(text.includes(line), `海报应保留完整的回顾短句：${line}`);
+	}
+	assert.ok(
+		!text.some((value) => value.includes("\n")),
+		"Canvas 应按主动换行分别绘制短句",
+	);
 });
