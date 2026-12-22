@@ -1404,10 +1404,10 @@ function ClubsAppContent() {
 											/>
 											<span
 												className={cn(
-													"rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums backdrop-blur-md",
+													"rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
 													isDefaultBg
-														? "bg-background/80 text-foreground"
-														: "bg-black/55 text-white",
+														? "bg-background/90 text-foreground"
+														: "bg-black/70 text-white",
 												)}
 											>
 												{club.memberCount}人

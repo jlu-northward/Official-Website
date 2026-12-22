@@ -234,7 +234,7 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 				) : (
 					<span
 						aria-hidden="true"
-						className="pointer-events-none absolute -right-10 -top-10 -z-10 h-36 w-36 rounded-full bg-white/30 blur-2xl dark:bg-white/[0.06]"
+						className="pointer-events-none absolute -right-10 -top-10 -z-10 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.34)_0%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(255,255,255,0.08)_0%,transparent_70%)]"
 					/>
 				)}
 
@@ -244,10 +244,10 @@ function RankPreview({ rank, campuses }: { rank: Rank; campuses: string[] }) {
 					</h2>
 					<span
 						className={cn(
-							"inline-flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums backdrop-blur-sm",
+							"inline-flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums",
 							hasCover
-								? "bg-white/15 text-white ring-1 ring-white/25"
-								: "bg-background/70 text-foreground/85 ring-1 ring-border/40 dark:bg-black/25 dark:text-white/90",
+								? "bg-black/35 text-white ring-1 ring-white/25"
+								: "bg-background/85 text-foreground/85 ring-1 ring-border/40 dark:bg-black/35 dark:text-white/90",
 						)}
 					>
 						{total != null ? `${total} 项` : "进入"}
