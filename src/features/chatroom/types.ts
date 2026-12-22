@@ -1,5 +1,17 @@
 export type ChatRoomMessageType = "text" | "image";
 
+export type ReportReasonType =
+	| "spam"
+	| "ad"
+	| "copyright"
+	| "misinformation"
+	| "other"
+	| "inappropriate"
+	| "political"
+	| "illegal"
+	| "cyberbullying"
+	| "adult";
+
 export interface UserThemeItem {
 	id?: number;
 	type?: string;

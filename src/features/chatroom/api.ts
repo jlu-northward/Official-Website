@@ -1,5 +1,6 @@
 import { webRequest } from "../web-api";
 import { uploadImages as uploadWithIntent, type UploadedImage } from "../web-upload";
+import type { PublicRoomReportPayload } from "./report";
 import { isServerMessageId, normalizeMessageId } from "./storage";
 import type {
 	ChatRoomMessageType,
@@ -72,6 +73,17 @@ export function recallPublicChatRoomMessage(messageId: string): Promise<boolean>
 	return webRequest<boolean>(
 		`chat/public-room/messages/${messageId}/recall`,
 		{},
+		"POST",
+		10000,
+	);
+}
+
+export function reportPublicChatRoomMessage(
+	payload: PublicRoomReportPayload,
+): Promise<unknown> {
+	return webRequest<unknown>(
+		"reports",
+		payload as unknown as Record<string, unknown>,
 		"POST",
 		10000,
 	);

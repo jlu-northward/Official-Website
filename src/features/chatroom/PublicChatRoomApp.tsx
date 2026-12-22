@@ -13,6 +13,7 @@ import {
 	FiCopy,
 	FiCornerUpLeft,
 	FiDownload,
+	FiFlag,
 	FiLoader,
 	FiLock,
 	FiRefreshCw,
@@ -39,6 +40,8 @@ import MessageRow, {
 	isWithinSelfRecallWindow,
 	parseServerDate,
 } from "./MessageRow";
+import ReportMessageDialog from "./ReportMessageDialog";
+import { canReportChatRoomMessage } from "./report";
 import { getMessageRenderKey } from "./storage";
 import type {
 	ConnectionState,
@@ -70,6 +73,7 @@ interface FloatingMenuLayout {
 interface FloatingMenuState {
 	message: PublicChatRoomMessage;
 	canRecall: boolean;
+	canReport: boolean;
 	openedAt: number;
 	layout: FloatingMenuLayout;
 }
@@ -78,6 +82,7 @@ function computeFloatingMenuLayout(
 	message: PublicChatRoomMessage,
 	rect: BubbleAnchorRect,
 	canRecall: boolean,
+	canReport: boolean,
 	rootRect: DOMRect,
 	headerHeight: number,
 ): FloatingMenuLayout {
@@ -86,7 +91,8 @@ function computeFloatingMenuLayout(
 	const relCenterX = rect.left - rootRect.left + rect.width / 2;
 
 	const hasCopy = message.type === "text";
-	const actionCount = 1 + (hasCopy ? 1 : 0) + (canRecall ? 1 : 0);
+	const actionCount =
+		1 + (hasCopy ? 1 : 0) + (canRecall ? 1 : 0) + (canReport ? 1 : 0);
 	const menuWidth = actionCount * 66 + 8;
 	const padding = 12;
 	const left = Math.min(
@@ -427,6 +433,8 @@ export default function PublicChatRoomApp() {
 		DEFAULT_KEYBOARD_HEIGHT,
 	);
 	const [menuState, setMenuState] = useState<FloatingMenuState | null>(null);
+	const [reportTarget, setReportTarget] =
+		useState<PublicChatRoomMessage | null>(null);
 	const [replyTarget, setReplyTarget] = useState<PublicChatRoomMessage | null>(
 		null,
 	);
@@ -987,6 +995,7 @@ export default function PublicChatRoomApp() {
 		const rootRect = root.getBoundingClientRect();
 		const headerHeight = headerRef.current?.offsetHeight ?? 56;
 		const canRecall = isWithinSelfRecallWindow(msg);
+		const canReport = canReportChatRoomMessage(msg);
 		const layout = computeFloatingMenuLayout(
 			msg,
 			{
@@ -998,12 +1007,14 @@ export default function PublicChatRoomApp() {
 				height: rect.height,
 			},
 			canRecall,
+			canReport,
 			rootRect,
 			headerHeight,
 		);
 		setMenuState({
 			message: msg,
 			canRecall,
+			canReport,
 			openedAt: Date.now(),
 			layout,
 		});
@@ -1167,6 +1178,14 @@ export default function PublicChatRoomApp() {
 		setMenuState(null);
 		composerRef.current?.focusInput();
 	}, [menuState, muted, showToast]);
+
+	const handleReportAction = useCallback(() => {
+		if (!menuState || !menuState.canReport) return;
+		const target = menuState.message;
+		setMenuState(null);
+		composerRef.current?.dismissInput();
+		setReportTarget(target);
+	}, [menuState]);
 
 	const handleCopyAction = useCallback(async () => {
 		if (!menuState || menuState.message.type !== "text") return;
@@ -1592,9 +1611,36 @@ export default function PublicChatRoomApp() {
 								</Button>
 							</>
 						)}
+
+						{menuState.canReport && (
+							<>
+								<Separator orientation="vertical" className="h-3.5" />
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									role="menuitem"
+									disabled={recallingId !== null}
+									onClick={handleReportAction}
+									className="relative z-10 h-8 flex-1 gap-1 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
+								>
+									<FiFlag className="h-3.5 w-3.5 shrink-0" />
+									<span>举报</span>
+								</Button>
+							</>
+						)}
 					</div>
 				</div>
 			)}
+
+			<ReportMessageDialog
+				message={reportTarget}
+				onClose={() => setReportTarget(null)}
+				onSubmitted={() => {
+					setReportTarget(null);
+					showToast("已提交举报，审核员将尽快处理");
+				}}
+			/>
 
 			{/* 图片大图查看器 */}
 			{previewImageUrl && (
