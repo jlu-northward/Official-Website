@@ -4,6 +4,7 @@ import {
 	formatLocalIsoDate,
 	getMessageRenderKey,
 	mergeMessagesAscending,
+	normalizeServerMessage,
 } from "../src/features/chatroom/storage.ts";
 
 const makeMsg = (overrides = {}) => ({
@@ -119,4 +120,34 @@ test("render key stays identical between optimistic and server-confirmed message
 test("formatLocalIsoDate formats local time as YYYY-MM-DDTHH:mm:ss", () => {
 	const sample = new Date(2026, 11, 22, 9, 5, 7);
 	assert.equal(formatLocalIsoDate(sample), "2026-12-22T09:05:07");
+});
+
+test("mergeMessagesAscending returns identical array reference when WS echoes unchanged message", () => {
+	const confirmed = makeMsg({
+		messageId: "2000000000000000010",
+		clientMsgId: "echo-1",
+		content: "丝滑发送",
+		mine: true,
+	});
+	const existing = [confirmed];
+	const afterEcho = mergeMessagesAscending(existing, [{ ...confirmed }]);
+	assert.equal(afterEcho, existing);
+});
+
+test("normalizeServerMessage normalizes 64-bit quoted replyTo messageId", () => {
+	const normalized = normalizeServerMessage(
+		makeMsg({
+			messageId: "2000000000000000020",
+			replyTo: {
+				messageId: "2000000000000000011",
+				senderId: 2,
+				senderNickname: "同学B",
+				type: "text",
+				content: "原消息",
+				recalled: false,
+			},
+		}),
+	);
+	assert.equal(normalized.replyTo?.messageId, "2000000000000000011");
+	assert.equal(normalized.replyTo?.senderNickname, "同学B");
 });

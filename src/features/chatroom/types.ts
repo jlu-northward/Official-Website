@@ -8,6 +8,16 @@ export interface UserThemeItem {
 	color?: string;
 }
 
+export interface PublicChatRoomQuotedMessage {
+	/** 被引用消息的 64 位雪花 ID 字符串 */
+	messageId: string;
+	senderId: number;
+	senderNickname: string;
+	type: ChatRoomMessageType;
+	content: string;
+	recalled: boolean;
+}
+
 export interface PublicChatRoomMessage {
 	/** 服务端 64 位雪花 ID 字符串（避免 JS 53 位浮点精度丢失）；本地发送中消息以 "local-" 开头 */
 	messageId: string;
@@ -23,6 +33,7 @@ export interface PublicChatRoomMessage {
 	recalled: boolean;
 	createTime: string;
 	mine: boolean;
+	replyTo?: PublicChatRoomQuotedMessage | null;
 	/** 本地乐观发送状态，服务端消息不带此字段 */
 	localState?: "sending" | "failed";
 	/** 失败重发时保留原始上传内容（如图片 objectKey） */

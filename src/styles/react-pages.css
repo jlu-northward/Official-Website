@@ -4,6 +4,14 @@
 	overscroll-behavior-y: none;
 }
 
+/* 聊天室页锁定外层视口，避免 iOS WKWebView 软键盘弹出时整体推屏与橡皮筋回弹冲突 */
+html:has(body.page-chatroom),
+body.page-chatroom {
+	height: 100%;
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
 /* Client-aligned tokens are opt-in per React route, never inherited by the site. */
 .react-page-theme {
 	--background: 48 20% 97%;
