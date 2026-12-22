@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
 	FiArrowLeft,
-	FiArrowRight,
 	FiCompass,
 	FiBookOpen,
 	FiMessageCircle,
@@ -111,14 +110,10 @@ export default function SquarePage() {
 								aria-hidden="true"
 								className="pointer-events-none absolute inset-0 -z-10 opacity-[0.25] [background-image:linear-gradient(to_right,rgba(180,83,9,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(180,83,9,0.08)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(135deg,transparent_25%,black)]"
 							/>
-							<div className="flex items-center justify-between gap-3">
+							<div className="flex items-center">
 								<span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
 									<FiStar className="h-3.5 w-3.5 fill-amber-500 dark:fill-amber-300" />
 									CAMPUS RATING
-								</span>
-								<span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground">
-									进入榜单
-									<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
 								</span>
 							</div>
 
@@ -147,15 +142,11 @@ export default function SquarePage() {
 								href={withPreview(clubs.href)}
 								className="group col-span-7 flex min-h-[136px] flex-col justify-between rounded-xl border border-emerald-400/35 bg-emerald-50 p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-emerald-500/50 hover:bg-emerald-100/80 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:border-emerald-300/20 dark:bg-emerald-200/[0.08] dark:hover:bg-emerald-200/[0.12]"
 							>
-								<div className="flex items-center justify-between gap-2">
+								<div className="flex items-center">
 									<span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
 										<FiUsers className="h-4 w-4" aria-hidden="true" />
 										<span>CLUBS</span>
 									</span>
-									<FiArrowRight
-										aria-hidden="true"
-										className="h-4 w-4 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
-									/>
 								</div>
 								<div className="mt-4">
 									<h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
@@ -173,14 +164,10 @@ export default function SquarePage() {
 								href={withPreview(tools.href)}
 								className="group col-span-5 flex min-h-[136px] flex-col justify-between rounded-xl border border-violet-300/70 bg-violet-50 p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-violet-400 hover:bg-violet-100/80 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:border-violet-300/20 dark:bg-violet-200/[0.08] dark:hover:bg-violet-200/[0.12]"
 							>
-								<div className="flex items-center justify-between gap-2">
+								<div className="flex items-center">
 									<FiCompass
 										className="h-[18px] w-[18px] text-violet-700 dark:text-violet-300"
 										aria-hidden="true"
-									/>
-									<FiArrowRight
-										aria-hidden="true"
-										className="h-4 w-4 text-violet-700/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-violet-800 dark:text-violet-300/70 dark:group-hover:text-violet-200"
 									/>
 								</div>
 								<div className="mt-4">
@@ -222,9 +209,8 @@ export default function SquarePage() {
 									{squareContent.yearlyReport.description}
 								</span>
 							</div>
-							<span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+							<span className="shrink-0 text-xs font-semibold text-primary">
 								{squareContent.yearlyReport.action}
-								<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
 							</span>
 						</AppLink>
 					)}
@@ -258,10 +244,6 @@ export default function SquarePage() {
 											{item.subtitle}
 										</p>
 									</div>
-									<FiArrowRight
-										aria-hidden="true"
-										className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
-									/>
 								</AppLink>
 							))}
 						</div>
