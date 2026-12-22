@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	formatLocalIsoDate,
+	formatPreviewUnreadBadge,
 	getMessageRenderKey,
 	mergeMessagesAscending,
 	normalizeServerMessage,
@@ -150,4 +151,52 @@ test("normalizeServerMessage normalizes 64-bit quoted replyTo messageId", () => 
 	);
 	assert.equal(normalized.replyTo?.messageId, "2000000000000000011");
 	assert.equal(normalized.replyTo?.senderNickname, "同学B");
+});
+
+test("formatPreviewUnreadBadge formats exact count, 99+, first-visit fallback, and read state", () => {
+	const last = makeMsg({ messageId: "2000000000000000500" });
+	assert.equal(formatPreviewUnreadBadge(null, ""), null);
+	assert.equal(
+		formatPreviewUnreadBadge({ lastMessage: null, unreadCount: 0 }, ""),
+		null,
+	);
+	assert.equal(
+		formatPreviewUnreadBadge({ lastMessage: last, unreadCount: 0 }, ""),
+		"[新消息]",
+	);
+	assert.equal(
+		formatPreviewUnreadBadge(
+			{ lastMessage: last, unreadCount: 0 },
+			"2000000000000000500",
+		),
+		null,
+	);
+	assert.equal(
+		formatPreviewUnreadBadge(
+			{ lastMessage: last, unreadCount: 7 },
+			"2000000000000000490",
+		),
+		"[7条新消息]",
+	);
+	assert.equal(
+		formatPreviewUnreadBadge(
+			{ lastMessage: last, unreadCount: 99 },
+			"2000000000000000400",
+		),
+		"[99条新消息]",
+	);
+	assert.equal(
+		formatPreviewUnreadBadge(
+			{ lastMessage: last, unreadCount: 100 },
+			"2000000000000000100",
+		),
+		"[99+条新消息]",
+	);
+	assert.equal(
+		formatPreviewUnreadBadge(
+			{ lastMessage: last, unreadCount: undefined },
+			"2000000000000000400",
+		),
+		"[新消息]",
+	);
 });

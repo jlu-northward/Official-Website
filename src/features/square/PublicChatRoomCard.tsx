@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FiArrowRight, FiLock, FiMessageCircle } from "react-icons/fi";
 import AppLink from "../../components/ui/AppLink";
 import EmojiText from "../../components/ui/EmojiText";
 import { readHostAccessToken, subscribeHostAuth } from "../../lib/host-bridge";
 import { fetchPublicChatRoomPreview } from "../chatroom/api";
 import {
-	compareNumericId,
-	isServerMessageId,
-	normalizeMessageId,
+	formatPreviewUnreadBadge,
 	readLastSeenMessageId,
 } from "../chatroom/storage";
 import type { PublicChatRoomPreview } from "../chatroom/types";
@@ -22,23 +20,25 @@ function formatPreviewLine(preview: PublicChatRoomPreview | null): string {
 
 export default function PublicChatRoomCard() {
 	const [preview, setPreview] = useState<PublicChatRoomPreview | null>(null);
-	const [hasUnread, setHasUnread] = useState(false);
+	const [seenId, setSeenId] = useState<string>(() => readLastSeenMessageId());
+	const requestSeqRef = useRef(0);
 
 	const loadPreview = useCallback(async () => {
+		const latestSeenId = readLastSeenMessageId();
+		setSeenId(latestSeenId);
 		if (!readHostAccessToken()) return;
+		const seq = ++requestSeqRef.current;
 		try {
-			const data = await fetchPublicChatRoomPreview();
+			const data = await fetchPublicChatRoomPreview(latestSeenId || undefined);
+			if (seq !== requestSeqRef.current) return;
 			setPreview(data);
-			const lastId = normalizeMessageId(data.lastMessage?.messageId);
-			const seenId = readLastSeenMessageId();
-			setHasUnread(
-				isServerMessageId(lastId) &&
-					(!seenId || compareNumericId(lastId, seenId) > 0),
-			);
+			setSeenId(readLastSeenMessageId());
 		} catch {
 			// 未登录或弱网时静默回退默认卡片文案，不阻塞广场首页
 		}
 	}, []);
+
+	const unreadBadge = formatPreviewUnreadBadge(preview, seenId);
 
 	useEffect(() => {
 		void loadPreview();
@@ -92,13 +92,9 @@ export default function PublicChatRoomCard() {
 				</div>
 
 				<p className="mt-1.5 flex items-center gap-1 text-[12.5px] text-muted-foreground">
-					{hasUnread && (
-						<span className="inline-flex shrink-0 items-center gap-1 font-medium text-red-500 dark:text-red-400">
-							<span
-								aria-hidden="true"
-								className="h-1.5 w-1.5 rounded-full bg-red-500 dark:bg-red-400"
-							/>
-							<span>[新消息]</span>
+					{unreadBadge && (
+						<span className="shrink-0 font-medium text-red-500 dark:text-red-400">
+							{unreadBadge}
 						</span>
 					)}
 					<span className="min-w-0 truncate">

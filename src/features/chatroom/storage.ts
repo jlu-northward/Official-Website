@@ -1,5 +1,6 @@
 import type {
 	PublicChatRoomMessage,
+	PublicChatRoomPreview,
 	PublicChatRoomQuotedMessage,
 } from "./types";
 
@@ -292,4 +293,28 @@ export function writeLastSeenMessageId(messageId: string): void {
 	} catch {
 		// ignore
 	}
+}
+
+export function formatPreviewUnreadBadge(
+	preview: Pick<PublicChatRoomPreview, "lastMessage" | "unreadCount"> | null | undefined,
+	seenId: string | null | undefined,
+): string | null {
+	const lastId = normalizeMessageId(preview?.lastMessage?.messageId);
+	if (!isServerMessageId(lastId)) return null;
+	const normalizedSeenId = normalizeMessageId(seenId);
+	if (!isServerMessageId(normalizedSeenId)) {
+		// 首次从未进过聊天室（本地尚无游标），温和展示 [新消息]
+		return "[新消息]";
+	}
+	if (compareNumericId(lastId, normalizedSeenId) <= 0) {
+		return null;
+	}
+	const count = preview?.unreadCount;
+	if (typeof count === "number" && Number.isFinite(count)) {
+		const safeCount = Math.max(0, Math.trunc(count));
+		if (safeCount === 0) return null;
+		return safeCount > 99 ? "[99+条新消息]" : `[${safeCount}条新消息]`;
+	}
+	// 兼容旧后端尚未返回 unreadCount 的过渡窗口
+	return "[新消息]";
 }

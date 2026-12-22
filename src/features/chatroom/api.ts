@@ -1,5 +1,6 @@
 import { webRequest } from "../web-api";
 import { uploadImages as uploadWithIntent, type UploadedImage } from "../web-upload";
+import { isServerMessageId, normalizeMessageId } from "./storage";
 import type {
 	ChatRoomMessageType,
 	ChatWsTicketResponse,
@@ -25,8 +26,19 @@ export function resolveChatWsUrl(ticket: string): string {
 	return url.toString();
 }
 
-export function fetchPublicChatRoomPreview(): Promise<PublicChatRoomPreview> {
-	return webRequest<PublicChatRoomPreview>("chat/public-room/preview", {}, "GET", 8000);
+export function fetchPublicChatRoomPreview(
+	afterId?: string | null,
+): Promise<PublicChatRoomPreview> {
+	const normalizedAfterId = normalizeMessageId(afterId);
+	const params = isServerMessageId(normalizedAfterId)
+		? { afterId: normalizedAfterId }
+		: {};
+	return webRequest<PublicChatRoomPreview>(
+		"chat/public-room/preview",
+		params,
+		"GET",
+		8000,
+	);
 }
 
 export function fetchPublicChatRoomMessages(params: {

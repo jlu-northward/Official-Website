@@ -45,6 +45,7 @@ export interface PublicChatRoomPreview {
 	status: "normal" | "muted";
 	muted: boolean;
 	onlineCount: number;
+	unreadCount?: number;
 	lastMessage: PublicChatRoomMessage | null;
 }
 
