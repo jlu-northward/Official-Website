@@ -93,15 +93,15 @@ function computeFloatingMenuLayout(
 	const hasCopy = message.type === "text";
 	const actionCount =
 		1 + (hasCopy ? 1 : 0) + (canRecall ? 1 : 0) + (canReport ? 1 : 0);
-	const menuWidth = actionCount * 66 + 8;
-	const padding = 12;
+	const menuWidth = actionCount * 74 + 6;
+	const padding = 10;
 	const left = Math.min(
 		Math.max(padding, relCenterX - menuWidth / 2),
 		Math.max(padding, rootRect.width - menuWidth - padding),
 	);
 	const arrowLeft = Math.min(Math.max(18, relCenterX - left), menuWidth - 18);
 	const placement: "above" | "below" =
-		relTop - 52 >= headerHeight + 4 ? "above" : "below";
+		relTop - 58 >= headerHeight + 4 ? "above" : "below";
 
 	const maxBelowTop = Math.max(headerHeight + 8, rootRect.height - 64);
 
@@ -424,6 +424,12 @@ export default function PublicChatRoomApp() {
 	const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
 	const longPressTriggeredRef = useRef<boolean>(false);
 	const suppressClickUntilRef = useRef<number>(0);
+	const menuTouchStartRef = useRef<{
+		x: number;
+		y: number;
+		action: "reply" | "copy" | "recall" | "report" | "backdrop";
+	} | null>(null);
+	const menuTouchHandledAtRef = useRef<number>(0);
 
 	// 追踪已展示过的消息 key（在 effect 中更新，不在 render 期改 ref）
 	const knownKeysRef = useRef<Set<string>>(new Set());
@@ -1192,6 +1198,55 @@ export default function PublicChatRoomApp() {
 		setReportTarget(target);
 	}, [menuState]);
 
+	const startMenuItemTouch = useCallback(
+		(
+			action: "reply" | "copy" | "recall" | "report",
+			e: React.TouchEvent<HTMLButtonElement>,
+		) => {
+			e.stopPropagation();
+			if (e.touches.length !== 1) {
+				menuTouchStartRef.current = null;
+				return;
+			}
+			const touch = e.touches[0];
+			menuTouchStartRef.current = {
+				x: touch.clientX,
+				y: touch.clientY,
+				action,
+			};
+		},
+		[],
+	);
+
+	const endMenuItemTouch = useCallback(
+		(
+			action: "reply" | "copy" | "recall" | "report",
+			handler: () => void,
+			e: React.TouchEvent<HTMLButtonElement>,
+		) => {
+			e.stopPropagation();
+			const start = menuTouchStartRef.current;
+			menuTouchStartRef.current = null;
+			if (!start || start.action !== action || recallingId !== null) return;
+			const touch = e.changedTouches[0];
+			if (!touch) return;
+			const moved =
+				Math.abs(touch.clientX - start.x) > 16 ||
+				Math.abs(touch.clientY - start.y) > 16;
+			if (moved) return;
+			// 移动端在 touchend 立即响应并拦截后续延迟 click，避免长按残留态吞点击或点击穿透到新弹窗
+			e.preventDefault();
+			menuTouchHandledAtRef.current = Date.now();
+			handler();
+		},
+		[recallingId],
+	);
+
+	const runMenuClickAction = useCallback((handler: () => void) => {
+		if (Date.now() - menuTouchHandledAtRef.current < 500) return;
+		handler();
+	}, []);
+
 	const handleCopyAction = useCallback(async () => {
 		if (!menuState || menuState.message.type !== "text") return;
 		const text = menuState.message.content;
@@ -1527,11 +1582,28 @@ export default function PublicChatRoomApp() {
 					role="presentation"
 					onClick={() => {
 						if (recallingId !== null) return;
+						if (Date.now() - menuTouchHandledAtRef.current < 500) return;
 						if (Date.now() - menuState.openedAt < 350) return;
 						setMenuState(null);
 					}}
-					onTouchStart={() => {
-						if (recallingId === null) setMenuState(null);
+					onTouchStart={(e) => {
+						if (recallingId !== null || e.touches.length !== 1) return;
+						const touch = e.touches[0];
+						menuTouchStartRef.current = {
+							x: touch.clientX,
+							y: touch.clientY,
+							action: "backdrop",
+						};
+					}}
+					onTouchEnd={(e) => {
+						const start = menuTouchStartRef.current;
+						menuTouchStartRef.current = null;
+						if (recallingId !== null || start?.action !== "backdrop") return;
+						if (Date.now() - menuState.openedAt < 200) return;
+						e.preventDefault();
+						e.stopPropagation();
+						menuTouchHandledAtRef.current = Date.now();
+						setMenuState(null);
 					}}
 					className="absolute inset-0 z-40"
 				>
@@ -1540,6 +1612,7 @@ export default function PublicChatRoomApp() {
 						aria-label="消息操作"
 						onClick={(e) => e.stopPropagation()}
 						onTouchStart={(e) => e.stopPropagation()}
+						onTouchEnd={(e) => e.stopPropagation()}
 						style={{
 							left: `${floatingMenuLayout.left}px`,
 							width: `${floatingMenuLayout.width}px`,
@@ -1552,12 +1625,12 @@ export default function PublicChatRoomApp() {
 									? `${floatingMenuLayout.bottom}px`
 									: undefined,
 						}}
-						className="absolute flex items-center justify-center rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+						className="absolute flex items-center justify-center rounded-xl border border-border bg-popover p-0.5 text-popover-foreground shadow-lg"
 					>
 						<span
 							aria-hidden="true"
 							style={{ left: `${floatingMenuLayout.arrowLeft - 5}px` }}
-							className={`absolute h-2.5 w-2.5 rotate-45 border-border bg-popover ${
+							className={`pointer-events-none absolute h-2.5 w-2.5 rotate-45 border-border bg-popover ${
 								floatingMenuLayout.placement === "above"
 									? "-bottom-[5px] border-b border-r"
 									: "-top-[5px] border-l border-t"
@@ -1570,8 +1643,12 @@ export default function PublicChatRoomApp() {
 							size="sm"
 							role="menuitem"
 							disabled={recallingId !== null}
-							onClick={handleReplyAction}
-							className="relative z-10 h-8 flex-1 gap-1 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80"
+							onTouchStart={(e) => startMenuItemTouch("reply", e)}
+							onTouchEnd={(e) =>
+								endMenuItemTouch("reply", handleReplyAction, e)
+							}
+							onClick={() => runMenuClickAction(handleReplyAction)}
+							className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80"
 						>
 							<FiCornerUpLeft className="h-3.5 w-3.5 shrink-0" />
 							<span>引用</span>
@@ -1579,15 +1656,32 @@ export default function PublicChatRoomApp() {
 
 						{floatingMenuLayout.hasCopy && (
 							<>
-								<Separator orientation="vertical" className="h-3.5" />
+								<Separator
+									orientation="vertical"
+									className="pointer-events-none h-4"
+								/>
 								<Button
 									type="button"
 									variant="ghost"
 									size="sm"
 									role="menuitem"
 									disabled={recallingId !== null}
-									onClick={() => void handleCopyAction()}
-									className="relative z-10 h-8 flex-1 gap-1 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80"
+									onTouchStart={(e) => startMenuItemTouch("copy", e)}
+									onTouchEnd={(e) =>
+										endMenuItemTouch(
+											"copy",
+											() => {
+												void handleCopyAction();
+											},
+											e,
+										)
+									}
+									onClick={() =>
+										runMenuClickAction(() => {
+											void handleCopyAction();
+										})
+									}
+									className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80"
 								>
 									<FiCopy className="h-3.5 w-3.5 shrink-0" />
 									<span>复制</span>
@@ -1597,15 +1691,32 @@ export default function PublicChatRoomApp() {
 
 						{menuState.canRecall && (
 							<>
-								<Separator orientation="vertical" className="h-3.5" />
+								<Separator
+									orientation="vertical"
+									className="pointer-events-none h-4"
+								/>
 								<Button
 									type="button"
 									variant="ghost"
 									size="sm"
 									role="menuitem"
 									disabled={recallingId !== null}
-									onClick={() => void handleConfirmRecall()}
-									className="relative z-10 h-8 flex-1 gap-1 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
+									onTouchStart={(e) => startMenuItemTouch("recall", e)}
+									onTouchEnd={(e) =>
+										endMenuItemTouch(
+											"recall",
+											() => {
+												void handleConfirmRecall();
+											},
+											e,
+										)
+									}
+									onClick={() =>
+										runMenuClickAction(() => {
+											void handleConfirmRecall();
+										})
+									}
+									className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
 								>
 									{recallingId !== null ? (
 										<FiLoader className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -1619,15 +1730,22 @@ export default function PublicChatRoomApp() {
 
 						{menuState.canReport && (
 							<>
-								<Separator orientation="vertical" className="h-3.5" />
+								<Separator
+									orientation="vertical"
+									className="pointer-events-none h-4"
+								/>
 								<Button
 									type="button"
 									variant="ghost"
 									size="sm"
 									role="menuitem"
 									disabled={recallingId !== null}
-									onClick={handleReportAction}
-									className="relative z-10 h-8 flex-1 gap-1 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
+									onTouchStart={(e) => startMenuItemTouch("report", e)}
+									onTouchEnd={(e) =>
+										endMenuItemTouch("report", handleReportAction, e)
+									}
+									onClick={() => runMenuClickAction(handleReportAction)}
+									className="relative z-10 h-10 flex-1 touch-manipulation select-none gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15 disabled:opacity-50"
 								>
 									<FiFlag className="h-3.5 w-3.5 shrink-0" />
 									<span>举报</span>

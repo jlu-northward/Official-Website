@@ -34,6 +34,54 @@ export interface PublicRoomReportPayload {
 	reason?: string;
 }
 
+export interface ReportDialogViewport {
+	top: number;
+	height: number;
+	keyboardOpen: boolean;
+}
+
+/**
+ * 计算举报弹窗在软键盘上方可用的视口区域：
+ * - 新版 App 宿主接管 keyboardInset 时，WebView 高度固定，需从 innerHeight 减去宿主的 keyboardInset；
+ * - 旧版 App / 外部移动浏览器则取 visualViewport 可视高度与顶部偏移。
+ */
+export function computeReportDialogViewport(params: {
+	innerHeight: number;
+	usesHostKeyboardInset: boolean;
+	hostKeyboardInset: number;
+	visualViewportHeight?: number | null;
+	visualViewportOffsetTop?: number | null;
+}): ReportDialogViewport {
+	const baseHeight = Math.max(240, Math.round(params.innerHeight || 0));
+	if (params.usesHostKeyboardInset) {
+		const inset = Math.max(0, Math.round(params.hostKeyboardInset || 0));
+		return {
+			top: 0,
+			height: Math.max(220, baseHeight - inset),
+			keyboardOpen: inset > 20,
+		};
+	}
+
+	const vvHeight =
+		typeof params.visualViewportHeight === "number" &&
+		Number.isFinite(params.visualViewportHeight) &&
+		params.visualViewportHeight > 0
+			? Math.round(params.visualViewportHeight)
+			: baseHeight;
+	const vvTop =
+		typeof params.visualViewportOffsetTop === "number" &&
+		Number.isFinite(params.visualViewportOffsetTop) &&
+		params.visualViewportOffsetTop > 0
+			? Math.round(params.visualViewportOffsetTop)
+			: 0;
+	const shrink = Math.max(0, baseHeight - vvHeight);
+	return {
+		top: vvTop,
+		height: Math.max(220, vvHeight),
+		keyboardOpen: shrink > 80,
+	};
+}
+
 export function canReportChatRoomMessage(
 	message: Pick<
 		PublicChatRoomMessage,
