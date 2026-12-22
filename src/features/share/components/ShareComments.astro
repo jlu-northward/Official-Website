@@ -3,8 +3,9 @@ import {
 	extractMusicRefs,
 	formatShareDate,
 	musicRefKey,
+	normalizeLikeCount,
 	renderCommentText,
-	safeUrl,
+	resolveCommentImages,
 } from "../content";
 import type { MusicCard, ShareFloor } from "../types";
 import ShareAvatar from "./ShareAvatar.astro";
@@ -58,10 +59,11 @@ function resolveMusicCards(text: string | null | undefined): MusicCard[] {
 						const first = floor.first;
 						const firstTextHtml = renderCommentText(first.text);
 						const firstMusicCards = resolveMusicCards(first.text);
-						const firstImages = (first.imageUrls || [])
-							.map((u) => safeUrl(u))
-							.filter((u): u is string => u !== null)
-							.slice(0, MAX_COMMENT_IMAGES);
+						const firstImages = resolveCommentImages(
+							first.imageUrls,
+							MAX_COMMENT_IMAGES,
+						);
+						const firstLikes = normalizeLikeCount(first.likeCount);
 						return (
 							<li class="flex gap-3 py-4">
 								<ShareAvatar
@@ -72,13 +74,35 @@ function resolveMusicCards(text: string | null | undefined): MusicCard[] {
 									size={32}
 								/>
 								<div class="min-w-0 flex-1">
-									<div class="flex items-baseline gap-2">
+									<div class="flex items-center gap-2">
 										<span class="min-w-0 truncate text-[13px] font-medium text-foreground/80">
 											{first.authorName?.trim() || "匿名用户"}
 										</span>
-										<span class="ml-auto shrink-0 text-[11px] text-muted-foreground">
-											{formatShareDate(first.createTime)}
-										</span>
+										<div class="ml-auto flex shrink-0 items-center gap-2.5 text-[11px] text-muted-foreground">
+											<span>{formatShareDate(first.createTime)}</span>
+											{firstLikes !== null && (
+												<span
+													class="inline-flex items-center gap-1 tabular-nums"
+													aria-label={`点赞 ${firstLikes}`}
+												>
+													<svg
+														class="size-3 shrink-0"
+														width="12"
+														height="12"
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														stroke-width="2"
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														aria-hidden="true"
+													>
+														<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+													</svg>
+													<span>{firstLikes}</span>
+												</span>
+											)}
+										</div>
 									</div>
 									{firstTextHtml && (
 										<p
@@ -114,38 +138,68 @@ function resolveMusicCards(text: string | null | undefined): MusicCard[] {
 										</div>
 									)}
 									{floor.replies && floor.replies.length > 0 && (
-										<div class="mt-2.5 space-y-1.5 rounded-lg bg-muted/70 px-3 py-2">
+										<div class="mt-2.5 space-y-2 rounded-lg bg-muted/70 px-3 py-2">
 											{floor.replies.map((reply) => {
 												const replyTextHtml = renderCommentText(reply.text);
 												const replyMusicCards = resolveMusicCards(reply.text);
+												const replyImages = resolveCommentImages(
+													reply.imageUrls,
+													MAX_COMMENT_IMAGES,
+												);
+												const replyLikes = normalizeLikeCount(reply.likeCount);
 												return (
 													<div>
-														<p class="break-words text-[13px] leading-relaxed text-foreground/80">
-															<span class="font-medium text-foreground">
-																{reply.authorName?.trim() || "匿名用户"}
-															</span>
-															{reply.replyName?.trim() && (
-																<>
-																	<span class="text-muted-foreground">
-																		{" "}
-																		回复{" "}
-																	</span>
-																	<span class="font-medium text-foreground">
-																		{reply.replyName}
-																	</span>
-																</>
-															)}
-															{(replyTextHtml ||
-																replyMusicCards.length === 0) && (
-																<span class="text-muted-foreground">：</span>
-															)}
-															{replyTextHtml && (
+														<div class="flex items-start gap-2">
+															<p class="min-w-0 flex-1 break-words text-[13px] leading-relaxed text-foreground/80">
+																<span class="font-medium text-foreground">
+																	{reply.authorName?.trim() || "匿名用户"}
+																</span>
+																{reply.replyName?.trim() && (
+																	<>
+																		<span class="text-muted-foreground">
+																			{" "}
+																			回复{" "}
+																		</span>
+																		<span class="font-medium text-foreground">
+																			{reply.replyName}
+																		</span>
+																	</>
+																)}
+																{(replyTextHtml ||
+																	(replyMusicCards.length === 0 &&
+																		replyImages.length === 0)) && (
+																	<span class="text-muted-foreground">：</span>
+																)}
+																{replyTextHtml && (
+																	<span
+																		class="whitespace-pre-wrap"
+																		set:html={replyTextHtml}
+																	/>
+																)}
+															</p>
+															{replyLikes !== null && replyLikes > 0 && (
 																<span
-																	class="whitespace-pre-wrap"
-																	set:html={replyTextHtml}
-																/>
+																	class="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-[11px] tabular-nums text-muted-foreground"
+																	aria-label={`点赞 ${replyLikes}`}
+																>
+																	<svg
+																		class="size-3 shrink-0"
+																		width="12"
+																		height="12"
+																		viewBox="0 0 24 24"
+																		fill="none"
+																		stroke="currentColor"
+																		stroke-width="2"
+																		stroke-linecap="round"
+																		stroke-linejoin="round"
+																		aria-hidden="true"
+																	>
+																		<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+																	</svg>
+																	<span>{replyLikes}</span>
+																</span>
 															)}
-														</p>
+														</div>
 														{replyMusicCards.length > 0 && (
 															<ShareMusicCards
 																cards={replyMusicCards}
@@ -153,6 +207,26 @@ function resolveMusicCards(text: string | null | undefined): MusicCard[] {
 																surface="card"
 																class="mt-1.5 space-y-1.5"
 															/>
+														)}
+														{replyImages.length > 0 && (
+															<div class="mt-1.5 grid w-2/3 grid-cols-3 gap-1">
+																{replyImages.map((url) => (
+																	<a
+																		class="block aspect-square overflow-hidden rounded-md bg-background/60"
+																		href={url}
+																		data-lightbox
+																	>
+																		<img
+																			class="size-full object-cover"
+																			src={url}
+																			alt="回复图片"
+																			loading="lazy"
+																			decoding="async"
+																			referrerpolicy="no-referrer"
+																		/>
+																	</a>
+																))}
+															</div>
 														)}
 													</div>
 												);

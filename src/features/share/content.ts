@@ -436,3 +436,23 @@ export function formatShareDate(
 		? `${month}月${day}日 ${hour}:${minute}`
 		: `${year}年${month}月${day}日 ${hour}:${minute}`;
 }
+
+/** 规范化评论点赞数；字段缺失或非有限数字返回 null（兼容旧后端响应）。 */
+export function normalizeLikeCount(
+	value: number | null | undefined,
+): number | null {
+	if (typeof value !== "number" || !Number.isFinite(value)) return null;
+	return Math.max(0, Math.trunc(value));
+}
+
+/** 过滤并截断评论/回复中的安全图片地址。 */
+export function resolveCommentImages(
+	imageUrls: readonly string[] | null | undefined,
+	limit = 3,
+): string[] {
+	if (!Array.isArray(imageUrls) || limit <= 0) return [];
+	return imageUrls
+		.map((u) => safeUrl(u))
+		.filter((u): u is string => u !== null)
+		.slice(0, limit);
+}

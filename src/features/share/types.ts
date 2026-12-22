@@ -35,6 +35,7 @@ export interface ShareComment {
 	createTime: string | null;
 	imageUrls: string[];
 	anonymous?: boolean;
+	likeCount?: number;
 }
 
 export interface ShareFloor {
