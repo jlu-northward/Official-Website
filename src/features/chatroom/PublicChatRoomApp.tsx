@@ -15,7 +15,7 @@ import {
 } from "../../lib/host-bridge";
 import ChatComposer from "./ChatComposer";
 import MessageRow, { parseServerDate } from "./MessageRow";
-import { isServerMessageId } from "./storage";
+import { getMessageRenderKey } from "./storage";
 import type { ChatRoomMessageType, PublicChatRoomMessage } from "./types";
 import { usePublicChatRoom } from "./usePublicChatRoom";
 
@@ -229,7 +229,11 @@ export default function PublicChatRoomApp() {
 						<div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground embedded:mt-0 embedded:text-xs">
 							<span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
 							<span className="tabular-nums">
-								室内在线 {Math.max(0, onlineCount)} 人
+								室内在线{" "}
+								{connectionState === "connected"
+									? Math.max(1, onlineCount)
+									: Math.max(0, onlineCount)}{" "}
+								人
 							</span>
 							{muted && (
 								<span className="hidden items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300 embedded:inline-flex">
@@ -341,11 +345,7 @@ export default function PublicChatRoomApp() {
 							) : (
 								messages.map((msg, idx) => (
 									<MessageRow
-										key={
-											isServerMessageId(msg.messageId)
-												? `m-${msg.messageId}`
-												: `c-${msg.clientMsgId ?? idx}`
-										}
+										key={getMessageRenderKey(msg, idx)}
 										message={msg}
 										showTimeHeader={shouldShowTimeHeader(messages, idx)}
 										recalling={recallingId === msg.messageId}

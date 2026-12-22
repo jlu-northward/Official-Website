@@ -87,9 +87,35 @@ export async function webRequest<T>(
 	}
 }
 
+export interface CurrentUserProfile {
+	uid: number;
+	nickname: string | null;
+	avatar: string | null;
+}
+
+export async function fetchCurrentUserProfile(): Promise<CurrentUserProfile | null> {
+	const profile = await webRequest<{
+		uid?: number | null;
+		nickname?: string | null;
+		avatar?: string | null;
+	}>("users/me");
+	if (typeof profile?.uid !== "number" || profile.uid <= 0) {
+		return null;
+	}
+	return {
+		uid: profile.uid,
+		nickname:
+			typeof profile.nickname === "string" && profile.nickname.trim()
+				? profile.nickname.trim()
+				: null,
+		avatar:
+			typeof profile.avatar === "string" && profile.avatar.trim()
+				? profile.avatar.trim()
+				: null,
+	};
+}
+
 export async function fetchCurrentUserUid(): Promise<number | null> {
-	const profile = await webRequest<{ uid?: number | null }>("users/me");
-	return typeof profile?.uid === "number" && profile.uid > 0
-		? profile.uid
-		: null;
+	const profile = await fetchCurrentUserProfile();
+	return profile?.uid ?? null;
 }
