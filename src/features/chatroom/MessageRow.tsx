@@ -238,7 +238,6 @@ const MessageRow = memo(
 				className={`chatroom-row touch-pan-y transition-colors duration-500 ${
 					highlighted ? "bg-primary/10" : ""
 				} ${animateEnter ? "chatroom-msg-enter" : ""}`}
-				style={{ contain: "layout style paint" }}
 			>
 				{showTimeHeader && (
 					<div className="my-3 flex justify-center">

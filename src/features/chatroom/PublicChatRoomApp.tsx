@@ -86,6 +86,7 @@ export default function PublicChatRoomApp() {
 	const lastTailKeyRef = useRef<string | null>(null);
 	const knownKeysRef = useRef<Set<string>>(new Set());
 	const menuOpenRef = useRef<boolean>(false);
+	const lastListHeightRef = useRef<number>(0);
 
 	const [menuState, setMenuState] = useState<FloatingMenuState | null>(null);
 	const [replyTarget, setReplyTarget] = useState<PublicChatRoomMessage | null>(
@@ -163,8 +164,9 @@ export default function PublicChatRoomApp() {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [menuState]);
 
-	// iOS WKWebView & Android WebView 软键盘视口同步：
-	// 用 GPU transform 替代 top 偏移，并在键盘弹出时收起底部安全区留白，消除双重回流与跳动
+	// 仅在独立外部浏览器（如独立 iOS Safari，系统未缩小 window.innerHeight）时才由 visualViewport 同步高度与 offsetTop；
+	// App 内嵌（Flutter Scaffold resizeToAvoidBottomInset: true）、Android Chrome 与桌面端中
+	// window.innerHeight 与 vv.height 一致，全程零 DOM 写入，纯 CSS height: 100% 单次原生排版。
 	useEffect(() => {
 		const root = rootRef.current;
 		if (!root || typeof window === "undefined") return;
@@ -172,52 +174,35 @@ export default function PublicChatRoomApp() {
 		if (!vv) return;
 
 		let rafId: number | null = null;
-		let lastHeight = 0;
 		const applyViewport = () => {
 			rafId = null;
 			const height = Math.round(vv.height);
 			const offsetTop = Math.max(0, Math.round(vv.offsetTop));
-			const keyboardOpen = window.innerHeight - height > 120;
-			root.dataset.keyboardOpen = keyboardOpen ? "true" : "false";
-
-			if (lastHeight > 0 && Math.abs(height - lastHeight) > 8 && menuOpenRef.current) {
-				setMenuState(null);
-			}
-			lastHeight = height;
-
-			// Android adjustResize 模式下 window.innerHeight 已同步缩小，无需强写内联高度
-			if (Math.abs(height - window.innerHeight) <= 1 && offsetTop === 0) {
-				if (root.style.height) root.style.height = "";
-				if (root.style.transform) root.style.transform = "";
-			} else {
+			if (window.innerHeight - height > 40) {
 				root.style.height = `${height}px`;
 				root.style.transform =
 					offsetTop > 0 ? `translate3d(0, ${offsetTop}px, 0)` : "";
+				if (menuOpenRef.current) setMenuState(null);
+			} else {
+				if (root.style.height) root.style.height = "";
+				if (root.style.transform) root.style.transform = "";
+				if (window.scrollY !== 0) window.scrollTo(0, 0);
 			}
-
-			if (offsetTop === 0 && window.scrollY !== 0) {
-				window.scrollTo(0, 0);
-			}
-			schedulePinToBottom();
 		};
-
 		const scheduleApply = () => {
 			if (rafId !== null) return;
 			rafId = window.requestAnimationFrame(applyViewport);
 		};
-
-		applyViewport();
 		vv.addEventListener("resize", scheduleApply);
 		vv.addEventListener("scroll", scheduleApply);
 		return () => {
 			if (rafId !== null) window.cancelAnimationFrame(rafId);
 			vv.removeEventListener("resize", scheduleApply);
 			vv.removeEventListener("scroll", scheduleApply);
-			delete root.dataset.keyboardOpen;
 			root.style.height = "";
 			root.style.transform = "";
 		};
-	}, [schedulePinToBottom]);
+	}, []);
 
 	// 预先按消息列表缓存居中时间头布尔数组，避免每次状态更新重复 new Date()
 	const timeHeaderFlags = useMemo(() => {
@@ -327,16 +312,45 @@ export default function PublicChatRoomApp() {
 		}
 	}, [messages]);
 
-	// 表情面板或引用栏展开导致消息区高度变化时，复用统一 rAF 贴底避免与 visualViewport 重复回流
+	// 统一零回流高度差补偿：
+	// 1. 键盘/表情面板弹出（容器变矮 delta > 0）：直接 el.scrollTop += delta（不读 scrollHeight），
+	//    无论原本在底部还是在中间看历史消息，当前底沿消息都稳稳贴在输入框正上方，绝不会跳去前面旧对话；
+	// 2. 键盘收起（容器变高 delta < 0）：吸底或手指拖拽时零操作交给浏览器原生顺滑展开；
+	//    若原本停在历史位置且非拖拽态，按 delta 精准回退恢复原视角。
+	const syncListHeightDelta = useCallback((el: HTMLDivElement, nextHeight: number) => {
+		if (nextHeight <= 0) return false;
+		const prevHeight = lastListHeightRef.current;
+		if (prevHeight <= 0) {
+			lastListHeightRef.current = nextHeight;
+			return false;
+		}
+		const delta = prevHeight - nextHeight;
+		if (delta === 0) return false;
+		lastListHeightRef.current = nextHeight;
+		if (Math.abs(delta) > 8 && menuOpenRef.current) {
+			setMenuState(null);
+		}
+		if (isTouchingListRef.current) {
+			return true;
+		}
+		if (delta > 0) {
+			el.scrollTop += delta;
+		} else if (!pinnedRef.current) {
+			el.scrollTop = Math.max(0, el.scrollTop + delta);
+		}
+		return true;
+	}, []);
+
 	useEffect(() => {
 		const el = listRef.current;
 		if (!el || typeof ResizeObserver === "undefined") return;
+		lastListHeightRef.current = el.clientHeight;
 		const observer = new ResizeObserver(() => {
-			schedulePinToBottom();
+			syncListHeightDelta(el, el.clientHeight);
 		});
 		observer.observe(el);
 		return () => observer.disconnect();
-	}, [schedulePinToBottom]);
+	}, [syncListHeightDelta]);
 
 	const handleScroll = useCallback(() => {
 		if (menuOpenRef.current) {
@@ -347,6 +361,11 @@ export default function PublicChatRoomApp() {
 			scrollRafRef.current = null;
 			const el = listRef.current;
 			if (!el) return;
+			// 若此次 scroll 由键盘/表情面板改变容器高度触发，先做无回流差值补偿并跳过失锚判定，
+			// 彻底根除「键盘一弹起 pinnedRef 就被误判为 false 导致视角停在前面旧消息」的问题。
+			if (syncListHeightDelta(el, el.clientHeight)) {
+				return;
+			}
 			const distanceToBottom =
 				el.scrollHeight - el.scrollTop - el.clientHeight;
 			const inProgrammaticGlide =
@@ -364,7 +383,14 @@ export default function PublicChatRoomApp() {
 				void loadOlderMessages();
 			}
 		});
-	}, [hasMore, loadOlderMessages, loadingInitial, loadingMore, setPinnedToBottom]);
+	}, [
+		hasMore,
+		loadOlderMessages,
+		loadingInitial,
+		loadingMore,
+		setPinnedToBottom,
+		syncListHeightDelta,
+	]);
 
 	const handleListTouchStart = useCallback((e: React.TouchEvent) => {
 		isTouchingListRef.current = true;
@@ -583,7 +609,7 @@ export default function PublicChatRoomApp() {
 	return (
 		<div
 			ref={rootRef}
-			className="fixed inset-x-0 top-0 mx-auto flex h-[100dvh] w-full max-w-[760px] flex-col overflow-hidden bg-background text-foreground sm:border-x sm:border-border/60"
+			className="relative mx-auto flex h-full w-full max-w-[760px] flex-col overflow-hidden bg-background text-foreground sm:border-x sm:border-border/60"
 		>
 			{/* 顶部信息栏：外部浏览器展示完整标题栏，App 内嵌 WebView 下收起重复标题仅保留紧凑状态条 */}
 			<header

@@ -4,26 +4,36 @@
 	overscroll-behavior-y: none;
 }
 
-/* 聊天室页锁定外层视口，避免 iOS WKWebView 软键盘弹出时整体推屏与橡皮筋回弹冲突 */
-html:has(body.page-chatroom),
-body.page-chatroom {
+/* 聊天室页锁定外层 body 视口，杜绝 iOS WKWebView 聚焦 textarea 时推动整页上弹，
+   同时内部根容器使用 height: 100% 原生跟随 Flutter WebView 缩放。 */
+html:has(body.page-chatroom) {
 	height: 100%;
 	overflow: hidden;
 	overscroll-behavior: none;
 }
 
+body.page-chatroom {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+body.page-chatroom astro-island {
+	display: block;
+	height: 100%;
+}
+
 .chatroom-scroll-area {
 	touch-action: pan-y;
 	-webkit-overflow-scrolling: touch;
-	will-change: scroll-position;
 }
 
 .chatroom-composer {
 	padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-}
-
-[data-keyboard-open="true"] .chatroom-composer {
-	padding-bottom: 0.5rem;
 }
 
 @keyframes chatroomMsgEnter {
