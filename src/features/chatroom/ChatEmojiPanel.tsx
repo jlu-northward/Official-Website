@@ -1,5 +1,6 @@
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import { FiDelete } from "react-icons/fi";
+import { Button } from "../../components/ui/button";
 import { EMOJI_MAP } from "../share/emojis";
 
 const EMOJI_ENTRIES = Object.entries(EMOJI_MAP);
@@ -55,17 +56,14 @@ const ChatEmojiPanel = memo(function ChatEmojiPanel({
 	onSelect,
 	onBackspace,
 }: ChatEmojiPanelProps) {
-	const [mounted, setMounted] = useState(open);
+	const mountedRef = useRef(open);
+	if (open) {
+		mountedRef.current = true;
+	}
 
 	useEffect(() => {
 		return scheduleEmojiSpritePrewarm();
 	}, []);
-
-	useEffect(() => {
-		if (open && !mounted) {
-			setMounted(true);
-		}
-	}, [open, mounted]);
 
 	const handleGridClick = useCallback(
 		(event: React.MouseEvent<HTMLDivElement>) => {
@@ -80,7 +78,7 @@ const ChatEmojiPanel = memo(function ChatEmojiPanel({
 		[onSelect],
 	);
 
-	if (!mounted) return null;
+	if (!mountedRef.current) return null;
 
 	const safeHeight = Math.max(212, Math.min(316, Math.round(panelHeight)));
 	const maxCol = Math.max(1, SPRITE_COLS - 1);
@@ -127,18 +125,20 @@ const ChatEmojiPanel = memo(function ChatEmojiPanel({
 					);
 				})}
 			</div>
-			<div className="flex shrink-0 items-center justify-between border-t border-border/60 bg-muted/35 px-3 py-2 text-[11.5px] text-muted-foreground">
+			<div className="flex shrink-0 items-center justify-between border-t border-border/60 bg-muted/35 px-3 py-1.5 text-[11.5px] text-muted-foreground">
 				<span>向北表情 · {EMOJI_ENTRIES.length} 个</span>
-				<button
+				<Button
 					type="button"
+					variant="ghost"
+					size="sm"
 					disabled={!hasText}
 					onClick={onBackspace}
 					aria-label="删除上一个表情或字符"
-					className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-medium text-foreground/80 transition-colors hover:bg-muted disabled:opacity-35"
+					className="h-7 gap-1 rounded-lg px-2 text-[11.5px] font-medium text-foreground/80 hover:bg-muted disabled:opacity-35"
 				>
 					<FiDelete className="h-3.5 w-3.5" />
 					退格
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

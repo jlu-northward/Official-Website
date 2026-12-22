@@ -77,10 +77,24 @@ body.page-chatroom astro-island {
 	);
 }
 
-/* 仅当软键盘真实弹起（由宿主 keyboardInset 或视口真实收缩确认）时才收起底部安全区留白，
+/* 仅当软键盘真实弹起（非新版宿主接管模式下由视口收缩确认）时才收起底部安全区留白，
    直接作用在 composer 节点自身，杜绝 html 级属性变更触发整树 500+ 节点样式重算。 */
 .chatroom-composer[data-kb-open="true"] {
 	padding-bottom: 0.5rem;
+}
+
+/* 新版 App 宿主接管 keyboardInset 时：输入栏自身底部内边距恒定 8px，
+   安全区额外高度交由 kbSpacer 的 min-height 承接，保证 totalBottom = max(safeBottom, inset + 8)
+   在键盘升降与表情互切全程严格单调，彻底消除 0~26px 区间反跳。 */
+.chatroom-composer[data-host-inset="true"] {
+	padding-bottom: 0.5rem;
+}
+
+.chatroom-kb-spacer[data-host-inset="true"] {
+	min-height: calc(
+		max(0.625rem, env(safe-area-inset-bottom), var(--nw-safe-bottom, 0px)) -
+			0.5rem
+	);
 }
 
 /* CSS Grid 零回流自动撑高 textarea，打字不触发强制同步 scrollHeight 回流 */
