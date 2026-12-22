@@ -1,4 +1,6 @@
 import {
+	forwardRef,
+	memo,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -20,8 +22,13 @@ import {
 import ThemeButton from "../../components/ui/ThemeButton";
 import {
 	isEmbeddedEnvironment,
+	notifyHostKeyboardInsetAdopted,
+	readHostKeyboardInset,
 	requestHostImageSave,
+	subscribeHostKeyboardInset,
+	subscribeHostReady,
 	supportsHostCapability,
+	supportsHostKeyboardInset,
 } from "../../lib/host-bridge";
 import ChatComposer, { type ChatComposerHandle } from "./ChatComposer";
 import MessageRow, {
@@ -31,20 +38,303 @@ import MessageRow, {
 } from "./MessageRow";
 import { getMessageRenderKey } from "./storage";
 import type {
-	ChatRoomMessageType,
+	ConnectionState,
 	PublicChatRoomMessage,
 	PublicChatRoomQuotedMessage,
 } from "./types";
 import { usePublicChatRoom } from "./usePublicChatRoom";
+import {
+	VIRTUALIZE_THRESHOLD,
+	computeChatWindow,
+	computeMessageCenterDistanceFromBottom,
+} from "./virtualWindow";
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
+const LONG_PRESS_MS = 420;
+const LONG_PRESS_MOVE_LIMIT_PX = 10;
+const DEFAULT_KEYBOARD_HEIGHT = 248;
+
+interface FloatingMenuLayout {
+	left: number;
+	width: number;
+	arrowLeft: number;
+	placement: "above" | "below";
+	top?: number;
+	bottom?: number;
+	hasCopy: boolean;
+}
 
 interface FloatingMenuState {
 	message: PublicChatRoomMessage;
-	rect: BubbleAnchorRect;
 	canRecall: boolean;
 	openedAt: number;
+	layout: FloatingMenuLayout;
 }
+
+function computeFloatingMenuLayout(
+	message: PublicChatRoomMessage,
+	rect: BubbleAnchorRect,
+	canRecall: boolean,
+	rootRect: DOMRect,
+	headerHeight: number,
+): FloatingMenuLayout {
+	const relTop = rect.top - rootRect.top;
+	const relBottom = rect.bottom - rootRect.top;
+	const relCenterX = rect.left - rootRect.left + rect.width / 2;
+
+	const hasCopy = message.type === "text";
+	const actionCount = 1 + (hasCopy ? 1 : 0) + (canRecall ? 1 : 0);
+	const menuWidth = actionCount * 66 + 8;
+	const padding = 12;
+	const left = Math.min(
+		Math.max(padding, relCenterX - menuWidth / 2),
+		Math.max(padding, rootRect.width - menuWidth - padding),
+	);
+	const arrowLeft = Math.min(Math.max(18, relCenterX - left), menuWidth - 18);
+	const placement: "above" | "below" =
+		relTop - 52 >= headerHeight + 4 ? "above" : "below";
+
+	return {
+		left,
+		width: menuWidth,
+		arrowLeft,
+		placement,
+		top: placement === "below" ? relBottom + 10 : undefined,
+		bottom:
+			placement === "above"
+				? Math.max(12, rootRect.height - relTop + 10)
+				: undefined,
+		hasCopy,
+	};
+}
+
+interface ChatRoomHeaderProps {
+	onlineCount: number;
+	muted: boolean;
+	connectionState: ConnectionState;
+	onReload: () => void;
+}
+
+/** 独立 memo 顶部栏：在线人数每 5s 推送仅更新此轻组件，不触发消息列表重渲染 */
+const ChatRoomHeader = memo(
+	forwardRef<HTMLElement, ChatRoomHeaderProps>(function ChatRoomHeader(
+		{ onlineCount, muted, connectionState, onReload },
+		ref,
+	) {
+		const statusDotClass =
+			connectionState === "connected"
+				? "bg-emerald-500"
+				: connectionState === "reconnecting" || connectionState === "connecting"
+					? "bg-amber-500 animate-pulse"
+					: "bg-muted-foreground/50";
+
+		return (
+			<header
+				ref={ref}
+				className="relative z-20 flex h-14 shrink-0 touch-none items-center justify-between gap-3 border-b border-border/70 bg-background px-3.5 embedded:h-10 sm:px-5"
+			>
+				<div className="flex min-w-0 items-center gap-2.5">
+					<a
+						href="/square/"
+						aria-label="返回广场"
+						className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground embedded:hidden"
+					>
+						<FiArrowLeft className="h-4 w-4" />
+					</a>
+					<div className="min-w-0 embedded:flex embedded:items-center embedded:gap-2">
+						<div className="flex items-center gap-2 embedded:hidden">
+							<h1 className="truncate text-[16px] font-bold tracking-tight text-foreground">
+								公共聊天室
+							</h1>
+							{muted && (
+								<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+									<FiLock className="h-3 w-3" />
+									全员禁言
+								</span>
+							)}
+						</div>
+						<div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground embedded:mt-0 embedded:text-xs">
+							<span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
+							<span className="tabular-nums">
+								当前在线{" "}
+								{connectionState === "connected"
+									? Math.max(1, onlineCount)
+									: Math.max(0, onlineCount)}{" "}
+								人
+							</span>
+							{muted && (
+								<span className="hidden items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 embedded:inline-flex dark:text-amber-300">
+									<FiLock className="h-2.5 w-2.5" />
+									全员禁言
+								</span>
+							)}
+							{connectionState === "reconnecting" && (
+								<span className="text-amber-600 dark:text-amber-400">
+									· 重连中…
+								</span>
+							)}
+							{connectionState === "offline" && (
+								<span className="text-destructive">· 连接已断开</span>
+							)}
+						</div>
+					</div>
+				</div>
+
+				<div className="flex shrink-0 items-center gap-1.5 embedded:hidden">
+					<button
+						type="button"
+						onClick={onReload}
+						aria-label="刷新消息"
+						className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					>
+						<FiRefreshCw className="h-4 w-4" />
+					</button>
+					<ThemeButton />
+				</div>
+			</header>
+		);
+	}),
+);
+
+interface MessageListContentProps {
+	messages: PublicChatRoomMessage[];
+	timeHeaderFlags: boolean[];
+	startIndex: number;
+	endIndex: number;
+	topSpacerHeight: number;
+	bottomSpacerHeight: number;
+	loadingInitial: boolean;
+	loadingMore: boolean;
+	hasMore: boolean;
+	error: string | null;
+	selectedMessageId: string | null;
+	highlightedId: string | null;
+	freshEnterKeys: ReadonlySet<string>;
+	onLoadOlder: () => void;
+	onReload: () => void;
+	onPreviewImage: (url: string) => void;
+	onJumpToMessage: (messageId: string) => void;
+	onRetry: (message: PublicChatRoomMessage) => void;
+}
+
+/** 独立 memo 消息窗口列表：与 Header 在线人数、Toast、引用回复条完全解耦 */
+const MessageListContent = memo(function MessageListContent({
+	messages,
+	timeHeaderFlags,
+	startIndex,
+	endIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	loadingInitial,
+	loadingMore,
+	hasMore,
+	error,
+	selectedMessageId,
+	highlightedId,
+	freshEnterKeys,
+	onLoadOlder,
+	onReload,
+	onPreviewImage,
+	onJumpToMessage,
+	onRetry,
+}: MessageListContentProps) {
+	if (loadingInitial) {
+		return (
+			<div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+				<FiLoader className="h-5 w-5 animate-spin" />
+				<span>正在进入公共聊天室…</span>
+			</div>
+		);
+	}
+
+	if (error && messages.length === 0) {
+		return (
+			<div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+				<p className="text-sm text-muted-foreground">{error}</p>
+				<button
+					type="button"
+					onClick={onReload}
+					className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+				>
+					<FiRefreshCw className="h-3.5 w-3.5" />
+					重新加载
+				</button>
+			</div>
+		);
+	}
+
+	const slice =
+		messages.length > 0 && endIndex >= startIndex
+			? messages.slice(startIndex, endIndex + 1)
+			: [];
+
+	return (
+		<>
+			<div className="mb-2 flex justify-center">
+				{loadingMore ? (
+					<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+						<FiLoader className="h-3.5 w-3.5 animate-spin" />
+						加载更早消息…
+					</span>
+				) : hasMore ? (
+					<button
+						type="button"
+						onClick={onLoadOlder}
+						className="rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					>
+						加载更早消息
+					</button>
+				) : messages.length > 0 ? (
+					<span className="text-[11.5px] text-muted-foreground/70">
+						已经到顶啦
+					</span>
+				) : null}
+			</div>
+
+			{messages.length === 0 ? (
+				<div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center text-muted-foreground">
+					<p className="text-sm font-medium text-foreground/80">还没有人发言</p>
+					<p className="text-xs">发一条消息，开启今天的校园闲聊吧</p>
+				</div>
+			) : (
+				<>
+					{topSpacerHeight > 0 && (
+						<div
+							aria-hidden="true"
+							style={{ height: `${topSpacerHeight}px` }}
+							className="shrink-0"
+						/>
+					)}
+					{slice.map((msg, offset) => {
+						const idx = startIndex + offset;
+						const rowKey = getMessageRenderKey(msg, idx);
+						return (
+							<MessageRow
+								key={rowKey}
+								rowKey={rowKey}
+								message={msg}
+								showTimeHeader={timeHeaderFlags[idx]}
+								selected={selectedMessageId === msg.messageId}
+								highlighted={highlightedId === msg.messageId}
+								animateEnter={freshEnterKeys.has(rowKey)}
+								onPreviewImage={onPreviewImage}
+								onJumpToMessage={onJumpToMessage}
+								onRetry={onRetry}
+							/>
+						);
+					})}
+					{bottomSpacerHeight > 0 && (
+						<div
+							aria-hidden="true"
+							style={{ height: `${bottomSpacerHeight}px` }}
+							className="shrink-0"
+						/>
+					)}
+				</>
+			)}
+		</>
+	);
+});
 
 export default function PublicChatRoomApp() {
 	const {
@@ -63,6 +353,7 @@ export default function PublicChatRoomApp() {
 		dismissResetNotice,
 		loadOlderMessages,
 		sendMessage,
+		sendImageMessage,
 		retryMessage,
 		recallMessage,
 		reload,
@@ -72,18 +363,49 @@ export default function PublicChatRoomApp() {
 	const headerRef = useRef<HTMLElement | null>(null);
 	const listRef = useRef<HTMLDivElement | null>(null);
 	const composerRef = useRef<ChatComposerHandle | null>(null);
+	const kbSpacerRef = useRef<HTMLDivElement | null>(null);
+	const hostKbInsetRef = useRef<number>(0);
+	const panelOverlapRef = useRef<number>(0);
+
 	const pinnedRef = useRef<boolean>(true);
-	const hasInitializedListRef = useRef<boolean>(false);
 	const highlightTimerRef = useRef<number | null>(null);
 	const scrollRafRef = useRef<number | null>(null);
-	const isTouchingListRef = useRef<boolean>(false);
 	const listTouchStartYRef = useRef<number | null>(null);
 	const didDismissOnDragRef = useRef<boolean>(false);
-	const lastTailKeyRef = useRef<string | null>(null);
 	const lastScrollAtRef = useRef<number>(0);
-	const knownKeysRef = useRef<Set<string>>(new Set());
 	const menuOpenRef = useRef<boolean>(false);
 
+	// 虚拟窗口与行高缓存
+	const heightCacheRef = useRef<Map<string, number>>(new Map());
+	const windowRangeRef = useRef<{
+		startIndex: number;
+		endIndex: number;
+		len: number;
+	} | null>(null);
+	const distanceToBottomRef = useRef<number>(0);
+	const prevDistanceToBottomRef = useRef<number>(0);
+	const lastLoadOlderFinishedAtRef = useRef<number>(0);
+	const viewportHeightRef = useRef<number>(700);
+	const pinnedJumpIndexRef = useRef<number | null>(null);
+
+	// 容器级单一长按委托状态（替代 250+ 行级独立 touch 监听器，零阻塞合成器滚动）
+	const longPressTimerRef = useRef<number | null>(null);
+	const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+	const longPressTriggeredRef = useRef<boolean>(false);
+	const suppressClickUntilRef = useRef<number>(0);
+
+	// 追踪已展示过的消息 key（在 effect 中更新，不在 render 期改 ref）
+	const knownKeysRef = useRef<Set<string>>(new Set());
+	const hasBaselineRef = useRef<boolean>(false);
+	const prevTailKeyRef = useRef<string | null>(null);
+	const messagesRef = useRef<PublicChatRoomMessage[]>(messages);
+	messagesRef.current = messages;
+	const timeHeaderFlagsRef = useRef<boolean[]>([]);
+
+	const [windowTick, setWindowTick] = useState(0);
+	const [keyboardHeight, setKeyboardHeight] = useState<number>(
+		DEFAULT_KEYBOARD_HEIGHT,
+	);
 	const [menuState, setMenuState] = useState<FloatingMenuState | null>(null);
 	const [replyTarget, setReplyTarget] = useState<PublicChatRoomMessage | null>(
 		null,
@@ -100,14 +422,51 @@ export default function PublicChatRoomApp() {
 		setToast(msg);
 	}, []);
 
+	const handleReload = useCallback(() => {
+		void reload();
+	}, [reload]);
+
+	const handleLoadOlder = useCallback(() => {
+		const container = listRef.current;
+		if (container) {
+			const cache = heightCacheRef.current;
+			const rows = container.querySelectorAll<HTMLElement>("[data-row-key]");
+			for (let i = 0; i < rows.length; i++) {
+				const row = rows[i];
+				const key = row.dataset.rowKey;
+				if (!key) continue;
+				const h = row.offsetHeight;
+				if (h > 0) cache.set(key, h);
+			}
+		}
+		void loadOlderMessages()
+			.catch((err) => {
+				showToast(
+					err instanceof Error ? err.message : "加载更早消息失败，请稍后重试",
+				);
+			})
+			.finally(() => {
+				lastLoadOlderFinishedAtRef.current = Date.now();
+			});
+	}, [loadOlderMessages, showToast]);
+
 	useEffect(() => {
 		if (!toast) return;
 		const timer = window.setTimeout(() => setToast(null), 2400);
 		return () => window.clearTimeout(timer);
 	}, [toast]);
 
+	const clearLongPress = useCallback(() => {
+		if (longPressTimerRef.current !== null) {
+			window.clearTimeout(longPressTimerRef.current);
+			longPressTimerRef.current = null;
+		}
+		longPressStartRef.current = null;
+	}, []);
+
 	useEffect(() => {
 		return () => {
+			clearLongPress();
 			if (highlightTimerRef.current !== null) {
 				window.clearTimeout(highlightTimerRef.current);
 			}
@@ -115,7 +474,7 @@ export default function PublicChatRoomApp() {
 				window.cancelAnimationFrame(scrollRafRef.current);
 			}
 		};
-	}, []);
+	}, [clearLongPress]);
 
 	// 若弹窗或引用目标对应的消息被撤回，自动清理
 	useEffect(() => {
@@ -146,30 +505,115 @@ export default function PublicChatRoomApp() {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [menuState]);
 
-	// App 内嵌态由 Flutter Scaffold(resizeToAvoidBottomInset: true) 原生缩放 WebView：
-	// 严禁写入 root.style.height / transform；当检测到外层视口偏移时立即 window.scrollTo(0, 0) 归零。
-	// 若下一帧仍有残留 vv.offsetTop > 0（原生未能立即清零），仅做纯 GPU header 反向锚定，
-	// 且不再在同一帧重复调用 window.scrollTo(0, 0)，避免与 transform 同帧打架造成 1 帧上下晃动。
-	// 独立外部浏览器（非内嵌态，如外部 iOS Safari）继续使用 visualViewport 同步高度。
+	// 直接更新单个叶子 spacer 高度，彻底避免在 <html> 或根容器写 CSS 自定义变量引发 500+ 节点样式重算
+	const syncKeyboardSpacer = useCallback(() => {
+		const spacer = kbSpacerRef.current;
+		if (!spacer) return;
+		const effective = Math.max(
+			0,
+			hostKbInsetRef.current - panelOverlapRef.current,
+		);
+		spacer.style.height = effective > 0 ? `${effective}px` : "0px";
+	}, []);
+
+	// 三端统一键盘与视口管理：
+	// 1. 新版 App 宿主（supportsHostKeyboardInset）：WebView 尺寸固定，宿主直接回调键盘高度写入独立叶子 spacer，零整树重算；
+	// 2. 旧版 App 宿主：主动清除历史 1px minHeight 溢出，仅在视口真实收缩 >100px 时标记键盘弹起，杜绝提前下沉；
+	// 3. 外部独立浏览器（如外部 iOS Safari）：使用 visualViewport 同步高度与键盘态。
 	useEffect(() => {
 		const root = rootRef.current;
 		if (!root || typeof window === "undefined") return;
+		const html = document.documentElement;
 		const vv = window.visualViewport;
+
+		// 兜底清除旧版 App 注入的 1px min-height 溢出
+		if (html.style.minHeight) html.style.minHeight = "";
+		if (document.body.style.minHeight) document.body.style.minHeight = "";
+
+		let kbMeasureTimer: number | null = null;
+		const applyKbState = (open: boolean, measuredHeight?: number) => {
+			composerRef.current?.setKeyboardOpen(open);
+			if (kbMeasureTimer !== null) {
+				window.clearTimeout(kbMeasureTimer);
+				kbMeasureTimer = null;
+			}
+			// 仅在键盘高度静止 120ms 后记录最终展开高度，避免键盘收起动画中间帧覆盖真实高度
+			if (open && measuredHeight && measuredHeight >= 180) {
+				const rawSafeBottom = Number.parseFloat(
+					window.getComputedStyle(html).getPropertyValue("--nw-safe-bottom"),
+				);
+				const closedPadB = Math.max(
+					10,
+					Number.isFinite(rawSafeBottom) ? rawSafeBottom : 0,
+				);
+				const targetH = Math.max(
+					212,
+					Math.min(316, Math.round(measuredHeight - 2 - closedPadB)),
+				);
+				kbMeasureTimer = window.setTimeout(() => {
+					kbMeasureTimer = null;
+					setKeyboardHeight((prev) =>
+						Math.abs(prev - targetH) >= 8 ? targetH : prev,
+					);
+				}, 120);
+			}
+			if (open && menuOpenRef.current) {
+				setMenuState(null);
+			}
+		};
+
 		const resetOuterScroll = () => {
 			const offsetTop = vv ? vv.offsetTop : 0;
-			if (
-				window.scrollY !== 0 ||
-				document.documentElement.scrollTop !== 0 ||
-				offsetTop > 0
-			) {
+			if (window.scrollY !== 0 || html.scrollTop !== 0 || offsetTop > 0) {
 				window.scrollTo(0, 0);
 			}
 		};
 
+		// 路径 1：新版 App 宿主直接通告 keyboardInset（零 Surface Resize + 零整树样式重算）
+		if (supportsHostKeyboardInset()) {
+			const adoptHostInset = () => notifyHostKeyboardInsetAdopted(true);
+			adoptHostInset();
+			const unsubscribeHostReady = subscribeHostReady(adoptHostInset);
+
+			const onInset = (insetPx: number) => {
+				hostKbInsetRef.current = insetPx;
+				syncKeyboardSpacer();
+				applyKbState(insetPx > 20, insetPx);
+				resetOuterScroll();
+			};
+			onInset(readHostKeyboardInset());
+			const unsubscribe = subscribeHostKeyboardInset(onInset);
+			window.addEventListener("scroll", resetOuterScroll, { passive: true });
+			vv?.addEventListener("scroll", resetOuterScroll);
+			return () => {
+				unsubscribe();
+				unsubscribeHostReady();
+				notifyHostKeyboardInsetAdopted(false);
+				if (kbMeasureTimer !== null) window.clearTimeout(kbMeasureTimer);
+				window.removeEventListener("scroll", resetOuterScroll);
+				vv?.removeEventListener("scroll", resetOuterScroll);
+				hostKbInsetRef.current = 0;
+				syncKeyboardSpacer();
+				composerRef.current?.setKeyboardOpen(false);
+			};
+		}
+
+		let baselineHeight = Math.max(window.innerHeight, vv?.height ?? 0);
+
+		// 路径 2：旧版 App 宿主（Scaffold resizeToAvoidBottomInset: true）
 		if (isEmbeddedEnvironment()) {
 			let pinRafId: number | null = null;
-			const syncHeaderPin = () => {
+			const syncEmbeddedViewport = () => {
 				pinRafId = null;
+				const curH = Math.round(
+					vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight,
+				);
+				if (curH > baselineHeight) {
+					baselineHeight = curH;
+				}
+				const shrink = baselineHeight - curH;
+				applyKbState(shrink > 100, shrink);
+
 				const header = headerRef.current;
 				if (!header) return;
 				const remaining = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
@@ -179,41 +623,48 @@ export default function PublicChatRoomApp() {
 					header.style.transform = "";
 				}
 			};
-			const onEmbeddedViewportShift = () => {
+			const onShift = () => {
 				resetOuterScroll();
 				if (pinRafId === null) {
-					pinRafId = window.requestAnimationFrame(syncHeaderPin);
+					pinRafId = window.requestAnimationFrame(syncEmbeddedViewport);
 				}
 			};
-			window.addEventListener("scroll", onEmbeddedViewportShift, {
-				passive: true,
-			});
-			vv?.addEventListener("scroll", onEmbeddedViewportShift);
-			vv?.addEventListener("resize", onEmbeddedViewportShift);
+			window.addEventListener("resize", onShift, { passive: true });
+			window.addEventListener("scroll", onShift, { passive: true });
+			vv?.addEventListener("scroll", onShift);
+			vv?.addEventListener("resize", onShift);
 			return () => {
 				if (pinRafId !== null) window.cancelAnimationFrame(pinRafId);
-				window.removeEventListener("scroll", onEmbeddedViewportShift);
-				vv?.removeEventListener("scroll", onEmbeddedViewportShift);
-				vv?.removeEventListener("resize", onEmbeddedViewportShift);
+				if (kbMeasureTimer !== null) window.clearTimeout(kbMeasureTimer);
+				window.removeEventListener("resize", onShift);
+				window.removeEventListener("scroll", onShift);
+				vv?.removeEventListener("scroll", onShift);
+				vv?.removeEventListener("resize", onShift);
 				if (headerRef.current) headerRef.current.style.transform = "";
+				composerRef.current?.setKeyboardOpen(false);
 			};
 		}
 
+		// 路径 3：外部独立浏览器（iOS Safari / Android Chrome / 桌面）
 		if (!vv) return;
 		let rafId: number | null = null;
 		const applyViewport = () => {
 			rafId = null;
-			if (isEmbeddedEnvironment()) {
-				resetOuterScroll();
-				return;
-			}
 			const height = Math.round(vv.height);
 			const offsetTop = Math.max(0, Math.round(vv.offsetTop));
+			if (window.innerHeight > baselineHeight) {
+				baselineHeight = window.innerHeight;
+			}
+			const shrink = Math.max(
+				window.innerHeight - height,
+				baselineHeight - height,
+			);
+			applyKbState(shrink > 80, shrink);
+
 			if (window.innerHeight - height > 40) {
 				root.style.height = `${height}px`;
 				root.style.transform =
 					offsetTop > 0 ? `translate3d(0, ${offsetTop}px, 0)` : "";
-				if (menuOpenRef.current) setMenuState(null);
 			} else {
 				if (root.style.height) root.style.height = "";
 				if (root.style.transform) root.style.transform = "";
@@ -226,14 +677,18 @@ export default function PublicChatRoomApp() {
 		};
 		vv.addEventListener("resize", scheduleApply);
 		vv.addEventListener("scroll", scheduleApply);
+		window.addEventListener("resize", scheduleApply, { passive: true });
 		return () => {
 			if (rafId !== null) window.cancelAnimationFrame(rafId);
+			if (kbMeasureTimer !== null) window.clearTimeout(kbMeasureTimer);
 			vv.removeEventListener("resize", scheduleApply);
 			vv.removeEventListener("scroll", scheduleApply);
+			window.removeEventListener("resize", scheduleApply);
 			root.style.height = "";
 			root.style.transform = "";
+			composerRef.current?.setKeyboardOpen(false);
 		};
-	}, []);
+	}, [syncKeyboardSpacer]);
 
 	// 预先按消息列表缓存居中时间头布尔数组，避免每次状态更新重复 new Date()
 	const timeHeaderFlags = useMemo(() => {
@@ -252,14 +707,16 @@ export default function PublicChatRoomApp() {
 		}
 		return flags;
 	}, [messages]);
+	timeHeaderFlagsRef.current = timeHeaderFlags;
 
-	// 仅标记首屏之后新追加到尾部的消息播放轻柔渐入动画，历史加载与翻页绝不触发
+	// 纯计算：仅标记首屏之后新追加到尾部的消息播放轻柔渐入动画（严禁在 useMemo 中修改 ref）
 	const freshEnterKeys = useMemo(() => {
 		const fresh = new Set<string>();
 		const known = knownKeysRef.current;
-		const hasBaseline = hasInitializedListRef.current && known.size > 0;
-		const prevTailKey = lastTailKeyRef.current;
-		const nextTailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+		const hasBaseline = hasBaselineRef.current && known.size > 0;
+		const prevTailKey = prevTailKeyRef.current;
+		const nextTailMsg =
+			messages.length > 0 ? messages[messages.length - 1] : null;
 		const nextTailKey = nextTailMsg
 			? getMessageRenderKey(nextTailMsg, messages.length - 1)
 			: null;
@@ -272,27 +729,99 @@ export default function PublicChatRoomApp() {
 				if (fresh.size >= 3) break;
 			}
 		}
+		return fresh;
+	}, [messages]);
+
+	// 副作用：渲染提交后同步已见 key 集合（React 19 严格模式完全安全）
+	useEffect(() => {
+		const known = knownKeysRef.current;
 		for (let i = 0; i < messages.length; i++) {
 			known.add(getMessageRenderKey(messages[i], i));
 		}
 		if (messages.length > 0) {
-			hasInitializedListRef.current = true;
+			hasBaselineRef.current = true;
+			prevTailKeyRef.current = getMessageRenderKey(
+				messages[messages.length - 1],
+				messages.length - 1,
+			);
+		} else {
+			prevTailKeyRef.current = null;
 		}
-		lastTailKeyRef.current = nextTailKey;
-		return fresh;
 	}, [messages]);
 
-	// flex-direction: column-reverse 下，scrollTop === 0 即为最新消息底部，
-	// 键盘展开/收起、图片加载、顶部翻页加载历史消息均由浏览器 C++ 引擎在同帧内原生锚定底部，
-	// 无需 ResizeObserver 与 JS 补滚。
+	// 三段式流式虚拟窗口：常驻底部时零底垫、历史回溯时卸载离屏 DOM 与大图位图
+	const windowRange = useMemo(() => {
+		void windowTick;
+		return computeChatWindow({
+			messages,
+			timeHeaderFlags,
+			heightCache: heightCacheRef.current,
+			distanceToBottom: distanceToBottomRef.current,
+			viewportHeight: viewportHeightRef.current,
+			pinnedIndex: pinnedJumpIndexRef.current,
+			prevRange: windowRangeRef.current,
+		});
+	}, [messages, timeHeaderFlags, windowTick]);
+
+	windowRangeRef.current =
+		windowRange.endIndex >= windowRange.startIndex
+			? {
+					startIndex: windowRange.startIndex,
+					endIndex: windowRange.endIndex,
+					len: messages.length,
+				}
+			: null;
+
+	// 批量采集已渲染行的真实高度存入缓存（单次只读，不穿插 DOM 写，零 layout thrashing）
+	const sampleRenderedRowHeights = useCallback(() => {
+		const container = listRef.current;
+		if (!container) return;
+		const cache = heightCacheRef.current;
+		const rows = container.querySelectorAll<HTMLElement>("[data-row-key]");
+		for (let i = 0; i < rows.length; i++) {
+			const row = rows[i];
+			const key = row.dataset.rowKey;
+			if (!key) continue;
+			const h = row.offsetHeight;
+			if (h > 0) {
+				cache.set(key, h);
+			}
+		}
+	}, []);
+
+	useEffect(() => {
+		const raf = window.requestAnimationFrame(sampleRenderedRowHeights);
+		return () => window.cancelAnimationFrame(raf);
+	}, [
+		messages.length,
+		windowRange.startIndex,
+		windowRange.endIndex,
+		sampleRenderedRowHeights,
+	]);
+
 	const scrollToBottom = useCallback(
 		(smooth = false) => {
 			const el = listRef.current;
 			if (!el) return;
-			el.scrollTo({
-				top: 0,
-				behavior: smooth ? "smooth" : "auto",
-			});
+			const currentDist = Math.abs(el.scrollTop);
+			const farJump =
+				messagesRef.current.length > VIRTUALIZE_THRESHOLD &&
+				currentDist > Math.max(900, (el.clientHeight || 700) * 1.2);
+			pinnedJumpIndexRef.current = null;
+			if (!smooth || farJump) {
+				distanceToBottomRef.current = 0;
+				prevDistanceToBottomRef.current = 0;
+				setWindowTick((t) => t + 1);
+				el.scrollTo({
+					top: 0,
+					behavior: "auto",
+				});
+			} else {
+				el.scrollTo({
+					top: 0,
+					behavior: "smooth",
+				});
+			}
 			pinnedRef.current = true;
 			setPinnedToBottom(true);
 			clearUnreadBelow();
@@ -311,48 +840,205 @@ export default function PublicChatRoomApp() {
 			const el = listRef.current;
 			if (!el) return;
 			const distanceToBottom = Math.abs(el.scrollTop);
+			const clientHeight = el.clientHeight;
+			const maxScroll = Math.max(0, el.scrollHeight - clientHeight);
+
+			const prevDistanceToBottom = prevDistanceToBottomRef.current;
+			prevDistanceToBottomRef.current = distanceToBottom;
+			distanceToBottomRef.current = distanceToBottom;
+			if (clientHeight > 0) {
+				viewportHeightRef.current = clientHeight;
+			}
+
 			const isPinned = distanceToBottom < 80;
 			if (isPinned !== pinnedRef.current) {
 				pinnedRef.current = isPinned;
 				setPinnedToBottom(isPinned);
 			}
-			const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+
+			// 仅当启用虚拟化且窗口确实需要移动时才触发一次轻量 state 更新
+			if (messagesRef.current.length > VIRTUALIZE_THRESHOLD) {
+				sampleRenderedRowHeights();
+				const prev = windowRangeRef.current;
+				const next = computeChatWindow({
+					messages: messagesRef.current,
+					timeHeaderFlags: timeHeaderFlagsRef.current,
+					heightCache: heightCacheRef.current,
+					distanceToBottom,
+					viewportHeight: viewportHeightRef.current,
+					pinnedIndex: pinnedJumpIndexRef.current,
+					prevRange: prev,
+				});
+				if (
+					!prev ||
+					prev.len !== messagesRef.current.length ||
+					next.startIndex !== prev.startIndex ||
+					next.endIndex !== prev.endIndex
+				) {
+					setWindowTick((t) => t + 1);
+				}
+			}
+
 			const distanceToTop = maxScroll - distanceToBottom;
+			const scrollingUpward = distanceToBottom >= prevDistanceToBottom - 2;
+			const cooldownPassed =
+				Date.now() - lastLoadOlderFinishedAtRef.current >= 350;
 			if (
 				maxScroll > 0 &&
-				distanceToTop < 72 &&
+				distanceToTop < 120 &&
+				scrollingUpward &&
+				cooldownPassed &&
 				hasMore &&
 				!loadingMore &&
 				!loadingInitial
 			) {
-				void loadOlderMessages();
+				handleLoadOlder();
 			}
 		});
-	}, [hasMore, loadOlderMessages, loadingInitial, loadingMore, setPinnedToBottom]);
+	}, [
+		handleLoadOlder,
+		hasMore,
+		loadingInitial,
+		loadingMore,
+		sampleRenderedRowHeights,
+		setPinnedToBottom,
+	]);
 
-	const handleListTouchStart = useCallback((e: React.TouchEvent) => {
-		isTouchingListRef.current = true;
-		didDismissOnDragRef.current = false;
-		listTouchStartYRef.current =
-			e.touches.length === 1 ? e.touches[0].clientY : null;
+	// 容器级单一气泡长按/右键菜单触发（彻底移除 250+ 行级独立事件监听与 touchend preventDefault）
+	const openMenuForBubbleElement = useCallback((bubbleEl: HTMLElement) => {
+		const msgId = bubbleEl.dataset.bubbleMsgId;
+		if (!msgId) return;
+		const msg = messagesRef.current.find((m) => m.messageId === msgId);
+		if (!msg || msg.recalled || msg.localState) return;
+		const root = rootRef.current;
+		if (!root) return;
+
+		const rect = bubbleEl.getBoundingClientRect();
+		const rootRect = root.getBoundingClientRect();
+		const headerHeight = headerRef.current?.offsetHeight ?? 56;
+		const canRecall = isWithinSelfRecallWindow(msg);
+		const layout = computeFloatingMenuLayout(
+			msg,
+			{
+				top: rect.top,
+				bottom: rect.bottom,
+				left: rect.left,
+				right: rect.right,
+				width: rect.width,
+				height: rect.height,
+			},
+			canRecall,
+			rootRect,
+			headerHeight,
+		);
+		setMenuState({
+			message: msg,
+			canRecall,
+			openedAt: Date.now(),
+			layout,
+		});
 	}, []);
 
-	const handleListTouchMove = useCallback((e: React.TouchEvent) => {
-		if (didDismissOnDragRef.current || listTouchStartYRef.current === null) {
-			return;
-		}
-		if (e.touches.length !== 1) return;
-		if (Math.abs(e.touches[0].clientY - listTouchStartYRef.current) > 10) {
-			didDismissOnDragRef.current = true;
-			composerRef.current?.dismissInput();
-		}
-	}, []);
+	const handleListTouchStart = useCallback(
+		(e: React.TouchEvent<HTMLDivElement>) => {
+			didDismissOnDragRef.current = false;
+			clearLongPress();
+			if (e.touches.length !== 1) {
+				listTouchStartYRef.current = null;
+				return;
+			}
+			const touch = e.touches[0];
+			listTouchStartYRef.current = touch.clientY;
+
+			const bubbleEl = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+				"[data-bubble-msg-id]",
+			);
+			longPressTriggeredRef.current = false;
+			if (bubbleEl) {
+				longPressStartRef.current = { x: touch.clientX, y: touch.clientY };
+				longPressTimerRef.current = window.setTimeout(() => {
+					longPressTimerRef.current = null;
+					longPressTriggeredRef.current = true;
+					suppressClickUntilRef.current = Date.now() + 450;
+					if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+						try {
+							navigator.vibrate(12);
+						} catch {
+							// ignore
+						}
+					}
+					openMenuForBubbleElement(bubbleEl);
+				}, LONG_PRESS_MS);
+			}
+		},
+		[clearLongPress, openMenuForBubbleElement],
+	);
+
+	const handleListTouchMove = useCallback(
+		(e: React.TouchEvent<HTMLDivElement>) => {
+			if (e.touches.length !== 1) {
+				clearLongPress();
+				return;
+			}
+			const touch = e.touches[0];
+			const lpStart = longPressStartRef.current;
+			if (
+				lpStart &&
+				(Math.abs(touch.clientX - lpStart.x) > LONG_PRESS_MOVE_LIMIT_PX ||
+					Math.abs(touch.clientY - lpStart.y) > LONG_PRESS_MOVE_LIMIT_PX)
+			) {
+				clearLongPress();
+			}
+			if (
+				!didDismissOnDragRef.current &&
+				listTouchStartYRef.current !== null &&
+				Math.abs(touch.clientY - listTouchStartYRef.current) > 10
+			) {
+				didDismissOnDragRef.current = true;
+				composerRef.current?.dismissInput();
+			}
+		},
+		[clearLongPress],
+	);
 
 	const handleListTouchEnd = useCallback(() => {
-		isTouchingListRef.current = false;
+		clearLongPress();
+		if (longPressTriggeredRef.current) {
+			longPressTriggeredRef.current = false;
+			suppressClickUntilRef.current = Date.now() + 450;
+		}
 		listTouchStartYRef.current = null;
 		didDismissOnDragRef.current = false;
-	}, []);
+	}, [clearLongPress]);
+
+	const handleListContextMenu = useCallback(
+		(e: React.MouseEvent<HTMLDivElement>) => {
+			const bubbleEl = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+				"[data-bubble-msg-id]",
+			);
+			if (!bubbleEl) return;
+			e.preventDefault();
+			if (
+				longPressTriggeredRef.current ||
+				Date.now() < suppressClickUntilRef.current
+			) {
+				return;
+			}
+			openMenuForBubbleElement(bubbleEl);
+		},
+		[openMenuForBubbleElement],
+	);
+
+	// 拦截长按松手后派发的幽灵 click，替代气泡上的 touchend preventDefault，不阻塞滚动合成器
+	const handleListClickCapture = useCallback(
+		(e: React.MouseEvent<HTMLDivElement>) => {
+			if (Date.now() < suppressClickUntilRef.current) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		},
+		[],
+	);
 
 	const handleListClick = useCallback((e: React.MouseEvent) => {
 		const target = e.target as HTMLElement | null;
@@ -360,8 +1046,6 @@ export default function PublicChatRoomApp() {
 		composerRef.current?.dismissInput();
 	}, []);
 
-	// 仅在消息列表 400ms 内刚发生过滚动（可能仍有残余动量惯性）时，
-	// 聚焦前无位移刹住惯性滑行，列表静止时零调用、零副作用。
 	const handleBeforeComposerFocus = useCallback(() => {
 		if (Date.now() - lastScrollAtRef.current >= 400) return;
 		lastScrollAtRef.current = 0;
@@ -370,38 +1054,36 @@ export default function PublicChatRoomApp() {
 		el.scrollTo({ top: el.scrollTop, behavior: "auto" });
 	}, []);
 
-	const handleImageLoad = useCallback(() => {
-		// column-reverse 容器下图片撑开高度时底部原生锚定，无需 JS 强写 scrollTop
-	}, []);
-
-	const handleSend = useCallback(
-		async (
-			type: ChatRoomMessageType,
-			content: string,
-			previewContent?: string,
-			replyTo?: PublicChatRoomQuotedMessage | null,
-		) => {
+	const handleSendText = useCallback(
+		async (content: string, replyTo?: PublicChatRoomQuotedMessage | null) => {
 			const el = listRef.current;
 			if (el && Math.abs(el.scrollTop) > 4) {
+				distanceToBottomRef.current = 0;
+				pinnedJumpIndexRef.current = null;
+				setWindowTick((t) => t + 1);
 				el.scrollTo({ top: 0, behavior: "smooth" });
 			}
 			pinnedRef.current = true;
 			setPinnedToBottom(true);
-			await sendMessage(type, content, previewContent, replyTo);
+			await sendMessage("text", content, undefined, replyTo);
 		},
 		[sendMessage, setPinnedToBottom],
 	);
 
-	const handleOpenMenu = useCallback(
-		(msg: PublicChatRoomMessage, rect: BubbleAnchorRect) => {
-			setMenuState({
-				message: msg,
-				rect,
-				canRecall: isWithinSelfRecallWindow(msg),
-				openedAt: Date.now(),
-			});
+	const handleSendImage = useCallback(
+		async (file: File, replyTo?: PublicChatRoomQuotedMessage | null) => {
+			const el = listRef.current;
+			if (el && Math.abs(el.scrollTop) > 4) {
+				distanceToBottomRef.current = 0;
+				pinnedJumpIndexRef.current = null;
+				setWindowTick((t) => t + 1);
+				el.scrollTo({ top: 0, behavior: "smooth" });
+			}
+			pinnedRef.current = true;
+			setPinnedToBottom(true);
+			await sendImageMessage(file, replyTo);
 		},
-		[],
+		[sendImageMessage, setPinnedToBottom],
 	);
 
 	const handleReplyAction = useCallback(() => {
@@ -460,34 +1142,81 @@ export default function PublicChatRoomApp() {
 		}
 	}, [menuState, recallMessage, recallingId, showToast]);
 
+	const triggerHighlight = useCallback((targetId: string) => {
+		setHighlightedId(targetId);
+		if (highlightTimerRef.current !== null) {
+			window.clearTimeout(highlightTimerRef.current);
+		}
+		highlightTimerRef.current = window.setTimeout(() => {
+			highlightTimerRef.current = null;
+			pinnedJumpIndexRef.current = null;
+			setHighlightedId(null);
+		}, 1400);
+	}, []);
+
 	const handleJumpToMessage = useCallback(
 		(targetId: string) => {
 			const container = listRef.current;
 			if (!container) return;
-			const targetEl = container.querySelector<HTMLElement>(
-				`[data-msg-id="${CSS.escape ? CSS.escape(targetId) : targetId}"]`,
+
+			const scrollElToCenter = (targetEl: HTMLElement, smooth: boolean) => {
+				const containerRect = container.getBoundingClientRect();
+				const targetRect = targetEl.getBoundingClientRect();
+				const deltaY =
+					targetRect.top +
+					targetRect.height / 2 -
+					(containerRect.top + containerRect.height / 2);
+				container.scrollBy({
+					top: deltaY,
+					behavior: smooth ? "smooth" : "auto",
+				});
+			};
+
+			const escaped =
+				typeof CSS !== "undefined" && typeof CSS.escape === "function"
+					? CSS.escape(targetId)
+					: targetId;
+			const existingEl = container.querySelector<HTMLElement>(
+				`[data-msg-id="${escaped}"]`,
 			);
-			if (!targetEl) {
+			if (existingEl) {
+				scrollElToCenter(existingEl, true);
+				triggerHighlight(targetId);
+				return;
+			}
+
+			// 目标消息已加载但被虚拟窗口折叠在屏幕外：切换窗口并定位居中
+			const targetIndex = messagesRef.current.findIndex(
+				(m) => m.messageId === targetId,
+			);
+			if (targetIndex < 0) {
 				showToast("原消息较早，可向上滑动加载查看");
 				return;
 			}
-			const containerRect = container.getBoundingClientRect();
-			const targetRect = targetEl.getBoundingClientRect();
-			const deltaY =
-				targetRect.top +
-				targetRect.height / 2 -
-				(containerRect.top + containerRect.height / 2);
-			container.scrollBy({ top: deltaY, behavior: "smooth" });
-			setHighlightedId(targetId);
-			if (highlightTimerRef.current !== null) {
-				window.clearTimeout(highlightTimerRef.current);
-			}
-			highlightTimerRef.current = window.setTimeout(() => {
-				highlightTimerRef.current = null;
-				setHighlightedId(null);
-			}, 1400);
+			const estDist = computeMessageCenterDistanceFromBottom(
+				messagesRef.current,
+				timeHeaderFlagsRef.current,
+				heightCacheRef.current,
+				targetIndex,
+				container.clientHeight || viewportHeightRef.current,
+			);
+			pinnedJumpIndexRef.current = targetIndex;
+			distanceToBottomRef.current = estDist;
+			setWindowTick((t) => t + 1);
+			requestAnimationFrame(() => {
+				container.scrollTop = -estDist;
+				requestAnimationFrame(() => {
+					const el = container.querySelector<HTMLElement>(
+						`[data-msg-id="${escaped}"]`,
+					);
+					if (el) {
+						scrollElToCenter(el, false);
+					}
+					triggerHighlight(targetId);
+				});
+			});
 		},
-		[showToast],
+		[showToast, triggerHighlight],
 	);
 
 	const handleRetry = useCallback(
@@ -518,121 +1247,29 @@ export default function PublicChatRoomApp() {
 		}
 	};
 
-	// 计算气泡上方悬浮操作菜单的精准坐标（相对 rootRef，自动适配 iOS 软键盘与边界翻转）
-	const floatingMenuLayout = useMemo(() => {
-		if (!menuState || !rootRef.current) return null;
-		const rootRect = rootRef.current.getBoundingClientRect();
-		const headerHeight = headerRef.current?.offsetHeight ?? 56;
-		const relTop = menuState.rect.top - rootRect.top;
-		const relBottom = menuState.rect.bottom - rootRect.top;
-		const relCenterX =
-			menuState.rect.left - rootRect.left + menuState.rect.width / 2;
+	const handlePanelHeightChange = useCallback(
+		(activeHeight: number) => {
+			panelOverlapRef.current = activeHeight;
+			syncKeyboardSpacer();
+		},
+		[syncKeyboardSpacer],
+	);
 
-		const hasCopy = menuState.message.type === "text";
-		const actionCount = 1 + (hasCopy ? 1 : 0) + (menuState.canRecall ? 1 : 0);
-		const menuWidth = actionCount * 66 + 8;
-		const padding = 12;
-		const left = Math.min(
-			Math.max(padding, relCenterX - menuWidth / 2),
-			Math.max(padding, rootRect.width - menuWidth - padding),
-		);
-		const arrowLeft = Math.min(
-			Math.max(18, relCenterX - left),
-			menuWidth - 18,
-		);
-		const placement: "above" | "below" =
-			relTop - 52 >= headerHeight + 4 ? "above" : "below";
-
-		return {
-			left,
-			width: menuWidth,
-			arrowLeft,
-			placement,
-			top: placement === "below" ? relBottom + 10 : undefined,
-			bottom:
-				placement === "above"
-					? Math.max(12, rootRect.height - relTop + 10)
-					: undefined,
-			hasCopy,
-		};
-	}, [menuState]);
-
-	const statusDotClass =
-		connectionState === "connected"
-			? "bg-emerald-500"
-			: connectionState === "reconnecting" || connectionState === "connecting"
-				? "bg-amber-500 animate-pulse"
-				: "bg-muted-foreground/50";
+	const floatingMenuLayout = menuState?.layout ?? null;
+	const seamlessPanelSwap = supportsHostKeyboardInset();
 
 	return (
 		<div
 			ref={rootRef}
-			className="relative mx-auto flex h-full w-full max-w-[760px] flex-col overflow-hidden bg-background text-foreground sm:border-x sm:border-border/60"
+			className="chatroom-root relative mx-auto flex h-full w-full max-w-[760px] flex-col overflow-hidden bg-background text-foreground sm:border-x sm:border-border/60"
 		>
-			{/* 顶部信息栏：外部浏览器展示完整标题栏，App 内嵌 WebView 下收起重复标题仅保留紧凑状态条 */}
-			<header
+			<ChatRoomHeader
 				ref={headerRef}
-				className="relative z-20 flex h-14 shrink-0 touch-none items-center justify-between gap-3 border-b border-border/70 bg-background px-3.5 embedded:h-10 sm:px-5"
-			>
-				<div className="flex min-w-0 items-center gap-2.5">
-					<a
-						href="/square/"
-						aria-label="返回广场"
-						className="embedded:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-					>
-						<FiArrowLeft className="h-4 w-4" />
-					</a>
-					<div className="min-w-0 embedded:flex embedded:items-center embedded:gap-2">
-						<div className="flex items-center gap-2 embedded:hidden">
-							<h1 className="truncate text-[16px] font-bold tracking-tight text-foreground">
-								公共聊天室
-							</h1>
-							{muted && (
-								<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-									<FiLock className="h-3 w-3" />
-									全员禁言
-								</span>
-							)}
-						</div>
-						<div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground embedded:mt-0 embedded:text-xs">
-							<span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
-							<span className="tabular-nums">
-								当前在线{" "}
-								{connectionState === "connected"
-									? Math.max(1, onlineCount)
-									: Math.max(0, onlineCount)}{" "}
-								人
-							</span>
-							{muted && (
-								<span className="hidden items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300 embedded:inline-flex">
-									<FiLock className="h-2.5 w-2.5" />
-									全员禁言
-								</span>
-							)}
-							{connectionState === "reconnecting" && (
-								<span className="text-amber-600 dark:text-amber-400">
-									· 重连中…
-								</span>
-							)}
-							{connectionState === "offline" && (
-								<span className="text-destructive">· 连接已断开</span>
-							)}
-						</div>
-					</div>
-				</div>
-
-				<div className="embedded:hidden flex shrink-0 items-center gap-1.5">
-					<button
-						type="button"
-						onClick={() => void reload()}
-						aria-label="刷新消息"
-						className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-					>
-						<FiRefreshCw className="h-4 w-4" />
-					</button>
-					<ThemeButton />
-				</div>
-			</header>
+				onlineCount={onlineCount}
+				muted={muted}
+				connectionState={connectionState}
+				onReload={handleReload}
+			/>
 
 			{/* 离开过久断层提示 */}
 			{resetNotice && (
@@ -648,7 +1285,7 @@ export default function PublicChatRoomApp() {
 				</div>
 			)}
 
-			{/* 消息流区域：采用 flex-col-reverse 原生底部零点锚定 */}
+			{/* 消息流区域：采用 flex-col-reverse 原生底部零点锚定 + 三段式虚拟窗口 + 单一事件委托 */}
 			<div className="relative min-h-0 flex-1">
 				<div
 					ref={listRef}
@@ -657,79 +1294,32 @@ export default function PublicChatRoomApp() {
 					onTouchMove={handleListTouchMove}
 					onTouchEnd={handleListTouchEnd}
 					onTouchCancel={handleListTouchEnd}
+					onContextMenu={handleListContextMenu}
+					onClickCapture={handleListClickCapture}
 					onClick={handleListClick}
-					className="chatroom-scroll-area flex h-full flex-col-reverse overflow-y-auto overscroll-contain scrollbar-hide"
+					className="chatroom-scroll-area scrollbar-hide flex h-full flex-col-reverse overflow-y-auto overscroll-contain"
 				>
 					<div className="flex min-h-full shrink-0 flex-col justify-start pb-4 pt-3">
-						{loadingInitial ? (
-							<div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-								<FiLoader className="h-5 w-5 animate-spin" />
-								<span>正在进入公共聊天室…</span>
-							</div>
-						) : error && messages.length === 0 ? (
-							<div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-								<p className="text-sm text-muted-foreground">{error}</p>
-								<button
-									type="button"
-									onClick={() => void reload()}
-									className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-								>
-									<FiRefreshCw className="h-3.5 w-3.5" />
-									重新加载
-								</button>
-							</div>
-						) : (
-							<>
-								<div className="mb-2 flex justify-center">
-									{loadingMore ? (
-										<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-											<FiLoader className="h-3.5 w-3.5 animate-spin" />
-											加载更早消息…
-										</span>
-									) : hasMore ? (
-										<button
-											type="button"
-											onClick={() => void loadOlderMessages()}
-											className="rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-										>
-											加载更早消息
-										</button>
-									) : messages.length > 0 ? (
-										<span className="text-[11.5px] text-muted-foreground/70">
-											已经到顶啦
-										</span>
-									) : null}
-								</div>
-
-								{messages.length === 0 ? (
-									<div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center text-muted-foreground">
-										<p className="text-sm font-medium text-foreground/80">
-											还没有人发言
-										</p>
-										<p className="text-xs">发一条消息，开启今天的校园闲聊吧</p>
-									</div>
-								) : (
-									messages.map((msg, idx) => {
-										const rowKey = getMessageRenderKey(msg, idx);
-										return (
-											<MessageRow
-												key={rowKey}
-												message={msg}
-												showTimeHeader={timeHeaderFlags[idx]}
-												selected={menuState?.message.messageId === msg.messageId}
-												highlighted={highlightedId === msg.messageId}
-												animateEnter={freshEnterKeys.has(rowKey)}
-												onPreviewImage={setPreviewImageUrl}
-												onImageLoad={handleImageLoad}
-												onOpenMenu={handleOpenMenu}
-												onJumpToMessage={handleJumpToMessage}
-												onRetry={handleRetry}
-											/>
-										);
-									})
-								)}
-							</>
-						)}
+						<MessageListContent
+							messages={messages}
+							timeHeaderFlags={timeHeaderFlags}
+							startIndex={windowRange.startIndex}
+							endIndex={windowRange.endIndex}
+							topSpacerHeight={windowRange.topSpacerHeight}
+							bottomSpacerHeight={windowRange.bottomSpacerHeight}
+							loadingInitial={loadingInitial}
+							loadingMore={loadingMore}
+							hasMore={hasMore}
+							error={error}
+							selectedMessageId={menuState?.message.messageId ?? null}
+							highlightedId={highlightedId}
+							freshEnterKeys={freshEnterKeys}
+							onLoadOlder={handleLoadOlder}
+							onReload={handleReload}
+							onPreviewImage={setPreviewImageUrl}
+							onJumpToMessage={handleJumpToMessage}
+							onRetry={handleRetry}
+						/>
 					</div>
 				</div>
 
@@ -747,7 +1337,7 @@ export default function PublicChatRoomApp() {
 
 				{/* 轻量提示条 */}
 				{toast && (
-					<div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-zinc-900/92 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+					<div className="bg-zinc-900/92 pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
 						{toast}
 					</div>
 				)}
@@ -759,13 +1349,25 @@ export default function PublicChatRoomApp() {
 				muted={muted}
 				disabled={Boolean(error && messages.length === 0)}
 				replyTarget={replyTarget}
+				keyboardHeight={keyboardHeight}
+				supportsSeamlessPanelSwap={seamlessPanelSwap}
+				onPanelHeightChange={handlePanelHeightChange}
 				onClearReply={handleClearReply}
 				onBeforeFocus={handleBeforeComposerFocus}
-				onSend={handleSend}
+				onSendText={handleSendText}
+				onSendImage={handleSendImage}
 				onError={showToast}
 			/>
 
-			{/* 气泡上方悬浮操作菜单（仿微信/Telegram，精准锚定在按压气泡正上方，完美适配 iOS/Android 软键盘） */}
+			{/* 独立叶子节点键盘占位：只改单节点 height，零继承样式重算 */}
+			<div
+				ref={kbSpacerRef}
+				aria-hidden="true"
+				style={{ height: "0px" }}
+				className="shrink-0 bg-card dark:bg-background"
+			/>
+
+			{/* 气泡上方悬浮操作菜单 */}
 			{menuState && floatingMenuLayout && (
 				<div
 					role="presentation"
@@ -798,7 +1400,6 @@ export default function PublicChatRoomApp() {
 						}}
 						className="absolute flex items-center justify-center rounded-xl bg-zinc-900/95 p-1 text-white shadow-[0_8px_28px_rgba(0,0,0,0.28)] dark:bg-zinc-100 dark:text-zinc-900"
 					>
-						{/* 指向气泡中心的小三角 */}
 						<span
 							aria-hidden="true"
 							style={{ left: `${floatingMenuLayout.arrowLeft - 5}px` }}
@@ -814,7 +1415,7 @@ export default function PublicChatRoomApp() {
 							role="menuitem"
 							disabled={recallingId !== null}
 							onClick={handleReplyAction}
-							className="relative z-10 inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-white/12 active:bg-white/20 dark:hover:bg-black/10 dark:active:bg-black/15"
+							className="hover:bg-white/12 relative z-10 inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-medium transition-colors active:bg-white/20 dark:hover:bg-black/10 dark:active:bg-black/15"
 						>
 							<FiCornerUpLeft className="h-3.5 w-3.5 shrink-0" />
 							<span>引用</span>
@@ -828,7 +1429,7 @@ export default function PublicChatRoomApp() {
 									role="menuitem"
 									disabled={recallingId !== null}
 									onClick={() => void handleCopyAction()}
-									className="relative z-10 inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-white/12 active:bg-white/20 dark:hover:bg-black/10 dark:active:bg-black/15"
+									className="hover:bg-white/12 relative z-10 inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-medium transition-colors active:bg-white/20 dark:hover:bg-black/10 dark:active:bg-black/15"
 								>
 									<FiCopy className="h-3.5 w-3.5 shrink-0" />
 									<span>复制</span>
@@ -844,7 +1445,7 @@ export default function PublicChatRoomApp() {
 									role="menuitem"
 									disabled={recallingId !== null}
 									onClick={() => void handleConfirmRecall()}
-									className="relative z-10 inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-rose-300 transition-colors hover:bg-white/12 active:bg-white/20 disabled:opacity-50 dark:text-rose-600 dark:hover:bg-black/10 dark:active:bg-black/15"
+									className="hover:bg-white/12 relative z-10 inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-medium text-rose-300 transition-colors active:bg-white/20 disabled:opacity-50 dark:text-rose-600 dark:hover:bg-black/10 dark:active:bg-black/15"
 								>
 									{recallingId !== null ? (
 										<FiLoader className="h-3.5 w-3.5 shrink-0 animate-spin" />

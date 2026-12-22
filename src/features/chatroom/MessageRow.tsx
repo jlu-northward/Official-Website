@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { FiAlertCircle, FiLoader, FiRotateCcw } from "react-icons/fi";
 import EmojiText from "../../components/ui/EmojiText";
 import { openAppPage, supportsAppPage } from "../../lib/host-bridge";
@@ -6,8 +6,6 @@ import { isServerMessageId } from "./storage";
 import type { PublicChatRoomMessage } from "./types";
 
 const TWO_MINUTES_MS = 2 * 60 * 1000;
-const LONG_PRESS_MS = 420;
-const LONG_PRESS_MOVE_LIMIT_PX = 10;
 
 export interface BubbleAnchorRect {
 	top: number;
@@ -72,28 +70,26 @@ export function formatDayDivider(iso: string): string {
 }
 
 interface MessageRowProps {
+	rowKey: string;
 	message: PublicChatRoomMessage;
 	showTimeHeader: boolean;
 	selected: boolean;
 	highlighted: boolean;
 	animateEnter: boolean;
 	onPreviewImage: (url: string) => void;
-	onImageLoad: () => void;
-	onOpenMenu: (message: PublicChatRoomMessage, rect: BubbleAnchorRect) => void;
 	onJumpToMessage: (messageId: string) => void;
 	onRetry: (message: PublicChatRoomMessage) => void;
 }
 
 const MessageRow = memo(
 	function MessageRow({
+		rowKey,
 		message,
 		showTimeHeader,
 		selected,
 		highlighted,
 		animateEnter,
 		onPreviewImage,
-		onImageLoad,
-		onOpenMenu,
 		onJumpToMessage,
 		onRetry,
 	}: MessageRowProps) {
@@ -107,107 +103,6 @@ const MessageRow = memo(
 			!message.localState &&
 			isServerMessageId(message.messageId);
 
-		const bubbleRef = useRef<HTMLDivElement | null>(null);
-		const longPressTimerRef = useRef<number | null>(null);
-		const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-		const longPressTriggeredRef = useRef(false);
-
-		const clearLongPress = useCallback(() => {
-			if (longPressTimerRef.current !== null) {
-				window.clearTimeout(longPressTimerRef.current);
-				longPressTimerRef.current = null;
-			}
-			touchStartRef.current = null;
-		}, []);
-
-		useEffect(() => () => clearLongPress(), [clearLongPress]);
-
-		const triggerMenu = useCallback(() => {
-			const el = bubbleRef.current;
-			if (!el) return;
-			const r = el.getBoundingClientRect();
-			onOpenMenu(message, {
-				top: r.top,
-				bottom: r.bottom,
-				left: r.left,
-				right: r.right,
-				width: r.width,
-				height: r.height,
-			});
-		}, [message, onOpenMenu]);
-
-		const handleTouchStart = useCallback(
-			(e: React.TouchEvent) => {
-				if (!isConfirmed || e.touches.length !== 1) return;
-				const touch = e.touches[0];
-				longPressTriggeredRef.current = false;
-				clearLongPress();
-				touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-				longPressTimerRef.current = window.setTimeout(() => {
-					longPressTimerRef.current = null;
-					longPressTriggeredRef.current = true;
-					if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-						try {
-							navigator.vibrate(12);
-						} catch {
-							// ignore
-						}
-					}
-					triggerMenu();
-				}, LONG_PRESS_MS);
-			},
-			[clearLongPress, isConfirmed, triggerMenu],
-		);
-
-		const handleTouchMove = useCallback(
-			(e: React.TouchEvent) => {
-				const start = touchStartRef.current;
-				if (!start || e.touches.length !== 1) {
-					clearLongPress();
-					return;
-				}
-				const touch = e.touches[0];
-				if (
-					Math.abs(touch.clientX - start.x) > LONG_PRESS_MOVE_LIMIT_PX ||
-					Math.abs(touch.clientY - start.y) > LONG_PRESS_MOVE_LIMIT_PX
-				) {
-					clearLongPress();
-				}
-			},
-			[clearLongPress],
-		);
-
-		const handleTouchEnd = useCallback(
-			(e: React.TouchEvent) => {
-				clearLongPress();
-				if (longPressTriggeredRef.current) {
-					// 阻止 iOS/Android 在长按松手后派发幽灵 click 误关刚弹出的菜单或误开图片预览
-					e.preventDefault();
-				}
-			},
-			[clearLongPress],
-		);
-
-		const handleContextMenu = useCallback(
-			(e: React.MouseEvent) => {
-				if (!isConfirmed) return;
-				e.preventDefault();
-				if (longPressTriggeredRef.current) {
-					longPressTriggeredRef.current = false;
-					return;
-				}
-				triggerMenu();
-			},
-			[isConfirmed, triggerMenu],
-		);
-
-		const handleOpenProfile = () => {
-			if (!message.senderId || message.senderId <= 0) return;
-			if (supportsAppPage("userProfile")) {
-				void openAppPage("userProfile", { uid: message.senderId });
-			}
-		};
-
 		const [showSlowSending, setShowSlowSending] = useState(false);
 
 		useEffect(() => {
@@ -219,24 +114,22 @@ const MessageRow = memo(
 			return () => window.clearTimeout(timer);
 		}, [message.localState]);
 
+		const handleOpenProfile = () => {
+			if (!message.senderId || message.senderId <= 0) return;
+			if (supportsAppPage("userProfile")) {
+				void openAppPage("userProfile", { uid: message.senderId });
+			}
+		};
+
 		const initial = (message.senderNickname || "向").slice(0, 1).toUpperCase();
 		const quoted = message.replyTo;
-
-		const bubbleInteractionProps = isConfirmed
-			? {
-					onTouchStart: handleTouchStart,
-					onTouchMove: handleTouchMove,
-					onTouchEnd: handleTouchEnd,
-					onTouchCancel: handleTouchEnd,
-					onContextMenu: handleContextMenu,
-				}
-			: {};
 
 		return (
 			<div
 				data-msg-id={message.messageId}
-				className={`chatroom-row touch-pan-y transition-colors duration-500 ${
-					highlighted ? "bg-primary/10" : ""
+				data-row-key={rowKey}
+				className={`chatroom-row touch-pan-y ${
+					highlighted ? "chatroom-row-highlight" : ""
 				} ${animateEnter ? "chatroom-msg-enter" : ""}`}
 			>
 				{showTimeHeader && (
@@ -263,7 +156,7 @@ const MessageRow = memo(
 							type="button"
 							onClick={handleOpenProfile}
 							aria-label={`查看 ${message.senderNickname} 主页`}
-							className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-muted text-xs font-semibold text-foreground/80 outline-none transition-transform active:scale-95"
+							className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-muted text-xs font-semibold text-foreground/80 outline-none active:scale-95"
 						>
 							{message.senderAvatar ? (
 								<img
@@ -271,6 +164,7 @@ const MessageRow = memo(
 									alt={message.senderNickname}
 									width={36}
 									height={36}
+									loading="lazy"
 									decoding="async"
 									className="h-full w-full object-cover"
 								/>
@@ -300,8 +194,9 @@ const MessageRow = memo(
 								}`}
 							>
 								<div
-									ref={bubbleRef}
-									{...bubbleInteractionProps}
+									data-bubble-msg-id={
+										isConfirmed ? message.messageId : undefined
+									}
 									className={`flex flex-col ${
 										message.mine ? "items-end" : "items-start"
 									} select-none [-webkit-touch-callout:none] sm:select-text`}
@@ -315,7 +210,7 @@ const MessageRow = memo(
 														e.stopPropagation();
 														onJumpToMessage(quoted.messageId);
 													}}
-													className={`flex max-w-[230px] items-center gap-1.5 rounded-xl border border-border/60 bg-muted/75 px-2.5 py-1.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-muted sm:max-w-[280px] ${
+													className={`flex max-w-[230px] items-center gap-1.5 rounded-xl border border-border/60 bg-muted/75 px-2.5 py-1.5 text-left text-[11.5px] text-muted-foreground hover:bg-muted sm:max-w-[280px] ${
 														message.mine ? "self-end" : "self-start"
 													}`}
 												>
@@ -325,7 +220,9 @@ const MessageRow = memo(
 															{quoted.senderNickname}：
 														</span>
 														{quoted.recalled ? (
-															<span className="italic opacity-80">原消息已撤回</span>
+															<span className="italic opacity-80">
+																原消息已撤回
+															</span>
 														) : quoted.type === "image" ? (
 															<span>[图片]</span>
 														) : (
@@ -336,15 +233,11 @@ const MessageRow = memo(
 											)}
 											<button
 												type="button"
-												onClick={() => {
-													if (longPressTriggeredRef.current) {
-														longPressTriggeredRef.current = false;
-														return;
-													}
-													onPreviewImage(message.content);
-												}}
-												className={`block overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none transition-[opacity,transform,box-shadow] duration-200 active:scale-[0.99] ${
-													message.localState === "sending" ? "opacity-80" : "opacity-100"
+												onClick={() => onPreviewImage(message.content)}
+												className={`relative block overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none active:scale-[0.99] ${
+													message.localState === "sending"
+														? "opacity-80"
+														: "opacity-100"
 												} ${
 													selected
 														? "ring-2 ring-primary/55 ring-offset-2 ring-offset-background"
@@ -356,19 +249,25 @@ const MessageRow = memo(
 													alt="聊天室图片"
 													loading="lazy"
 													decoding="async"
-													onLoad={onImageLoad}
 													className="pointer-events-none max-h-60 min-h-[96px] min-w-[96px] max-w-[230px] object-cover sm:max-w-[280px]"
 												/>
+												{message.localState === "sending" && (
+													<span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
+														<FiLoader className="h-5 w-5 animate-spin text-white" />
+													</span>
+												)}
 											</button>
 										</div>
 									) : (
 										<div
-											className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed transition-[opacity,box-shadow] duration-200 ${
+											className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed ${
 												message.mine
 													? "rounded-tr-md bg-primary text-primary-foreground"
 													: "rounded-tl-md border border-border/70 bg-card text-foreground"
 											} ${
-												message.localState === "sending" ? "opacity-80" : "opacity-100"
+												message.localState === "sending"
+													? "opacity-80"
+													: "opacity-100"
 											} ${
 												selected
 													? "ring-2 ring-primary/55 ring-offset-2 ring-offset-background"
@@ -380,13 +279,9 @@ const MessageRow = memo(
 													type="button"
 													onClick={(e) => {
 														e.stopPropagation();
-														if (longPressTriggeredRef.current) {
-															longPressTriggeredRef.current = false;
-															return;
-														}
 														onJumpToMessage(quoted.messageId);
 													}}
-													className={`mb-2 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] leading-snug transition-colors ${
+													className={`mb-2 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] leading-snug ${
 														message.mine
 															? "bg-black/15 text-primary-foreground/90 hover:bg-black/20"
 															: "bg-muted/75 text-muted-foreground hover:bg-muted"
@@ -394,7 +289,9 @@ const MessageRow = memo(
 												>
 													<span
 														className={`w-0.5 shrink-0 self-stretch rounded-full ${
-															message.mine ? "bg-primary-foreground/65" : "bg-primary/70"
+															message.mine
+																? "bg-primary-foreground/65"
+																: "bg-primary/70"
 														}`}
 													/>
 													<div className="min-w-0 flex-1">
@@ -437,18 +334,20 @@ const MessageRow = memo(
 									)}
 								</div>
 
-								{showSlowSending && message.localState === "sending" && (
-									<FiLoader
-										aria-label="发送中"
-										className="mb-1 h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground/75"
-									/>
-								)}
+								{showSlowSending &&
+									message.localState === "sending" &&
+									message.type !== "image" && (
+										<FiLoader
+											aria-label="发送中"
+											className="mb-1 h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground/75"
+										/>
+									)}
 
 								{message.localState === "failed" && (
 									<button
 										type="button"
 										onClick={() => onRetry(message)}
-										className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/15"
+										className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive hover:bg-destructive/15"
 									>
 										<FiAlertCircle className="h-3.5 w-3.5" />
 										<FiRotateCcw className="h-3 w-3" />
@@ -463,9 +362,12 @@ const MessageRow = memo(
 		);
 	},
 	(prev, next) =>
+		prev.rowKey === next.rowKey &&
 		prev.showTimeHeader === next.showTimeHeader &&
 		prev.selected === next.selected &&
 		prev.highlighted === next.highlighted &&
+		prev.animateEnter === next.animateEnter &&
+		prev.message.type === next.message.type &&
 		prev.message.messageId === next.message.messageId &&
 		prev.message.clientMsgId === next.message.clientMsgId &&
 		prev.message.status === next.message.status &&

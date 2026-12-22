@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { EMOJI_MAP } from "../src/features/share/emojis.ts";
 import {
 	formatLocalIsoDate,
 	formatPreviewUnreadBadge,
@@ -7,6 +9,11 @@ import {
 	mergeMessagesAscending,
 	normalizeServerMessage,
 } from "../src/features/chatroom/storage.ts";
+import {
+	VIRTUALIZE_THRESHOLD,
+	computeChatWindow,
+	computeMessageCenterDistanceFromBottom,
+} from "../src/features/chatroom/virtualWindow.ts";
 
 const makeMsg = (overrides = {}) => ({
 	messageId: "2000000000000000001",
@@ -26,9 +33,18 @@ const makeMsg = (overrides = {}) => ({
 
 test("optimistic message stays pinned after server messages even when its timestamp string is earlier (UTC vs UTC+8)", () => {
 	const history = [
-		makeMsg({ messageId: "2000000000000000001", createTime: "2026-12-22T16:25:00" }),
-		makeMsg({ messageId: "2000000000000000002", createTime: "2026-12-22T16:26:00" }),
-		makeMsg({ messageId: "2000000000000000003", createTime: "2026-12-22T16:27:00" }),
+		makeMsg({
+			messageId: "2000000000000000001",
+			createTime: "2026-12-22T16:25:00",
+		}),
+		makeMsg({
+			messageId: "2000000000000000002",
+			createTime: "2026-12-22T16:26:00",
+		}),
+		makeMsg({
+			messageId: "2000000000000000003",
+			createTime: "2026-12-22T16:27:00",
+		}),
 	];
 	const optimistic = makeMsg({
 		messageId: "local-uuid-1",
@@ -199,4 +215,115 @@ test("formatPreviewUnreadBadge formats exact count, 99+, first-visit fallback, a
 		),
 		"[新消息]",
 	);
+});
+
+test("computeChatWindow renders all rows without spacers below threshold", () => {
+	const list = Array.from({ length: VIRTUALIZE_THRESHOLD }, (_, i) =>
+		makeMsg({ messageId: String(2000000000000000000n + BigInt(i + 1)) }),
+	);
+	const flags = list.map((_, i) => i === 0);
+	const win = computeChatWindow({
+		messages: list,
+		timeHeaderFlags: flags,
+		heightCache: new Map(),
+		distanceToBottom: 0,
+		viewportHeight: 700,
+	});
+	assert.equal(win.startIndex, 0);
+	assert.equal(win.endIndex, VIRTUALIZE_THRESHOLD - 1);
+	assert.equal(win.topSpacerHeight, 0);
+	assert.equal(win.bottomSpacerHeight, 0);
+});
+
+test("computeChatWindow locks bottom anchor near tail and collapses offscreen rows on long history", () => {
+	const list = Array.from({ length: 240 }, (_, i) =>
+		makeMsg({ messageId: String(2000000000000000000n + BigInt(i + 1)) }),
+	);
+	const flags = list.map((_, i) => i % 20 === 0);
+	const heights = new Map(list.map((m, i) => [getMessageRenderKey(m, i), 80]));
+
+	// 底部阅读态：endIndex 强制锁定在尾条，bottomSpacerHeight === 0，上方旧消息折叠进 topSpacerHeight
+	const atBottom = computeChatWindow({
+		messages: list,
+		timeHeaderFlags: flags,
+		heightCache: heights,
+		distanceToBottom: 0,
+		viewportHeight: 700,
+	});
+	assert.equal(atBottom.endIndex, 239);
+	assert.equal(atBottom.bottomSpacerHeight, 0);
+	assert.ok(atBottom.startIndex > 180);
+	assert.equal(atBottom.topSpacerHeight, atBottom.startIndex * 80);
+
+	// 向上翻看中部历史：两端均卸载屏幕外节点，DOM 窗口恒定紧凑
+	const inMiddle = computeChatWindow({
+		messages: list,
+		timeHeaderFlags: flags,
+		heightCache: heights,
+		distanceToBottom: 8000,
+		viewportHeight: 700,
+	});
+	assert.ok(inMiddle.startIndex > 50);
+	assert.ok(inMiddle.endIndex < 190);
+	assert.ok(inMiddle.topSpacerHeight > 0);
+	assert.ok(inMiddle.bottomSpacerHeight > 0);
+	assert.equal(
+		inMiddle.topSpacerHeight +
+			(inMiddle.endIndex - inMiddle.startIndex + 1) * 80 +
+			inMiddle.bottomSpacerHeight,
+		240 * 80,
+	);
+
+	// 顶部前置少量更早历史（如 2 条）后，不得复用旧下标滞回，bottomSpacerHeight 必须精确不变
+	const prepended = [
+		makeMsg({ messageId: "1999999999999999998" }),
+		makeMsg({ messageId: "1999999999999999999" }),
+		...list,
+	];
+	const prependedFlags = [true, false, ...flags];
+	const afterPrepend = computeChatWindow({
+		messages: prepended,
+		timeHeaderFlags: prependedFlags,
+		heightCache: heights,
+		distanceToBottom: 8000,
+		viewportHeight: 700,
+		prevRange: {
+			startIndex: inMiddle.startIndex,
+			endIndex: inMiddle.endIndex,
+			len: list.length,
+		},
+	});
+	assert.equal(afterPrepend.bottomSpacerHeight, inMiddle.bottomSpacerHeight);
+	assert.equal(afterPrepend.endIndex, inMiddle.endIndex + 2);
+	assert.equal(afterPrepend.startIndex, inMiddle.startIndex + 2);
+
+	// 引用跳转至较早消息时强制覆盖 pinnedIndex 并精准计算距底偏移
+	const jumped = computeChatWindow({
+		messages: list,
+		timeHeaderFlags: flags,
+		heightCache: heights,
+		distanceToBottom: 0,
+		viewportHeight: 700,
+		pinnedIndex: 30,
+	});
+	assert.ok(jumped.startIndex <= 30 && jumped.endIndex >= 30);
+	const centerDist = computeMessageCenterDistanceFromBottom(
+		list,
+		flags,
+		heights,
+		30,
+		700,
+	);
+	assert.equal(centerDist, (239 - 30) * 80 + 40 - 350);
+});
+
+test("emoji sprite sheet asset exists as valid WebP matching EMOJI_MAP", () => {
+	const spriteUrl = new URL(
+		"../public/emojis/emoji_sprite.webp",
+		import.meta.url,
+	);
+	const buf = readFileSync(spriteUrl);
+	assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF");
+	assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP");
+	assert.equal(Object.keys(EMOJI_MAP).length, 49);
 });

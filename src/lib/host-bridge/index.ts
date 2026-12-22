@@ -1,5 +1,5 @@
 /** 宿主协议入口：业务组件不直接接触 Flutter 通道或注入字段。 */
-type Capability = "imageSave" | "imageDataSave";
+type Capability = "imageSave" | "imageDataSave" | "keyboardInset";
 export type AppPage =
 	| "userProfile"
 	| "postDetail"
@@ -32,6 +32,7 @@ declare global {
 		};
 		northwardAuth?: { accessToken?: string | null };
 		northwardTheme?: { readonly mode: "light" | "dark" };
+		northwardKeyboardInset?: number;
 		northwardWebsiteTheme?: {
 			getPreference(): WebsiteThemePreference;
 			isEmbedded(): boolean;
@@ -46,6 +47,52 @@ export function supportsHostCapability(capability: Capability): boolean {
 		window.northwardCapabilities?.[capability] === true &&
 		typeof window.flutter_inappwebview?.callHandler === "function"
 	);
+}
+
+/** 宿主是否接管了键盘高度通告（WebView 尺寸固定，避免键盘动画期间逐帧重排与 Surface 重分配）。 */
+export function supportsHostKeyboardInset(): boolean {
+	return (
+		typeof window !== "undefined" &&
+		window.northwardCapabilities?.keyboardInset === true
+	);
+}
+
+export function readHostKeyboardInset(): number {
+	if (typeof window === "undefined") return 0;
+	const value = window.northwardKeyboardInset;
+	return typeof value === "number" && Number.isFinite(value) && value > 0
+		? value
+		: 0;
+}
+
+export function subscribeHostKeyboardInset(
+	listener: (insetPx: number) => void,
+): () => void {
+	if (typeof window === "undefined") return () => {};
+	const onChange = (event: Event) => {
+		const detail = (event as CustomEvent<{ inset?: unknown }>).detail;
+		const raw =
+			typeof detail?.inset === "number"
+				? detail.inset
+				: readHostKeyboardInset();
+		listener(Number.isFinite(raw) && raw > 0 ? raw : 0);
+	};
+	window.addEventListener("northwardKeyboardInset", onChange);
+	return () => window.removeEventListener("northwardKeyboardInset", onChange);
+}
+
+/** 显式向宿主握手确认网页已接管 keyboardInset 避让，防止新 App 加载旧版/缓存网页时误关 resizeToAvoidBottomInset 导致输入框被键盘遮挡。 */
+export function notifyHostKeyboardInsetAdopted(adopted: boolean): void {
+	if (!supportsHostKeyboardInset()) return;
+	const callHandler = window.flutter_inappwebview?.callHandler;
+	if (typeof callHandler !== "function") return;
+	try {
+		void Promise.resolve(callHandler("adoptHostKeyboardInset", adopted)).catch(
+			() => {},
+		);
+	} catch {
+		// 旧宿主未注册握手处理器时静默忽略
+	}
 }
 
 export function supportsAppPage(page: AppPage): boolean {
@@ -266,11 +313,11 @@ export function isEmbeddedEnvironment(): boolean {
 	const mode = window.northwardTheme?.mode;
 	return Boolean(
 		mode === "light" ||
-			mode === "dark" ||
-			window.northwardCapabilities ||
-			window.flutter_inappwebview ||
-			(typeof document !== "undefined" &&
-				document.documentElement.hasAttribute("data-embedded")),
+		mode === "dark" ||
+		window.northwardCapabilities ||
+		window.flutter_inappwebview ||
+		(typeof document !== "undefined" &&
+			document.documentElement.hasAttribute("data-embedded")),
 	);
 }
 
