@@ -20,10 +20,12 @@ import {
 	FiRotateCcw,
 	FiX,
 } from "react-icons/fi";
+import { ChatRoomMessagesSkeleton } from "../../components/ui/PageSkeletons";
 import ThemeButton from "../../components/ui/ThemeButton";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Separator } from "../../components/ui/separator";
+import { Skeleton } from "../../components/ui/skeleton";
 import {
 	isEmbeddedEnvironment,
 	notifyHostKeyboardInsetAdopted,
@@ -176,13 +178,20 @@ const ChatRoomHeader = memo(
 						</div>
 						<div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground embedded:mt-0 embedded:text-xs">
 							<span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
-							<span className="tabular-nums">
-								当前在线{" "}
-								{connectionState === "connected"
-									? Math.max(1, onlineCount)
-									: Math.max(0, onlineCount)}{" "}
-								人
-							</span>
+							{connectionState === "idle" && onlineCount === 0 ? (
+								<Skeleton
+									className="h-3.5 w-20 rounded-md bg-muted/70"
+									aria-label="正在获取在线人数"
+								/>
+							) : (
+								<span className="tabular-nums">
+									当前在线{" "}
+									{connectionState === "connected"
+										? Math.max(1, onlineCount)
+										: Math.max(0, onlineCount)}{" "}
+									人
+								</span>
+							)}
 							{muted && (
 								<Badge
 									variant="secondary"
@@ -265,12 +274,7 @@ const MessageListContent = memo(function MessageListContent({
 	onRetry,
 }: MessageListContentProps) {
 	if (loadingInitial) {
-		return (
-			<div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-				<FiLoader className="h-5 w-5 animate-spin" />
-				<span>正在进入公共聊天室…</span>
-			</div>
-		);
+		return <ChatRoomMessagesSkeleton />;
 	}
 
 	if (error && messages.length === 0) {

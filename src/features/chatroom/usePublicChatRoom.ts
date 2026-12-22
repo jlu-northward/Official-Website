@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { fetchCurrentUserProfile } from "../web-api";
 import { watchWebSession } from "../web-auth";
 import {
@@ -135,24 +141,18 @@ export interface UsePublicChatRoomResult {
 	reload: () => Promise<void>;
 }
 
+const useIsomorphicLayoutEffect =
+	typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
 export function usePublicChatRoom(): UsePublicChatRoomResult {
-	const initialStored = useRef(readStoredChatRoomPreview());
-	const [conversationId, setConversationId] = useState<number | null>(
-		initialStored.current?.conversationId ?? null,
-	);
+	const [conversationId, setConversationId] = useState<number | null>(null);
 	const [currentUid, setCurrentUid] = useState<number | null>(null);
-	const [messages, setMessages] = useState<PublicChatRoomMessage[]>(
-		() => initialStored.current?.messages ?? [],
-	);
+	const [messages, setMessages] = useState<PublicChatRoomMessage[]>([]);
 	const [onlineCount, setOnlineCount] = useState<number>(0);
-	const [muted, setMuted] = useState<boolean>(
-		initialStored.current?.muted ?? false,
-	);
+	const [muted, setMuted] = useState<boolean>(false);
 	const [connectionState, setConnectionState] =
 		useState<ConnectionState>("idle");
-	const [loadingInitial, setLoadingInitial] = useState<boolean>(
-		!initialStored.current?.messages.length,
-	);
+	const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
 	const [loadingMore, setLoadingMore] = useState<boolean>(false);
 	const [hasMore, setHasMore] = useState<boolean>(true);
 	const [resetNotice, setResetNotice] = useState<boolean>(false);
@@ -164,12 +164,28 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	const currentUserProfileRef = useRef<{
 		nickname: string;
 		avatar: string | null;
-	}>(extractCachedSelfProfile(initialStored.current?.messages));
+	}>({ nickname: "我", avatar: null });
 	const conversationIdRef = useRef<number | null>(conversationId);
 	const messagesRef = useRef<PublicChatRoomMessage[]>(messages);
 	const mutedRef = useRef<boolean>(muted);
 	const mountedRef = useRef<boolean>(true);
 	const loadingMoreRef = useRef<boolean>(false);
+
+	// 水合完成后在首帧绘制前同步回填本地缓存消息，保证构建期静态骨架与水合 DOM 100% 一致
+	useIsomorphicLayoutEffect(() => {
+		const stored = readStoredChatRoomPreview();
+		if (!stored) return;
+		conversationIdRef.current = stored.conversationId;
+		mutedRef.current = stored.muted;
+		setConversationId(stored.conversationId);
+		setMuted(stored.muted);
+		if (stored.messages.length > 0) {
+			messagesRef.current = stored.messages;
+			currentUserProfileRef.current = extractCachedSelfProfile(stored.messages);
+			setMessages(stored.messages);
+			setLoadingInitial(false);
+		}
+	}, []);
 	const hasMoreRef = useRef<boolean>(hasMore);
 	hasMoreRef.current = hasMore;
 

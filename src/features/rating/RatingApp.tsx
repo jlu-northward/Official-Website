@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FiArrowLeft } from "react-icons/fi";
 import FailurePage from "../../components/ui/FailurePage";
 import PageErrorBoundary from "../../components/ui/PageErrorBoundary";
+import { RatingOverviewSkeleton } from "../../components/ui/PageSkeletons";
 import ThemeButton from "../../components/ui/ThemeButton";
 import { readHostAccessToken } from "../../lib/host-bridge";
 import EdgeSwipeBack from "../EdgeSwipeBack";
@@ -52,24 +53,24 @@ function RatingAppContent() {
 	const scrollPositions = useRef(new Map<number, number>());
 	const currentDepthRef = useRef(0);
 	const pendingScrollRef = useRef<number | null>(null);
-	const initialCache = useRef<
-		CacheEntry<RatingBootstrapCache> | null | undefined
-	>(undefined);
-	if (initialCache.current === undefined) {
-		initialCache.current = readBootstrapCacheEntry();
-	}
-	const [ready, setReady] = useState(() => Boolean(initialCache.current));
+	const [ready, setReady] = useState(false);
 	const readyRef = useRef(ready);
 	readyRef.current = ready;
 	const [error, setError] = useState("");
 	const [sessionChanged, setSessionChanged] = useState(false);
 	const [retry, setRetry] = useState(0);
-	const [ranks, setRanks] = useState<Rank[]>(
-		() => initialCache.current?.data.ranks ?? [],
-	);
-	const [campuses, setCampuses] = useState<string[]>(
-		() => initialCache.current?.data.campuses ?? [],
-	);
+	const [ranks, setRanks] = useState<Rank[]>([]);
+	const [campuses, setCampuses] = useState<string[]>([]);
+
+	// 水合完成后在首帧绘制前同步回填本地缓存，确保构建期静态骨架与水合 DOM 100% 一致无闪烁
+	useIsomorphicLayoutEffect(() => {
+		const cached = readBootstrapCacheEntry();
+		if (!cached) return;
+		readyRef.current = true;
+		setRanks(cached.data.ranks);
+		setCampuses(cached.data.campuses);
+		setReady(true);
+	}, []);
 
 	useEffect(() => {
 		const previousRestoration = window.history.scrollRestoration;
@@ -233,7 +234,8 @@ function RatingAppContent() {
 	const [path, query = ""] = route.split("?");
 	const parts = path.split("/").filter(Boolean);
 	const id = Number(parts[1]);
-	const isOverview = ready && !sessionChanged && !parts.length;
+	const isInitialLoading = !ready && !error && !sessionChanged;
+	const isOverview = (ready || isInitialLoading) && !sessionChanged && !parts.length;
 	const showBackToTop =
 		ready &&
 		!sessionChanged &&
@@ -250,6 +252,7 @@ function RatingAppContent() {
 				/>
 			</div>
 		);
+	else if (isInitialLoading) view = <RatingOverviewSkeleton />;
 	else if (!ready)
 		view = (
 			<FailurePage

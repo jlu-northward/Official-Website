@@ -129,3 +129,27 @@ test("React 未启动时 10 秒显示超时，挂载成功移除兜底时清理�
 	element.disconnectedCallback();
 	assert.equal(cleared, 42);
 });
+
+test("评分榜、社团、聊天室正式组件可直接 SSR 输出带骨架屏的静态 HTML", async () => {
+	const [{ default: RatingApp }, { default: ClubsApp }, { default: ChatRoomApp }] =
+		await Promise.all([
+			server.ssrLoadModule("/src/features/rating/RatingApp.tsx"),
+			server.ssrLoadModule("/src/features/clubs/ClubsApp.tsx"),
+			server.ssrLoadModule("/src/features/chatroom/PublicChatRoomApp.tsx"),
+		]);
+
+	const ratingHtml = renderToStaticMarkup(createElement(RatingApp));
+	assert.match(ratingHtml, /向北评分榜/);
+	assert.match(ratingHtml, /真实体验，从夯到拉锐评/);
+	assert.match(ratingHtml, /animate-pulse/);
+
+	const clubsHtml = renderToStaticMarkup(createElement(ClubsApp));
+	assert.match(clubsHtml, /社团大厅/);
+	assert.match(clubsHtml, /来这里，发现志趣相投的同学/);
+	assert.match(clubsHtml, /aspect-\[4\/3\]/);
+
+	const chatHtml = renderToStaticMarkup(createElement(ChatRoomApp));
+	assert.match(chatHtml, /chatroom-root/);
+	assert.match(chatHtml, /chatroom-composer/);
+	assert.match(chatHtml, /animate-pulse/);
+});

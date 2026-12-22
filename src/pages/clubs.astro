@@ -1,5 +1,4 @@
 ---
-import PageLoading from "../components/ui/PageLoading.astro";
 import ClubsApp from "../features/clubs/ClubsApp";
 import "../features/community/community.css";
 import ReactPageLayout from "../layouts/ReactPageLayout.astro";
@@ -11,6 +10,6 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	clientPalette
 	pageClass="page-clubs"
 	openInBrowser={false}
-	><ClubsApp client:only="react"><PageLoading slot="fallback" /></ClubsApp
-	></ReactPageLayout
 >
+	<ClubsApp client:load />
+</ReactPageLayout>
