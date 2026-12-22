@@ -45,6 +45,18 @@ interface ChatComposerProps {
 
 const MAX_TEXT_LENGTH = 500;
 
+/** 仅 iOS/iPadOS WKWebView 需要未获焦轻点时在 touchend 内走 focus({ preventScroll: true })，
+ *  以阻止 WebKit 原生 scrollToRevealSelection 把整页与顶部横幅顶出视口；
+ *  Android WebView 必须完全放行原生触摸链路，避免首次点击不弹软键盘。 */
+function isIosTouchDevice(): boolean {
+	if (typeof navigator === "undefined") return false;
+	const ua = navigator.userAgent || "";
+	return (
+		/iPhone|iPad|iPod/i.test(ua) ||
+		(/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+	);
+}
+
 function toQuotedSnapshot(
 	target: PublicChatRoomMessage | null,
 ): PublicChatRoomQuotedMessage | null {
@@ -85,6 +97,7 @@ const ChatComposer = memo(
 		const sendBtnRef = useRef<HTMLButtonElement | null>(null);
 		const focusResetTimerRef = useRef<number | null>(null);
 		const emojiCloseTimerRef = useRef<number | null>(null);
+		const textareaTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 		const caretPosRef = useRef<number | null>(null);
 		const lastSendAtRef = useRef<number>(0);
 		const sendTouchActiveRef = useRef<boolean>(false);
@@ -333,9 +346,10 @@ const ChatComposer = memo(
 				if (blocked) return;
 				const target = event.target as HTMLElement | null;
 				if (target?.closest("button, textarea")) return;
-				textareaRef.current?.focus();
+				onBeforeFocus?.();
+				textareaRef.current?.focus({ preventScroll: true });
 			},
-			[blocked],
+			[blocked, onBeforeFocus],
 		);
 
 		return (
@@ -445,6 +459,57 @@ const ChatComposer = memo(
 											? `回复 ${replyTarget.senderNickname}…`
 											: "聊点什么…"
 									}
+									onTouchStart={(e) => {
+										if (!isIosTouchDevice()) return;
+										const el = textareaRef.current;
+										if (blocked || !el || document.activeElement === el) {
+											textareaTouchStartRef.current = null;
+											return;
+										}
+										const touch = e.touches[0];
+										textareaTouchStartRef.current = touch
+											? { x: touch.clientX, y: touch.clientY }
+											: null;
+									}}
+									onTouchEnd={(e) => {
+										if (!isIosTouchDevice()) return;
+										const start = textareaTouchStartRef.current;
+										textareaTouchStartRef.current = null;
+										const el = textareaRef.current;
+										if (
+											!start ||
+											blocked ||
+											!el ||
+											document.activeElement === el
+										) {
+											return;
+										}
+										const touch = e.changedTouches[0];
+										if (!touch) return;
+										if (
+											Math.abs(touch.clientX - start.x) > 8 ||
+											Math.abs(touch.clientY - start.y) > 8
+										) {
+											return;
+										}
+										// iOS 15.5+ 下 preventScroll 仅对程序化 focus 生效，原生点击会触发 scrollToReveal
+										// 把顶部在线人数横幅顶出屏幕并引起剧烈晃动；未获焦轻点时在同手势内改走
+										// focus({ preventScroll: true })，已获焦则完全放行原生选字与光标。
+										e.preventDefault();
+										onBeforeFocus?.();
+										el.focus({ preventScroll: true });
+										const targetCaret = caretPosRef.current ?? el.value.length;
+										const clamped = Math.max(
+											0,
+											Math.min(targetCaret, el.value.length),
+										);
+										if (el.value.length > 0) {
+											el.setSelectionRange(clamped, clamped);
+										}
+									}}
+									onTouchCancel={() => {
+										textareaTouchStartRef.current = null;
+									}}
 									onBlur={(e) => {
 										caretPosRef.current =
 											e.target.selectionStart ?? e.target.value.length;
