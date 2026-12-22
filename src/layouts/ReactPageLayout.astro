@@ -11,6 +11,9 @@ interface Props {
 	keywords?: string[];
 	clientPalette?: boolean;
 	pageClass: string;
+	/** 控制 App 内嵌 WebView 原生顶栏按钮显隐（声明后通过 <meta name="northward-toolbar"> 由宿主被动读取）。 */
+	openInBrowser?: boolean;
+	refresh?: boolean;
 }
 
 const {
@@ -19,7 +22,18 @@ const {
 	keywords,
 	clientPalette = false,
 	pageClass,
+	openInBrowser,
+	refresh,
 } = Astro.props;
+const toolbarDirectives: string[] = [];
+if (typeof openInBrowser === "boolean") {
+	toolbarDirectives.push(`openInBrowser=${openInBrowser ? "true" : "false"}`);
+}
+if (typeof refresh === "boolean") {
+	toolbarDirectives.push(`refresh=${refresh ? "true" : "false"}`);
+}
+const toolbarMeta =
+	toolbarDirectives.length > 0 ? toolbarDirectives.join(", ") : null;
 const canonical = new URL(
 	Astro.url.pathname,
 	Astro.site ?? "https://northward.zone",
@@ -34,6 +48,7 @@ const canonical = new URL(
 			name="viewport"
 			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
 		/>
+		{toolbarMeta && <meta name="northward-toolbar" content={toolbarMeta} />}
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonical} />

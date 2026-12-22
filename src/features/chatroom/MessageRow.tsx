@@ -6,6 +6,7 @@ import { isServerMessageId } from "./storage";
 import type { PublicChatRoomMessage } from "./types";
 
 const TWO_MINUTES_MS = 2 * 60 * 1000;
+const DEFAULT_AVATAR_URL = "/avatars/default.png";
 
 export interface BubbleAnchorRect {
 	top: number;
@@ -121,7 +122,7 @@ const MessageRow = memo(
 			}
 		};
 
-		const initial = (message.senderNickname || "向").slice(0, 1).toUpperCase();
+		const avatarSrc = message.senderAvatar?.trim() || DEFAULT_AVATAR_URL;
 		const quoted = message.replyTo;
 
 		return (
@@ -156,21 +157,23 @@ const MessageRow = memo(
 							type="button"
 							onClick={handleOpenProfile}
 							aria-label={`查看 ${message.senderNickname} 主页`}
-							className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-muted text-xs font-semibold text-foreground/80 outline-none active:scale-95"
+							className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-muted outline-none active:scale-95"
 						>
-							{message.senderAvatar ? (
-								<img
-									src={message.senderAvatar}
-									alt={message.senderNickname}
-									width={36}
-									height={36}
-									loading="lazy"
-									decoding="async"
-									className="h-full w-full object-cover"
-								/>
-							) : (
-								<span>{initial}</span>
-							)}
+							<img
+								src={avatarSrc}
+								alt={message.senderNickname}
+								width={36}
+								height={36}
+								loading="lazy"
+								decoding="async"
+								onError={(e) => {
+									const img = e.currentTarget;
+									if (img.getAttribute("src") !== DEFAULT_AVATAR_URL) {
+										img.src = DEFAULT_AVATAR_URL;
+									}
+								}}
+								className="h-full w-full object-cover"
+							/>
 						</button>
 
 						<div

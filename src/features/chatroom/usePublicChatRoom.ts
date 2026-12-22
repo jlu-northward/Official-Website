@@ -117,6 +117,9 @@ export interface UsePublicChatRoomResult {
 	clearUnreadBelow: () => void;
 	dismissResetNotice: () => void;
 	loadOlderMessages: () => Promise<void>;
+	loadUntilMessage: (
+		targetId: string,
+	) => Promise<"found" | "not_found" | "busy">;
 	sendMessage: (
 		type: ChatRoomMessageType,
 		content: string,
@@ -167,6 +170,8 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	const mutedRef = useRef<boolean>(muted);
 	const mountedRef = useRef<boolean>(true);
 	const loadingMoreRef = useRef<boolean>(false);
+	const hasMoreRef = useRef<boolean>(hasMore);
+	hasMoreRef.current = hasMore;
 
 	// 追踪本地图片预览 Blob URL，消息确认后延迟安全释放，彻底杜绝裂图与内存泄漏
 	const blobUrlsRef = useRef<Set<string>>(new Set());
@@ -752,7 +757,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	]);
 
 	const loadOlderMessages = useCallback(async () => {
-		if (loadingMoreRef.current || !hasMore) return;
+		if (loadingMoreRef.current || !hasMoreRef.current) return;
 		const oldest = messagesRef.current.find((m) =>
 			isServerMessageId(m.messageId),
 		);
@@ -765,6 +770,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				limit: 30,
 			});
 			if (!mountedRef.current) return;
+			hasMoreRef.current = resp.hasMore;
 			setHasMore(resp.hasMore);
 			if (resp.records.length > 0) {
 				const records = resp.records.map(normalizeServerMessage);
@@ -784,7 +790,85 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				setLoadingMore(false);
 			}
 		}
-	}, [hasMore]);
+	}, []);
+
+	/** 点击较早引用消息时自动按需向前拉取历史分页（最多 6 页 / 300 条），定位到目标消息即停 */
+	const loadUntilMessage = useCallback(
+		async (targetId: string): Promise<"found" | "not_found" | "busy"> => {
+			if (!targetId) return "not_found";
+			if (messagesRef.current.some((m) => m.messageId === targetId)) {
+				return "found";
+			}
+			if (!isServerMessageId(targetId) || !hasMoreRef.current) {
+				return "not_found";
+			}
+			if (loadingMoreRef.current) {
+				return "busy";
+			}
+
+			let targetNumeric: bigint | null = null;
+			try {
+				targetNumeric = BigInt(targetId);
+			} catch {
+				targetNumeric = null;
+			}
+
+			const MAX_PAGES = 6;
+			loadingMoreRef.current = true;
+			setLoadingMore(true);
+			try {
+				for (let page = 0; page < MAX_PAGES; page++) {
+					if (!mountedRef.current || !hasMoreRef.current) break;
+					const oldest = messagesRef.current.find((m) =>
+						isServerMessageId(m.messageId),
+					);
+					if (!oldest) break;
+
+					if (targetNumeric !== null) {
+						try {
+							if (BigInt(oldest.messageId) <= targetNumeric) {
+								break;
+							}
+						} catch {
+							// ignore
+						}
+					}
+
+					const resp = await fetchPublicChatRoomMessages({
+						beforeId: oldest.messageId,
+						limit: 50,
+					});
+					if (!mountedRef.current) return "not_found";
+
+					hasMoreRef.current = resp.hasMore;
+					setHasMore(resp.hasMore);
+
+					if (resp.records.length === 0) break;
+					const records = resp.records.map(normalizeServerMessage);
+					const nextMerged = mergeMessagesAscending(
+						messagesRef.current,
+						records,
+					);
+					messagesRef.current = nextMerged;
+					setMessages(nextMerged);
+
+					if (nextMerged.some((m) => m.messageId === targetId)) {
+						return "found";
+					}
+					if (!resp.hasMore) break;
+				}
+				return messagesRef.current.some((m) => m.messageId === targetId)
+					? "found"
+					: "not_found";
+			} finally {
+				loadingMoreRef.current = false;
+				if (mountedRef.current) {
+					setLoadingMore(false);
+				}
+			}
+		},
+		[],
+	);
 
 	const commitOptimisticMessage = useCallback(
 		(optimistic: PublicChatRoomMessage) => {
@@ -1082,6 +1166,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 		clearUnreadBelow,
 		dismissResetNotice,
 		loadOlderMessages,
+		loadUntilMessage,
 		sendMessage,
 		sendImageMessage,
 		retryMessage,

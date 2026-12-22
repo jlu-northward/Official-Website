@@ -10,6 +10,7 @@ import {
 } from "react";
 import { FiArrowUp, FiImage, FiLock, FiSmile, FiX } from "react-icons/fi";
 import EmojiText from "../../components/ui/EmojiText";
+import { Button } from "../../components/ui/button";
 import { EMOJI_MAP } from "../share/emojis";
 import ChatEmojiPanel from "./ChatEmojiPanel";
 import type {
@@ -21,6 +22,9 @@ export interface ChatComposerHandle {
 	dismissInput: () => void;
 	focusInput: () => void;
 	setKeyboardOpen: (open: boolean) => void;
+	setHostInsetMode: (enabled: boolean) => void;
+	setKeyboardShrink: (shrinkPx: number) => void;
+	getClosedPadBottom: () => number;
 }
 
 interface ChatComposerProps {
@@ -97,6 +101,8 @@ const ChatComposer = memo(
 		const sendBtnRef = useRef<HTMLButtonElement | null>(null);
 		const focusResetTimerRef = useRef<number | null>(null);
 		const emojiCloseTimerRef = useRef<number | null>(null);
+		const emojiOpenCleanupRef = useRef<(() => void) | null>(null);
+		const closedPadBRef = useRef<number>(10);
 		const textareaTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 		const caretPosRef = useRef<number | null>(null);
 		const lastSendAtRef = useRef<number>(0);
@@ -110,10 +116,18 @@ const ChatComposer = memo(
 		const hasText = text.length > 0;
 		const canSendText = !blocked && text.trim().length > 0;
 
+		const cancelPendingEmojiOpen = useCallback(() => {
+			if (emojiOpenCleanupRef.current) {
+				emojiOpenCleanupRef.current();
+				emojiOpenCleanupRef.current = null;
+			}
+		}, []);
+
 		useImperativeHandle(
 			ref,
 			() => ({
 				dismissInput() {
+					cancelPendingEmojiOpen();
 					if (
 						textareaRef.current &&
 						document.activeElement === textareaRef.current
@@ -126,6 +140,7 @@ const ChatComposer = memo(
 				},
 				focusInput() {
 					if (blocked) return;
+					cancelPendingEmojiOpen();
 					onBeforeFocus?.();
 					if (emojiOpenRef.current) {
 						setEmojiOpen(false);
@@ -140,15 +155,81 @@ const ChatComposer = memo(
 						el.dataset.kbOpen = nextVal;
 					}
 				},
+				setHostInsetMode(enabled: boolean) {
+					const el = containerRef.current;
+					if (!el) return;
+					if (enabled) {
+						el.dataset.hostInset = "true";
+						delete el.dataset.kbOpen;
+						el.style.paddingBottom = "";
+					} else {
+						delete el.dataset.hostInset;
+					}
+				},
+				setKeyboardShrink(shrinkPx: number) {
+					const el = containerRef.current;
+					if (!el || el.dataset.hostInset === "true") return;
+					if (shrinkPx <= 0) {
+						if (el.style.paddingBottom) {
+							el.style.paddingBottom = "";
+						}
+						delete el.dataset.kbOpen;
+						const measured = Number.parseFloat(
+							window.getComputedStyle(el).paddingBottom,
+						);
+						if (Number.isFinite(measured) && measured >= 10) {
+							closedPadBRef.current = measured;
+						}
+						return;
+					}
+					// 旧版 App（resizeToAvoidBottomInset: true）下随 WebView 真实缩放连续消化底部安全区，
+					// 消除键盘落底最后 1 帧 +26px 上弹。
+					if (closedPadBRef.current <= 10 && !el.style.paddingBottom) {
+						const measured = Number.parseFloat(
+							window.getComputedStyle(el).paddingBottom,
+						);
+						if (Number.isFinite(measured) && measured >= 10) {
+							closedPadBRef.current = measured;
+						}
+					}
+					const nextPad = Math.max(
+						8,
+						Math.round(closedPadBRef.current - shrinkPx),
+					);
+					const nextCss = `${nextPad}px`;
+					if (el.style.paddingBottom !== nextCss) {
+						el.style.paddingBottom = nextCss;
+					}
+				},
+				getClosedPadBottom() {
+					const el = containerRef.current;
+					if (
+						el &&
+						el.dataset.hostInset !== "true" &&
+						!el.style.paddingBottom &&
+						el.dataset.kbOpen !== "true"
+					) {
+						const measured = Number.parseFloat(
+							window.getComputedStyle(el).paddingBottom,
+						);
+						if (Number.isFinite(measured) && measured >= 10) {
+							closedPadBRef.current = measured;
+						}
+					}
+					return closedPadBRef.current;
+				},
 			}),
-			[blocked, onBeforeFocus],
+			[blocked, cancelPendingEmojiOpen, onBeforeFocus],
 		);
 
 		useEffect(() => {
-			if (blocked && emojiOpen) {
-				setEmojiOpen(false);
+			if (blocked) {
+				cancelPendingEmojiOpen();
+				if (emojiOpen) {
+					setEmojiOpen(false);
+				}
 			}
-		}, [blocked, emojiOpen]);
+		}, [blocked, cancelPendingEmojiOpen, emojiOpen]);
 
 		useLayoutEffect(() => {
 			const effectiveHeight =
@@ -160,6 +241,7 @@ const ChatComposer = memo(
 
 		useEffect(() => {
 			return () => {
+				cancelPendingEmojiOpen();
 				if (focusResetTimerRef.current !== null) {
 					window.clearTimeout(focusResetTimerRef.current);
 				}
@@ -167,7 +249,7 @@ const ChatComposer = memo(
 					window.clearTimeout(emojiCloseTimerRef.current);
 				}
 			};
-		}, []);
+		}, [cancelPendingEmojiOpen]);
 
 		const insertEmoji = useCallback(
 			(code: string) => {
@@ -325,13 +407,45 @@ const ChatComposer = memo(
 				window.clearTimeout(emojiCloseTimerRef.current);
 				emojiCloseTimerRef.current = null;
 			}
+			// 若上次正在等待旧版键盘回落后再展开表情，再次点击视为取消展开
+			if (emojiOpenCleanupRef.current) {
+				cancelPendingEmojiOpen();
+				return;
+			}
 			const next = !emojiOpenRef.current;
 			if (next) {
-				if (textareaRef.current) {
-					caretPosRef.current =
-						textareaRef.current.selectionStart ??
-						textareaRef.current.value.length;
-					textareaRef.current.blur();
+				const el = textareaRef.current;
+				const wasFocused = Boolean(el && document.activeElement === el);
+				if (el) {
+					caretPosRef.current = el.selectionStart ?? el.value.length;
+					el.blur();
+				}
+				// 旧版 App / 外部浏览器在键盘展开态时窗口已被压扁，先等键盘回落再展开表情面板，
+				// 避免在半屏窗口内硬塞面板导致“先顶飞再摔落”的剧烈晃动；
+				// 新版 App 支持无缝互换（supportsSeamlessPanelSwap），直接 0ms 同步切换。
+				if (wasFocused && !supportsSeamlessPanelSwap) {
+					const startHeight = window.innerHeight;
+					let done = false;
+					const finish = () => {
+						if (done) return;
+						done = true;
+						cleanup();
+						emojiOpenCleanupRef.current = null;
+						setEmojiOpen(true);
+					};
+					const onResize = () => {
+						if (window.innerHeight >= startHeight + 140) {
+							finish();
+						}
+					};
+					const timer = window.setTimeout(finish, 180);
+					const cleanup = () => {
+						window.clearTimeout(timer);
+						window.removeEventListener("resize", onResize);
+					};
+					emojiOpenCleanupRef.current = cleanup;
+					window.addEventListener("resize", onResize, { passive: true });
+					return;
 				}
 				setEmojiOpen(true);
 			} else {
@@ -339,7 +453,13 @@ const ChatComposer = memo(
 				textareaRef.current?.focus({ preventScroll: true });
 				closeEmojiSmoothlyForKeyboard();
 			}
-		}, [blocked, closeEmojiSmoothlyForKeyboard, onBeforeFocus]);
+		}, [
+			blocked,
+			cancelPendingEmojiOpen,
+			closeEmojiSmoothlyForKeyboard,
+			onBeforeFocus,
+			supportsSeamlessPanelSwap,
+		]);
 
 		const handleCapsuleClick = useCallback(
 			(event: React.MouseEvent<HTMLDivElement>) => {
@@ -397,14 +517,16 @@ const ChatComposer = memo(
 										className="h-6 w-6 shrink-0 rounded object-cover"
 									/>
 								)}
-								<button
+								<Button
 									type="button"
+									variant="ghost"
+									size="icon"
 									onClick={onClearReply}
 									aria-label="取消引用"
-									className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+									className="h-6 w-6 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground [&_svg]:size-3.5"
 								>
-									<FiX className="h-3.5 w-3.5" />
-								</button>
+									<FiX />
+								</Button>
 							</div>
 						)}
 
@@ -413,35 +535,35 @@ const ChatComposer = memo(
 							onClick={handleCapsuleClick}
 							className="flex items-end gap-1.5 rounded-[24px] border border-border/75 bg-muted/70 p-1.5 pl-2 transition-colors focus-within:border-primary/60 dark:bg-card"
 						>
-							<button
+							<Button
 								type="button"
+								variant="ghost"
+								size="icon"
 								disabled={blocked}
 								onMouseDown={(e) => e.preventDefault()}
 								onClick={toggleEmojiPanel}
 								aria-label={emojiOpen ? "收起表情面板" : "打开表情面板"}
 								aria-expanded={emojiOpen}
-								className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors active:scale-95 disabled:opacity-40 ${
+								className={`h-9 w-9 shrink-0 rounded-full transition-colors active:scale-95 disabled:opacity-40 [&_svg]:size-[18px] ${
 									emojiOpen
-										? "bg-primary/12 text-primary"
+										? "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary"
 										: "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
 								}`}
 							>
-								{emojiOpen ? (
-									<FiX className="h-[18px] w-[18px]" />
-								) : (
-									<FiSmile className="h-[19px] w-[19px]" />
-								)}
-							</button>
+								{emojiOpen ? <FiX /> : <FiSmile />}
+							</Button>
 
-							<button
+							<Button
 								type="button"
+								variant="ghost"
+								size="icon"
 								disabled={blocked}
 								onClick={() => fileInputRef.current?.click()}
 								aria-label="发送图片"
-								className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground active:scale-95 disabled:opacity-40"
+								className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted/80 hover:text-foreground active:scale-95 disabled:opacity-40 [&_svg]:size-[18px]"
 							>
-								<FiImage className="h-[18px] w-[18px]" />
-							</button>
+								<FiImage />
+							</Button>
 
 							{/* CSS Grid 零回流自动撑高输入框：完全放行原生点击与 IME 唤起链路 */}
 							<div
@@ -515,6 +637,7 @@ const ChatComposer = memo(
 											e.target.selectionStart ?? e.target.value.length;
 									}}
 									onFocus={() => {
+										cancelPendingEmojiOpen();
 										onBeforeFocus?.();
 										closeEmojiSmoothlyForKeyboard();
 										const resetViewportScroll = () => {
