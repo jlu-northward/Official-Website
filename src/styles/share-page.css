@@ -23,6 +23,9 @@
 		--brand-start: 222 36% 17%;
 		--brand-end: 220 52% 31%;
 		--brand-foreground: 0 0% 100%;
+		--pin-bg: 0 84% 96%;
+		--pin-fg: 0 72% 55%;
+		--pill-active: 0 0% 100%;
 		color-scheme: light;
 		background-color: hsl(var(--background));
 		color: hsl(var(--foreground));
@@ -46,6 +49,9 @@
 			--brand-start: 214 60% 93%;
 			--brand-end: 215 75% 83%;
 			--brand-foreground: 222 40% 12%;
+			--pin-bg: 0 55% 18%;
+			--pin-fg: 0 85% 72%;
+			--pill-active: 220 12% 19%;
 			color-scheme: dark;
 		}
 	}
@@ -224,5 +230,15 @@
 	.share-poll-fill::-moz-progress-bar {
 		background: hsl(var(--muted-foreground) / 0.16);
 		border-radius: 5px;
+	}
+
+	.share-pin-badge {
+		background-color: hsl(var(--pin-bg));
+		color: hsl(var(--pin-fg));
+	}
+
+	.share-sort-active {
+		background-color: hsl(var(--pill-active));
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 	}
 }

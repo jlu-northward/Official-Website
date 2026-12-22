@@ -323,6 +323,7 @@ const contentHtml = page ? renderMarkdown(page.content) : "";
 						<div class="h-2 bg-muted/70" />
 
 						<ShareComments
+							postId={postIdNum}
 							floors={page.floors || []}
 							totalFloors={page.totalFloors}
 							commentCount={page.commentCount}
