@@ -7,6 +7,7 @@ import {
 	recallPublicChatRoomMessage,
 	resolveChatWsUrl,
 	sendPublicChatRoomMessage,
+	uploadChatRoomImage,
 } from "./api";
 import {
 	formatLocalIsoDate,
@@ -31,14 +32,14 @@ const BACKGROUND_DISCONNECT_DELAY_MS = 30_000;
 const PREVIEW_SAVE_DEBOUNCE_MS = 1800;
 
 function isBusinessRejectError(message: string): boolean {
-	return /429|频繁|禁言|不能超过|不能为空|不支持|无效|登录|封禁|权限/.test(message);
+	return /429|频繁|禁言|不能超过|不能为空|不支持|无效|登录|封禁|权限/.test(
+		message,
+	);
 }
 
 function normalizeSendError(err: unknown): Error & { restoreDraft?: boolean } {
 	const rawMessage =
-		err instanceof Error && err.message
-			? err.message
-			: "发送失败，请稍后重试";
+		err instanceof Error && err.message ? err.message : "发送失败，请稍后重试";
 	const rateLimited = /429|频繁/.test(rawMessage);
 	const formatted = new Error(
 		rateLimited ? "发言太快啦，稍微歇一下再发" : rawMessage,
@@ -54,7 +55,8 @@ function markRecalledInList(
 	let touched = false;
 	const next = list.map((m) => {
 		const isSelf = m.messageId === recalledId;
-		const quotesTarget = m.replyTo?.messageId === recalledId && !m.replyTo.recalled;
+		const quotesTarget =
+			m.replyTo?.messageId === recalledId && !m.replyTo.recalled;
 		if (!isSelf && !quotesTarget) return m;
 		touched = true;
 		return {
@@ -68,7 +70,9 @@ function markRecalledInList(
 	return touched ? next : list;
 }
 
-function extractCachedSelfProfile(messages: PublicChatRoomMessage[] | undefined): {
+function extractCachedSelfProfile(
+	messages: PublicChatRoomMessage[] | undefined,
+): {
 	nickname: string;
 	avatar: string | null;
 } {
@@ -87,7 +91,10 @@ function extractCachedSelfProfile(messages: PublicChatRoomMessage[] | undefined)
 }
 
 function makeClientMsgId(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+	if (
+		typeof crypto !== "undefined" &&
+		typeof crypto.randomUUID === "function"
+	) {
 		return crypto.randomUUID();
 	}
 	return `room-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -116,6 +123,10 @@ export interface UsePublicChatRoomResult {
 		previewContent?: string,
 		replyTo?: PublicChatRoomQuotedMessage | null,
 	) => Promise<void>;
+	sendImageMessage: (
+		file: File,
+		replyTo?: PublicChatRoomQuotedMessage | null,
+	) => Promise<void>;
 	retryMessage: (failed: PublicChatRoomMessage) => Promise<void>;
 	recallMessage: (messageId: string) => Promise<void>;
 	reload: () => Promise<void>;
@@ -137,7 +148,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	const [connectionState, setConnectionState] =
 		useState<ConnectionState>("idle");
 	const [loadingInitial, setLoadingInitial] = useState<boolean>(
-		!(initialStored.current?.messages.length),
+		!initialStored.current?.messages.length,
 	);
 	const [loadingMore, setLoadingMore] = useState<boolean>(false);
 	const [hasMore, setHasMore] = useState<boolean>(true);
@@ -155,6 +166,11 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	const messagesRef = useRef<PublicChatRoomMessage[]>(messages);
 	const mutedRef = useRef<boolean>(muted);
 	const mountedRef = useRef<boolean>(true);
+	const loadingMoreRef = useRef<boolean>(false);
+
+	// 追踪本地图片预览 Blob URL，消息确认后延迟安全释放，彻底杜绝裂图与内存泄漏
+	const blobUrlsRef = useRef<Set<string>>(new Set());
+	const blobTimersRef = useRef<Set<number>>(new Set());
 
 	// rAF 批处理队列：高频刷屏时每帧只合并触发一次 React 渲染
 	const incomingQueueRef = useRef<PublicChatRoomMessage[]>([]);
@@ -162,6 +178,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 
 	// WS 生命周期句柄
 	const wsRef = useRef<WebSocket | null>(null);
+	const subscribedRoomIdRef = useRef<number | null>(null);
 	const heartbeatRef = useRef<number | null>(null);
 	const reconnectTimerRef = useRef<number | null>(null);
 	const backgroundDisconnectTimerRef = useRef<number | null>(null);
@@ -174,6 +191,17 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	messagesRef.current = messages;
 	mutedRef.current = muted;
 	currentUidRef.current = currentUid;
+
+	const scheduleRevokeBlobUrl = useCallback((url: string, delayMs = 3000) => {
+		if (!blobUrlsRef.current.has(url)) return;
+		const timer = window.setTimeout(() => {
+			blobTimersRef.current.delete(timer);
+			if (blobUrlsRef.current.delete(url)) {
+				URL.revokeObjectURL(url);
+			}
+		}, delayMs);
+		blobTimersRef.current.add(timer);
+	}, []);
 
 	const schedulePreviewSave = useCallback(() => {
 		if (previewSaveTimerRef.current !== null) return;
@@ -197,6 +225,15 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 		}
 	}, []);
 
+	const ensureWsSubscribed = useCallback((roomId: number | null) => {
+		if (!roomId || roomId <= 0) return;
+		const ws = wsRef.current;
+		if (!ws || ws.readyState !== WebSocket.OPEN) return;
+		if (subscribedRoomIdRef.current === roomId) return;
+		subscribedRoomIdRef.current = roomId;
+		ws.send(JSON.stringify({ type: "subscribe", conversationId: roomId }));
+	}, []);
+
 	const applyIncomingBatch = useCallback(() => {
 		rafIdRef.current = null;
 		const batch = incomingQueueRef.current;
@@ -208,7 +245,9 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 		const existingMineClientIds = new Set<string>();
 		for (const existing of messagesRef.current) {
 			if (!existing.mine) continue;
-			if (isServerMessageId(existing.messageId)) existingMineIds.add(existing.messageId);
+			if (isServerMessageId(existing.messageId)) {
+				existingMineIds.add(existing.messageId);
+			}
 			if (existing.clientMsgId) existingMineClientIds.add(existing.clientMsgId);
 		}
 		const normalized = batch.map((raw) => {
@@ -217,10 +256,14 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				...msg,
 				mine:
 					(myUid !== null && msg.senderId === myUid) ||
-					(isServerMessageId(msg.messageId) && existingMineIds.has(msg.messageId)) ||
-					Boolean(msg.clientMsgId && existingMineClientIds.has(msg.clientMsgId)),
+					(isServerMessageId(msg.messageId) &&
+						existingMineIds.has(msg.messageId)) ||
+					Boolean(
+						msg.clientMsgId && existingMineClientIds.has(msg.clientMsgId),
+					),
 				localState: undefined,
 				retryContent: undefined,
+				retryFile: undefined,
 			};
 		});
 
@@ -236,14 +279,19 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			}
 		}
 
+		let trimmedOldest = false;
 		setMessages((prev) => {
 			let merged = mergeMessagesAscending(prev, normalized);
 			if (pinnedRef.current && merged.length > MAX_MEMORY_MESSAGES) {
 				merged = merged.slice(merged.length - MAX_MEMORY_MESSAGES);
+				trimmedOldest = true;
 			}
 			messagesRef.current = merged;
 			return merged;
 		});
+		if (trimmedOldest) {
+			setHasMore(true);
+		}
 
 		const newest = normalized[normalized.length - 1];
 		if (newest && isServerMessageId(newest.messageId)) {
@@ -283,12 +331,10 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			connectingRef.current = false;
 			const ws = wsRef.current;
 			wsRef.current = null;
+			subscribedRoomIdRef.current = null;
 			if (ws) {
 				try {
-					if (
-						ws.readyState === WebSocket.OPEN &&
-						conversationIdRef.current
-					) {
+					if (ws.readyState === WebSocket.OPEN && conversationIdRef.current) {
 						ws.send(
 							JSON.stringify({
 								type: "unsubscribe",
@@ -336,7 +382,8 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				if (records[i].mine && records[i].senderNickname) {
 					currentUserProfileRef.current = {
 						nickname: records[i].senderNickname,
-						avatar: records[i].senderAvatar ?? currentUserProfileRef.current.avatar,
+						avatar:
+							records[i].senderAvatar ?? currentUserProfileRef.current.avatar,
 					};
 					break;
 				}
@@ -347,6 +394,9 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			mutedRef.current = resp.muted;
 			setOnlineCount(resp.onlineCount);
 			setError(null);
+
+			// 若并发建连的 WebSocket 已经处于 OPEN 状态，拿到 roomId 瞬间即可订阅
+			ensureWsSubscribed(resp.conversationId);
 
 			if (resp.reset || !afterId) {
 				setMessages((prev) => {
@@ -371,14 +421,19 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 					setResetNotice(true);
 				}
 			} else if (records.length > 0) {
+				let trimmedOldest = false;
 				setMessages((prev) => {
 					let merged = mergeMessagesAscending(prev, records);
 					if (pinnedRef.current && merged.length > MAX_MEMORY_MESSAGES) {
 						merged = merged.slice(merged.length - MAX_MEMORY_MESSAGES);
+						trimmedOldest = true;
 					}
 					messagesRef.current = merged;
 					return merged;
 				});
+				if (trimmedOldest) {
+					setHasMore(true);
+				}
 			}
 
 			const latest = records[records.length - 1];
@@ -388,12 +443,15 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			schedulePreviewSave();
 			return resp.conversationId;
 		},
-		[getLatestServerMessageId, schedulePreviewSave],
+		[ensureWsSubscribed, getLatestServerMessageId, schedulePreviewSave],
 	);
 
 	const connectWs = useCallback(async () => {
 		if (!mountedRef.current || connectingRef.current) return;
-		if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+		if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+			ensureWsSubscribed(conversationIdRef.current);
+			return;
+		}
 		if (typeof document !== "undefined" && document.hidden) return;
 
 		manualClosedRef.current = false;
@@ -411,6 +469,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			const wsUrl = resolveChatWsUrl(ticketResp.ticket);
 			const ws = new WebSocket(wsUrl);
 			wsRef.current = ws;
+			subscribedRoomIdRef.current = null;
 
 			ws.onopen = () => {
 				connectingRef.current = false;
@@ -422,14 +481,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				reconnectAttemptRef.current = 0;
 				setConnectionState("connected");
 
-				if (conversationIdRef.current) {
-					ws.send(
-						JSON.stringify({
-							type: "subscribe",
-							conversationId: conversationIdRef.current,
-						}),
-					);
-				}
+				ensureWsSubscribed(conversationIdRef.current);
 
 				if (heartbeatRef.current !== null) {
 					window.clearInterval(heartbeatRef.current);
@@ -531,6 +583,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				connectingRef.current = false;
 				if (wsRef.current === ws) {
 					wsRef.current = null;
+					subscribedRoomIdRef.current = null;
 				}
 				stopWsTimers();
 				if (!mountedRef.current || manualClosedRef.current) return;
@@ -563,6 +616,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 		}
 	}, [
 		enqueueIncoming,
+		ensureWsSubscribed,
 		schedulePreviewSave,
 		stopWsTimers,
 		syncLatestOrIncremental,
@@ -574,6 +628,8 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			if (!messagesRef.current.length) {
 				setLoadingInitial(true);
 			}
+			// 三路并发：拉取当前用户信息 + 拉取最新消息 + 提前申请 ws-ticket 握手建连，消除串行等待
+			void connectWs();
 			try {
 				const [profile, roomId] = await Promise.all([
 					fetchCurrentUserProfile().catch(() => null),
@@ -584,19 +640,15 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 					setCurrentUid(profile.uid);
 					currentUidRef.current = profile.uid;
 					currentUserProfileRef.current = {
-						nickname: profile.nickname || currentUserProfileRef.current.nickname,
+						nickname:
+							profile.nickname || currentUserProfileRef.current.nickname,
 						avatar: profile.avatar ?? currentUserProfileRef.current.avatar,
 					};
 				}
 				if (roomId) {
-					if (
-						wsRef.current &&
-						wsRef.current.readyState === WebSocket.OPEN
-					) {
-						wsRef.current.send(
-							JSON.stringify({ type: "subscribe", conversationId: roomId }),
-						);
-					} else {
+					if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+						ensureWsSubscribed(roomId);
+					} else if (!connectingRef.current) {
 						void connectWs();
 					}
 				}
@@ -611,13 +663,12 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				}
 			}
 		},
-		[connectWs, syncLatestOrIncremental],
+		[connectWs, ensureWsSubscribed, syncLatestOrIncremental],
 	);
 
 	useEffect(() => {
 		mountedRef.current = true;
-		// 首屏先用 localStorage 0ms 渲染预览，再并发拉取最新 30 条权威数据，
-		// 避免用户离开期间被撤回的消息残留在本地预览中。
+		// 首屏先用 localStorage 0ms 渲染预览，再并发拉取最新 30 条权威数据与 WebSocket 建连
 		void bootstrap(true);
 
 		const stopAuthWatch = watchWebSession(() => {
@@ -641,10 +692,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 					window.clearTimeout(backgroundDisconnectTimerRef.current);
 					backgroundDisconnectTimerRef.current = null;
 				}
-				if (
-					!wsRef.current ||
-					wsRef.current.readyState !== WebSocket.OPEN
-				) {
+				if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
 					void syncLatestOrIncremental(false)
 						.then(() => connectWs())
 						.catch(() => connectWs());
@@ -684,6 +732,14 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				window.cancelAnimationFrame(rafIdRef.current);
 				rafIdRef.current = null;
 			}
+			for (const timer of blobTimersRef.current) {
+				window.clearTimeout(timer);
+			}
+			blobTimersRef.current.clear();
+			for (const url of blobUrlsRef.current) {
+				URL.revokeObjectURL(url);
+			}
+			blobUrlsRef.current.clear();
 			flushPreviewSaveNow();
 			disconnectWs(true);
 		};
@@ -696,9 +752,12 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 	]);
 
 	const loadOlderMessages = useCallback(async () => {
-		if (loadingMore || !hasMore) return;
-		const oldest = messagesRef.current.find((m) => isServerMessageId(m.messageId));
+		if (loadingMoreRef.current || !hasMore) return;
+		const oldest = messagesRef.current.find((m) =>
+			isServerMessageId(m.messageId),
+		);
 		if (!oldest) return;
+		loadingMoreRef.current = true;
 		setLoadingMore(true);
 		try {
 			const resp = await fetchPublicChatRoomMessages({
@@ -716,17 +775,97 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				});
 			}
 		} catch (err) {
-			if (mountedRef.current) {
-				setError(
-					err instanceof Error ? err.message : "加载更早消息失败，请稍后重试",
-				);
-			}
+			throw new Error(
+				err instanceof Error ? err.message : "加载更早消息失败，请稍后重试",
+			);
 		} finally {
+			loadingMoreRef.current = false;
 			if (mountedRef.current) {
 				setLoadingMore(false);
 			}
 		}
-	}, [hasMore, loadingMore]);
+	}, [hasMore]);
+
+	const commitOptimisticMessage = useCallback(
+		(optimistic: PublicChatRoomMessage) => {
+			setMessages((prev) => {
+				const next = mergeMessagesAscending(prev, [optimistic]);
+				messagesRef.current = next;
+				return next;
+			});
+		},
+		[],
+	);
+
+	const finalizeServerMessage = useCallback(
+		(saved: PublicChatRoomMessage) => {
+			if (!currentUidRef.current && saved.senderId > 0) {
+				currentUidRef.current = saved.senderId;
+				setCurrentUid(saved.senderId);
+			}
+			if (saved.senderNickname) {
+				currentUserProfileRef.current = {
+					nickname: saved.senderNickname,
+					avatar: saved.senderAvatar ?? currentUserProfileRef.current.avatar,
+				};
+			}
+			let trimmedOldest = false;
+			setMessages((prev) => {
+				let next = mergeMessagesAscending(prev, [
+					{
+						...saved,
+						mine: true,
+						localState: undefined,
+						retryContent: undefined,
+						retryFile: undefined,
+					},
+				]);
+				if (pinnedRef.current && next.length > MAX_MEMORY_MESSAGES) {
+					next = next.slice(next.length - MAX_MEMORY_MESSAGES);
+					trimmedOldest = true;
+				}
+				messagesRef.current = next;
+				return next;
+			});
+			if (trimmedOldest) {
+				setHasMore(true);
+			}
+			if (isServerMessageId(saved.messageId)) {
+				writeLastSeenMessageId(saved.messageId);
+			}
+			schedulePreviewSave();
+		},
+		[schedulePreviewSave],
+	);
+
+	const handleOptimisticFailure = useCallback(
+		(clientMsgId: string, err: unknown, blobUrlToCleanup?: string) => {
+			const sendError = normalizeSendError(err);
+			if (!mountedRef.current) throw sendError;
+			if (sendError.restoreDraft) {
+				setMessages((prev) => {
+					const next = prev.filter((m) => m.clientMsgId !== clientMsgId);
+					messagesRef.current = next;
+					return next;
+				});
+				if (blobUrlToCleanup) {
+					scheduleRevokeBlobUrl(blobUrlToCleanup, 0);
+				}
+			} else {
+				setMessages((prev) => {
+					const next = prev.map((m) =>
+						m.clientMsgId === clientMsgId
+							? { ...m, localState: "failed" as const }
+							: m,
+					);
+					messagesRef.current = next;
+					return next;
+				});
+			}
+			throw sendError;
+		},
+		[scheduleRevokeBlobUrl],
+	);
 
 	const sendMessage = useCallback(
 		async (
@@ -756,11 +895,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				retryContent: trimmed,
 			};
 
-			setMessages((prev) => {
-				const next = mergeMessagesAscending(prev, [optimistic]);
-				messagesRef.current = next;
-				return next;
-			});
+			commitOptimisticMessage(optimistic);
 
 			try {
 				const saved = normalizeServerMessage(
@@ -774,56 +909,96 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 					}),
 				);
 				if (!mountedRef.current) return;
-				if (!currentUidRef.current && saved.senderId > 0) {
-					currentUidRef.current = saved.senderId;
-					setCurrentUid(saved.senderId);
+				finalizeServerMessage(saved);
+				if (previewContent && previewContent.startsWith("blob:")) {
+					scheduleRevokeBlobUrl(previewContent, 3000);
 				}
-				if (saved.senderNickname) {
-					currentUserProfileRef.current = {
-						nickname: saved.senderNickname,
-						avatar: saved.senderAvatar ?? currentUserProfileRef.current.avatar,
-					};
+			} catch (err) {
+				handleOptimisticFailure(
+					clientMsgId,
+					err,
+					previewContent && previewContent.startsWith("blob:")
+						? previewContent
+						: undefined,
+				);
+			}
+		},
+		[
+			commitOptimisticMessage,
+			finalizeServerMessage,
+			handleOptimisticFailure,
+			scheduleRevokeBlobUrl,
+		],
+	);
+
+	/** 图片 0ms 本地缩略图乐观上屏，后台压缩上传，成功后无缝替换并延迟释放 Blob URL */
+	const sendImageMessage = useCallback(
+		async (file: File, replyTo?: PublicChatRoomQuotedMessage | null) => {
+			const clientMsgId = makeClientMsgId();
+			const localPreview = URL.createObjectURL(file);
+			blobUrlsRef.current.add(localPreview);
+
+			const optimistic: PublicChatRoomMessage = {
+				messageId: `local-${clientMsgId}`,
+				conversationId: conversationIdRef.current ?? 0,
+				senderId: currentUidRef.current ?? 0,
+				senderNickname: currentUserProfileRef.current.nickname,
+				senderAvatar: currentUserProfileRef.current.avatar,
+				type: "image",
+				content: localPreview,
+				clientMsgId,
+				status: 1,
+				recalled: false,
+				createTime: formatLocalIsoDate(),
+				mine: true,
+				replyTo: replyTo ?? null,
+				localState: "sending",
+				retryFile: file,
+			};
+
+			commitOptimisticMessage(optimistic);
+
+			try {
+				const uploaded = await uploadChatRoomImage(file);
+				const target = uploaded[0];
+				if (!target?.objectKey) {
+					throw new Error("图片上传失败，请稍后重试");
 				}
+				if (!mountedRef.current) return;
+				// 记录已上传成功的 objectKey，万一下一步发消息接口超时，重试时无需二次上传
 				setMessages((prev) => {
-					let next = mergeMessagesAscending(prev, [
-						{ ...saved, mine: true, localState: undefined, retryContent: undefined },
-					]);
-					if (pinnedRef.current && next.length > MAX_MEMORY_MESSAGES) {
-						next = next.slice(next.length - MAX_MEMORY_MESSAGES);
-					}
+					const next = prev.map((m) =>
+						m.clientMsgId === clientMsgId
+							? { ...m, retryContent: target.objectKey }
+							: m,
+					);
 					messagesRef.current = next;
 					return next;
 				});
-				if (isServerMessageId(saved.messageId)) {
-					writeLastSeenMessageId(saved.messageId);
-				}
-				schedulePreviewSave();
+
+				const saved = normalizeServerMessage(
+					await sendPublicChatRoomMessage({
+						type: "image",
+						content: target.objectKey,
+						clientMsgId,
+						...(replyTo && isServerMessageId(replyTo.messageId)
+							? { replyToMessageId: replyTo.messageId }
+							: {}),
+					}),
+				);
+				if (!mountedRef.current) return;
+				finalizeServerMessage(saved);
+				scheduleRevokeBlobUrl(localPreview, 3000);
 			} catch (err) {
-				const sendError = normalizeSendError(err);
-				if (!mountedRef.current) throw sendError;
-				if (sendError.restoreDraft) {
-					// 限流/禁言/校验拦截：撤回乐观气泡并由输入框恢复原文，避免列表残留死气泡
-					setMessages((prev) => {
-						const next = prev.filter((m) => m.clientMsgId !== clientMsgId);
-						messagesRef.current = next;
-						return next;
-					});
-				} else {
-					// 瞬时网络异常：保留列表气泡提供一键重试，输入框不重复恢复文案
-					setMessages((prev) => {
-						const next = prev.map((m) =>
-							m.clientMsgId === clientMsgId
-								? { ...m, localState: "failed" as const }
-								: m,
-						);
-						messagesRef.current = next;
-						return next;
-					});
-				}
-				throw sendError;
+				handleOptimisticFailure(clientMsgId, err, localPreview);
 			}
 		},
-		[schedulePreviewSave],
+		[
+			commitOptimisticMessage,
+			finalizeServerMessage,
+			handleOptimisticFailure,
+			scheduleRevokeBlobUrl,
+		],
 	);
 
 	const retryMessage = useCallback(
@@ -834,6 +1009,13 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				messagesRef.current = next;
 				return next;
 			});
+			if (failed.type === "image" && !failed.retryContent && failed.retryFile) {
+				if (failed.content.startsWith("blob:")) {
+					scheduleRevokeBlobUrl(failed.content, 500);
+				}
+				await sendImageMessage(failed.retryFile, failed.replyTo ?? null);
+				return;
+			}
 			await sendMessage(
 				failed.type,
 				failed.retryContent || failed.content,
@@ -841,7 +1023,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				failed.replyTo ?? null,
 			);
 		},
-		[sendMessage],
+		[scheduleRevokeBlobUrl, sendImageMessage, sendMessage],
 	);
 
 	const recallMessage = useCallback(
@@ -868,6 +1050,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 					messagesRef.current = trimmed;
 					return trimmed;
 				});
+				setHasMore(true);
 			}
 		}
 	}, []);
@@ -900,6 +1083,7 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 		dismissResetNotice,
 		loadOlderMessages,
 		sendMessage,
+		sendImageMessage,
 		retryMessage,
 		recallMessage,
 		reload,

@@ -38,6 +38,8 @@ export interface PublicChatRoomMessage {
 	localState?: "sending" | "failed";
 	/** 失败重发时保留原始上传内容（如图片 objectKey） */
 	retryContent?: string;
+	/** 图片消息上传失败时保留本地文件引用以支持一键重试（不持久化到 localStorage） */
+	retryFile?: File;
 }
 
 export interface PublicChatRoomPreview {
@@ -65,8 +67,4 @@ export interface ChatWsTicketResponse {
 }
 
 export type ConnectionState =
-	| "idle"
-	| "connecting"
-	| "connected"
-	| "reconnecting"
-	| "offline";
+	"idle" | "connecting" | "connected" | "reconnecting" | "offline";

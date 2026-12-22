@@ -10,6 +10,21 @@ import ReactPageLayout from "../layouts/ReactPageLayout.astro";
 	clientPalette
 	pageClass="page-chatroom"
 >
+	<script is:inline>
+		(() => {
+			// 兼容旧版 App 注入的 min-height: calc(100% + 1px)，确保聊天室严格锁定 100% 视口无 1px 溢出。
+			const lockViewport = () => {
+				document.documentElement.style.minHeight = "";
+				if (document.body) document.body.style.minHeight = "";
+			};
+			lockViewport();
+			if (document.readyState === "loading") {
+				document.addEventListener("DOMContentLoaded", lockViewport, {
+					once: true,
+				});
+			}
+		})();
+	</script>
 	<PublicChatRoomApp client:only="react"
 		><PageLoading slot="fallback" /></PublicChatRoomApp
 	>

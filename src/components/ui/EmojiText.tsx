@@ -1,15 +1,17 @@
-import { Fragment } from "react";
+import { Fragment, memo } from "react";
 import { EMOJI_MAP } from "../../features/share/emojis";
 import "./emoji-text.css";
 
+const EMOJI_SPLIT_RE = /(\[[^\]\r\n]+\])/g;
+
 /** 复用 App 表情短代码；未知标记、换行和普通文本由 React 原样安全输出。 */
-export default function EmojiText({ text }: { text: string }) {
+const EmojiText = memo(function EmojiText({ text }: { text: string }) {
 	if (!text || !text.includes("[")) {
 		return <>{text}</>;
 	}
 	return (
 		<>
-			{text.split(/(\[[^\]\r\n]+\])/g).map((part, index) => {
+			{text.split(EMOJI_SPLIT_RE).map((part, index) => {
 				const name = Object.prototype.hasOwnProperty.call(EMOJI_MAP, part)
 					? EMOJI_MAP[part]
 					: null;
@@ -32,4 +34,6 @@ export default function EmojiText({ text }: { text: string }) {
 			})}
 		</>
 	);
-}
+});
+
+export default EmojiText;

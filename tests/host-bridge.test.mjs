@@ -20,6 +20,10 @@ const {
 	readHostAccessToken,
 	subscribeHostAuth,
 	isEmbeddedEnvironment,
+	supportsHostKeyboardInset,
+	readHostKeyboardInset,
+	subscribeHostKeyboardInset,
+	notifyHostKeyboardInsetAdopted,
 } = await server.ssrLoadModule("/src/lib/host-bridge/index.ts");
 
 test("统一导航在内嵌 WebView 中用客户端页面，在官网 Web 中使用网页地址", async () => {
@@ -188,4 +192,41 @@ test("缺少主题脚本时仍能通过宿主注入对象识别 App 内嵌环境
 		northwardWebsiteTheme: { isEmbedded: () => false },
 	};
 	assert.equal(isEmbeddedEnvironment(), false);
+});
+
+test("keyboardInset 能力探测、握手接管与宿主键盘高度订阅可正常触发与退订", () => {
+	const handlerCalls = [];
+	globalThis.window = Object.assign(new EventTarget(), {
+		northwardCapabilities: { keyboardInset: true },
+		northwardKeyboardInset: 312,
+		flutter_inappwebview: {
+			callHandler: (name, ...args) => {
+				handlerCalls.push([name, ...args]);
+				return Promise.resolve(true);
+			},
+		},
+	});
+	assert.equal(supportsHostKeyboardInset(), true);
+	assert.equal(readHostKeyboardInset(), 312);
+
+	notifyHostKeyboardInsetAdopted(true);
+	notifyHostKeyboardInsetAdopted(false);
+	assert.deepEqual(handlerCalls, [
+		["adoptHostKeyboardInset", true],
+		["adoptHostKeyboardInset", false],
+	]);
+
+	const received = [];
+	const stop = subscribeHostKeyboardInset((px) => received.push(px));
+	window.dispatchEvent(
+		new CustomEvent("northwardKeyboardInset", { detail: { inset: 280 } }),
+	);
+	window.dispatchEvent(
+		new CustomEvent("northwardKeyboardInset", { detail: { inset: 0 } }),
+	);
+	stop();
+	window.dispatchEvent(
+		new CustomEvent("northwardKeyboardInset", { detail: { inset: 300 } }),
+	);
+	assert.deepEqual(received, [280, 0]);
 });
