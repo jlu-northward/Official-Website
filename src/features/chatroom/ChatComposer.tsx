@@ -35,6 +35,7 @@ interface ChatComposerProps {
 	disabled: boolean;
 	replyTarget: PublicChatRoomMessage | null;
 	onClearReply: () => void;
+	onBeforeFocus?: () => void;
 	onSend: (
 		type: ChatRoomMessageType,
 		content: string,
@@ -63,7 +64,15 @@ function toQuotedSnapshot(
 
 const ChatComposer = memo(
 	forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer(
-		{ muted, disabled, replyTarget, onClearReply, onSend, onError },
+		{
+			muted,
+			disabled,
+			replyTarget,
+			onClearReply,
+			onBeforeFocus,
+			onSend,
+			onError,
+		},
 		ref,
 	) {
 		const [text, setText] = useState("");
@@ -75,6 +84,7 @@ const ChatComposer = memo(
 		const resizeRafRef = useRef<number | null>(null);
 		const focusResetTimerRef = useRef<number | null>(null);
 		const textareaTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+		const caretPosRef = useRef<number | null>(null);
 		const lastSendAtRef = useRef<number>(0);
 		const sendTouchHandledRef = useRef<boolean>(false);
 		const emojiOpenRef = useRef<boolean>(false);
@@ -99,13 +109,14 @@ const ChatComposer = memo(
 				},
 				focusInput() {
 					if (blocked) return;
+					onBeforeFocus?.();
 					if (emojiOpenRef.current) {
 						setEmojiOpen(false);
 					}
 					textareaRef.current?.focus({ preventScroll: true });
 				},
 			}),
-			[blocked],
+			[blocked, onBeforeFocus],
 		);
 
 	const scheduleTextareaResize = useCallback(
@@ -145,15 +156,27 @@ const ChatComposer = memo(
 		(code: string) => {
 			if (blocked) return;
 			const el = textareaRef.current;
+			const isFocused = Boolean(el && document.activeElement === el);
 			setText((prev) => {
-				const start = el?.selectionStart ?? prev.length;
-				const end = el?.selectionEnd ?? prev.length;
-				const next = `${prev.slice(0, start)}${code}${prev.slice(end)}`;
+				const start = isFocused
+					? (el?.selectionStart ?? prev.length)
+					: (caretPosRef.current ?? prev.length);
+				const end = isFocused
+					? (el?.selectionEnd ?? prev.length)
+					: (caretPosRef.current ?? prev.length);
+				const safeStart = Math.max(0, Math.min(start, prev.length));
+				const safeEnd = Math.max(safeStart, Math.min(end, prev.length));
+				const next = `${prev.slice(0, safeStart)}${code}${prev.slice(safeEnd)}`;
 				if (next.length > MAX_TEXT_LENGTH) return prev;
-				const caret = start + code.length;
+				const caret = safeStart + code.length;
+				caretPosRef.current = caret;
 				requestAnimationFrame(() => {
 					if (!el) return;
-					el.setSelectionRange(caret, caret);
+					// 仅在输入框已获焦时更新选区；未获焦（表情面板展开）时严禁调用 setSelectionRange，
+					// 否则 iOS WebKit 会隐式拉起聚焦/视口滚动，破坏外层滚动位置。
+					if (document.activeElement === el) {
+						el.setSelectionRange(caret, caret);
+					}
 					scheduleTextareaResize(el, next);
 				});
 				return next;
@@ -170,6 +193,7 @@ const ChatComposer = memo(
 				match && Object.prototype.hasOwnProperty.call(EMOJI_MAP, match[0])
 					? prev.slice(0, prev.length - match[0].length)
 					: prev.slice(0, -1);
+			caretPosRef.current = next.length;
 			scheduleTextareaResize(textareaRef.current, next);
 			return next;
 		});
@@ -189,6 +213,7 @@ const ChatComposer = memo(
 		const quotedSnapshot = toQuotedSnapshot(replyTarget);
 		setEmojiOpen(false);
 		setText("");
+		caretPosRef.current = 0;
 		if (replyTarget) {
 			onClearReply();
 		}
@@ -200,6 +225,7 @@ const ChatComposer = memo(
 		} catch (err) {
 			if ((err as { restoreDraft?: boolean } | null)?.restoreDraft) {
 				setText((curr) => (curr ? curr : trimmed));
+				caretPosRef.current = trimmed.length;
 				scheduleTextareaResize(textareaRef.current, trimmed);
 			}
 			onError(err instanceof Error ? err.message : "发送失败，请稍后重试");
@@ -250,10 +276,16 @@ const ChatComposer = memo(
 	const toggleEmojiPanel = () => {
 		if (blocked) return;
 		const next = !emojiOpenRef.current;
-		setEmojiOpen(next);
 		if (next) {
-			textareaRef.current?.blur();
+			if (textareaRef.current) {
+				caretPosRef.current =
+					textareaRef.current.selectionStart ?? textareaRef.current.value.length;
+				textareaRef.current.blur();
+			}
+			setEmojiOpen(true);
 		} else {
+			onBeforeFocus?.();
+			setEmojiOpen(false);
 			textareaRef.current?.focus({ preventScroll: true });
 		}
 	};
@@ -382,17 +414,23 @@ const ChatComposer = memo(
 								// iOS 15.5+ 下 preventScroll 仅对程序化 focus 生效，原生点击会触发 scrollToReveal；
 								// 未获焦轻点时在同手势内改走 focus({ preventScroll: true })，已获焦则完全放行原生选字与光标。
 								e.preventDefault();
+								onBeforeFocus?.();
 								setEmojiOpen(false);
 								el.focus({ preventScroll: true });
-								const end = el.value.length;
-								if (end > 0) {
-									el.setSelectionRange(end, end);
+								const targetCaret = caretPosRef.current ?? el.value.length;
+								const clamped = Math.max(0, Math.min(targetCaret, el.value.length));
+								if (el.value.length > 0) {
+									el.setSelectionRange(clamped, clamped);
 								}
 							}}
 							onTouchCancel={() => {
 								textareaTouchStartRef.current = null;
 							}}
+							onBlur={(e) => {
+								caretPosRef.current = e.target.selectionStart ?? e.target.value.length;
+							}}
 							onFocus={() => {
+								onBeforeFocus?.();
 								setEmojiOpen(false);
 								const resetViewportScroll = () => {
 									const offsetTop = window.visualViewport?.offsetTop ?? 0;
@@ -416,6 +454,7 @@ const ChatComposer = memo(
 							}}
 							onChange={(e) => {
 								const val = e.target.value;
+								caretPosRef.current = e.target.selectionStart ?? val.length;
 								setText(val);
 								scheduleTextareaResize(e.target, val);
 							}}

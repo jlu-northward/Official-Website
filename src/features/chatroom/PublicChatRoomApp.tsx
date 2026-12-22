@@ -80,6 +80,7 @@ export default function PublicChatRoomApp() {
 	const listTouchStartYRef = useRef<number | null>(null);
 	const didDismissOnDragRef = useRef<boolean>(false);
 	const lastTailKeyRef = useRef<string | null>(null);
+	const lastScrollAtRef = useRef<number>(0);
 	const knownKeysRef = useRef<Set<string>>(new Set());
 	const menuOpenRef = useRef<boolean>(false);
 
@@ -146,10 +147,9 @@ export default function PublicChatRoomApp() {
 	}, [menuState]);
 
 	// App 内嵌态由 Flutter Scaffold(resizeToAvoidBottomInset: true) 原生缩放 WebView：
-	// 严禁写入 root.style.height / transform（避免与原生缩放打架）；
-	// 但 iOS WKWebView 在 body 为 position: fixed 时仍会短暂拉高 visualViewport.offsetTop
-	// （此时 window.scrollY 仍为 0），因此必须检测 vv.offsetTop > 0 并立即 window.scrollTo(0, 0)，
-	// 若原生动画期间仍有残留 offsetTop，仅用纯 GPU transform 将顶部状态栏锚定在可视区顶端。
+	// 严禁写入 root.style.height / transform；当检测到外层视口偏移时立即 window.scrollTo(0, 0) 归零。
+	// 若下一帧仍有残留 vv.offsetTop > 0（原生未能立即清零），仅做纯 GPU header 反向锚定，
+	// 且不再在同一帧重复调用 window.scrollTo(0, 0)，避免与 transform 同帧打架造成 1 帧上下晃动。
 	// 独立外部浏览器（非内嵌态，如外部 iOS Safari）继续使用 visualViewport 同步高度。
 	useEffect(() => {
 		const root = rootRef.current;
@@ -174,7 +174,6 @@ export default function PublicChatRoomApp() {
 				if (!header) return;
 				const remaining = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
 				if (remaining > 0) {
-					window.scrollTo(0, 0);
 					header.style.transform = `translate3d(0, ${remaining}px, 0)`;
 				} else if (header.style.transform) {
 					header.style.transform = "";
@@ -302,6 +301,7 @@ export default function PublicChatRoomApp() {
 	);
 
 	const handleScroll = useCallback(() => {
+		lastScrollAtRef.current = Date.now();
 		if (menuOpenRef.current) {
 			setMenuState(null);
 		}
@@ -360,6 +360,16 @@ export default function PublicChatRoomApp() {
 		composerRef.current?.dismissInput();
 	}, []);
 
+	// 仅在消息列表 400ms 内刚发生过滚动（可能仍有残余动量惯性）时，
+	// 聚焦前无位移刹住惯性滑行，列表静止时零调用、零副作用。
+	const handleBeforeComposerFocus = useCallback(() => {
+		if (Date.now() - lastScrollAtRef.current >= 400) return;
+		lastScrollAtRef.current = 0;
+		const el = listRef.current;
+		if (!el) return;
+		el.scrollTo({ top: el.scrollTop, behavior: "auto" });
+	}, []);
+
 	const handleImageLoad = useCallback(() => {
 		// column-reverse 容器下图片撑开高度时底部原生锚定，无需 JS 强写 scrollTop
 	}, []);
@@ -416,8 +426,9 @@ export default function PublicChatRoomApp() {
 			} else {
 				const area = document.createElement("textarea");
 				area.value = text;
-				area.style.position = "fixed";
-				area.style.opacity = "0";
+				area.readOnly = true;
+				area.style.cssText =
+					"position:fixed;top:0;left:0;opacity:0;font-size:16px;pointer-events:none;";
 				document.body.appendChild(area);
 				area.select();
 				document.execCommand("copy");
@@ -460,7 +471,13 @@ export default function PublicChatRoomApp() {
 				showToast("原消息较早，可向上滑动加载查看");
 				return;
 			}
-			targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+			const containerRect = container.getBoundingClientRect();
+			const targetRect = targetEl.getBoundingClientRect();
+			const deltaY =
+				targetRect.top +
+				targetRect.height / 2 -
+				(containerRect.top + containerRect.height / 2);
+			container.scrollBy({ top: deltaY, behavior: "smooth" });
 			setHighlightedId(targetId);
 			if (highlightTimerRef.current !== null) {
 				window.clearTimeout(highlightTimerRef.current);
@@ -555,7 +572,7 @@ export default function PublicChatRoomApp() {
 			{/* 顶部信息栏：外部浏览器展示完整标题栏，App 内嵌 WebView 下收起重复标题仅保留紧凑状态条 */}
 			<header
 				ref={headerRef}
-				className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background px-3.5 embedded:h-10 sm:px-5"
+				className="relative z-20 flex h-14 shrink-0 touch-none items-center justify-between gap-3 border-b border-border/70 bg-background px-3.5 embedded:h-10 sm:px-5"
 			>
 				<div className="flex min-w-0 items-center gap-2.5">
 					<a
@@ -743,6 +760,7 @@ export default function PublicChatRoomApp() {
 				disabled={Boolean(error && messages.length === 0)}
 				replyTarget={replyTarget}
 				onClearReply={handleClearReply}
+				onBeforeFocus={handleBeforeComposerFocus}
 				onSend={handleSend}
 				onError={showToast}
 			/>
