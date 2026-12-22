@@ -107,27 +107,29 @@ export async function renderPortraitPosterDataUrl(
 	year: number,
 ): Promise<string> {
 	const W = 1080;
-	const H = 1920;
+	const H = 2400;
 	const canvas = document.createElement("canvas");
 	canvas.width = W;
 	canvas.height = H;
 	const ctx = canvas.getContext("2d");
 	if (!ctx) throw new Error("Canvas context unavailable");
 
-	const portrait = portraitFor(report.portrait?.code);
+	const portrait = portraitFor(report.portrait?.code, report);
 	const name = profile.nickname?.trim() || "同学";
 	const avatarSrc = safeImageUrl(profile.avatar) || "/avatars/default.png";
+	const { renderPortraitArtworkDataUrl } = await import("./PortraitArtwork");
+	const artworkDataUrl = renderPortraitArtworkDataUrl(portrait.code, 960, 1100);
 
-	const [backdropImg, crestImg, logoImg, portraitImg, avatarImg] =
-		await Promise.all([
-			loadImage("/yearly-report/2026/jlu-qinghu-swan.webp"),
-			loadImage("/yearly-report/2026/portrait-crest.webp"),
-			loadImage("/brand/logo.png"),
-			loadImage(portrait.image),
-			loadImage(avatarSrc).then(
-				(img) => img ?? loadImage("/avatars/default.png"),
-			),
-		]);
+	const [backdropImg, logoImg, portraitImg, avatarImg] = await Promise.all([
+		loadImage("/yearly-report/2026/jlu-qinghu-swan.webp"),
+		loadImage("/brand/logo.png"),
+		loadImage(artworkDataUrl),
+		loadImage(avatarSrc).then(
+			(img) => img ?? loadImage("/avatars/default.png"),
+		),
+	]);
+	if (!portraitImg) throw new Error("年度画像绘制失败，请重试");
+	if (!logoImg) throw new Error("品牌 Logo 加载失败，请重试");
 
 	// 1. Full-bleed Aurora Campus Artwork + Cinematic Dark Vignette
 	const fallbackBg = ctx.createLinearGradient(0, 0, W, H);
@@ -162,7 +164,7 @@ export async function renderPortraitPosterDataUrl(
 	const cardX = 72;
 	const cardY = 176;
 	const cardW = W - cardX * 2;
-	const cardH = 1498;
+	const cardH = 2040;
 
 	ctx.save();
 	drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 48);
@@ -208,46 +210,33 @@ export async function renderPortraitPosterDataUrl(
 	ctx.lineTo(cardX + cardW - 54, cardY + 110);
 	ctx.stroke();
 
-	// Celestial Astrolabe Crest Medallion + Persona Art
-	const emblemCx = W / 2;
-	const emblemCy = cardY + 378;
-	if (crestImg) {
-		ctx.save();
-		drawCoverCircle(ctx, crestImg, emblemCx, emblemCy, 210);
-		// Soft radial edge fade so crest blends seamlessly into card
-		const fade = ctx.createRadialGradient(
-			emblemCx,
-			emblemCy,
-			120,
-			emblemCx,
-			emblemCy,
-			215,
-		);
-		fade.addColorStop(0, "rgba(8, 22, 42, 0)");
-		fade.addColorStop(0.75, "rgba(8, 22, 42, 0.35)");
-		fade.addColorStop(1, "rgba(8, 22, 42, 0.92)");
-		ctx.fillStyle = fade;
-		ctx.beginPath();
-		ctx.arc(emblemCx, emblemCy, 215, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.restore();
-	}
-
+	// 与网页复用同一程序场景，绘图失败时明确报错，不导出空白牌面。
+	const artX = cardX + 76;
+	const artY = cardY + 142;
+	const artW = cardW - 152;
+	const artH = 900;
+	ctx.save();
+	drawRoundedRect(ctx, artX, artY, artW, artH, 32);
+	ctx.fillStyle = "rgba(4, 14, 28, 0.72)";
+	ctx.fill();
+	ctx.strokeStyle = portrait.accent;
+	ctx.globalAlpha = 0.5;
+	ctx.lineWidth = 2;
+	ctx.stroke();
+	ctx.globalAlpha = 1;
+	ctx.clip();
 	if (portraitImg) {
-		ctx.save();
-		drawRoundedRect(ctx, emblemCx - 74, emblemCy - 74, 148, 148, 42);
-		ctx.fillStyle = "rgba(7, 20, 40, 0.85)";
-		ctx.fill();
-		ctx.lineWidth = 3;
-		ctx.strokeStyle = "rgba(253, 230, 138, 0.65)";
-		ctx.stroke();
-		ctx.clip();
-		ctx.drawImage(portraitImg, emblemCx - 70, emblemCy - 70, 140, 140);
-		ctx.restore();
+		drawCoverImage(ctx, portraitImg, artX, artY, artW, artH);
 	}
+	const artFade = ctx.createLinearGradient(artX, artY, artX, artY + artH);
+	artFade.addColorStop(0, "rgba(5, 18, 34, 0.02)");
+	artFade.addColorStop(1, "rgba(5, 18, 34, 0.34)");
+	ctx.fillStyle = artFade;
+	ctx.fillRect(artX, artY, artW, artH);
+	ctx.restore();
 
 	// User identity pill
-	const pillY = cardY + 616;
+	const pillY = cardY + 1116;
 	ctx.font = `600 30px ${SANS}`;
 	const trimmedName = name.length > 14 ? `${name.slice(0, 13)}…` : name;
 	const nameWidth = ctx.measureText(trimmedName).width;
@@ -279,7 +268,7 @@ export async function renderPortraitPosterDataUrl(
 	titleGrad.addColorStop(1, "#bae6fd");
 	ctx.fillStyle = titleGrad;
 	ctx.font = `700 94px ${SERIF}`;
-	ctx.fillText(portrait.name, W / 2, cardY + 812);
+	ctx.fillText(portrait.name, W / 2, cardY + 1312);
 
 	ctx.fillStyle = portrait.accent;
 	ctx.font = `500 34px ${SANS}`;
@@ -288,27 +277,34 @@ export async function renderPortraitPosterDataUrl(
 		ctx.fillText(
 			line,
 			W / 2,
-			cardY + 886 + (index - (taglineLines.length - 1) / 2) * 44,
+			cardY + 1386 + (index - (taglineLines.length - 1) / 2) * 44,
 		);
 	});
 
 	ctx.strokeStyle = "rgba(247, 201, 110, 0.55)";
 	ctx.lineWidth = 2;
 	ctx.beginPath();
-	ctx.moveTo(W / 2 - 76, cardY + 936);
-	ctx.lineTo(W / 2 + 76, cardY + 936);
+	ctx.moveTo(W / 2 - 76, cardY + 1436);
+	ctx.lineTo(W / 2 + 76, cardY + 1436);
 	ctx.stroke();
 
 	// Body Copy
 	ctx.fillStyle = "rgba(232, 245, 255, 0.9)";
-	ctx.font = `400 34px ${SERIF}`;
-	const bodyLines = wrapText(ctx, portrait.body, cardW - 156);
-	bodyLines.slice(0, 4).forEach((line, index) => {
-		ctx.fillText(line, W / 2, cardY + 1014 + index * 58);
-	});
+	const maxBodyHeight = 290;
+	let bodyFontSize = 30;
+	let bodyLines: string[] = [];
+	do {
+		ctx.font = `400 ${bodyFontSize}px ${SERIF}`;
+		bodyLines = wrapText(ctx, portrait.body, cardW - 156);
+		if (bodyLines.length * bodyFontSize * 1.35 <= maxBodyHeight) break;
+		bodyFontSize--;
+	} while (bodyFontSize > 18);
+	bodyLines.forEach((line, index) =>
+		ctx.fillText(line, W / 2, cardY + 1490 + index * bodyFontSize * 1.35),
+	);
 
 	// 3-Column Summary Metrics Strip
-	const statsY = cardY + 1244;
+	const statsY = cardY + 1790;
 	const statsH = 168;
 	const statsX = cardX + 46;
 	const statsW = cardW - 92;
@@ -360,7 +356,7 @@ export async function renderPortraitPosterDataUrl(
 	});
 
 	// 3. Footer Brand Seal
-	const footY = 1780;
+	const footY = 2300;
 	if (logoImg) {
 		ctx.save();
 		drawRoundedRect(ctx, cardX, footY - 36, 72, 72, 20);
@@ -373,7 +369,10 @@ export async function renderPortraitPosterDataUrl(
 	ctx.textAlign = "left";
 	ctx.fillStyle = "#ffffff";
 	ctx.font = `600 32px ${SANS}`;
-	ctx.fillText("向北 · 吉大校园社区", cardX + 94, footY + 12);
+	ctx.fillText("向北 · 吉大校园社区", cardX + 94, footY - 3);
+	ctx.fillStyle = portrait.accent;
+	ctx.font = `600 26px ${SANS}`;
+	ctx.fillText(`${year} 年度回顾`, cardX + 94, footY + 34);
 
 	ctx.textAlign = "right";
 	ctx.fillStyle = "#f7c96e";
