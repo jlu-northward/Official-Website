@@ -569,29 +569,57 @@ export default function PublicChatRoomApp() {
 			}
 		};
 
+		const applyHeaderPin = () => {
+			const header = headerRef.current;
+			if (!header) return;
+			const remaining = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+			if (remaining > 0) {
+				header.style.transform = `translate3d(0, ${remaining}px, 0)`;
+			} else if (header.style.transform) {
+				header.style.transform = "";
+			}
+		};
+
 		// 路径 1：新版 App 宿主直接通告 keyboardInset（零 Surface Resize + 零整树样式重算）
 		if (supportsHostKeyboardInset()) {
 			const adoptHostInset = () => notifyHostKeyboardInsetAdopted(true);
 			adoptHostInset();
 			const unsubscribeHostReady = subscribeHostReady(adoptHostInset);
 
+			let pinRafId: number | null = null;
+			const scheduleHeaderPin = () => {
+				if (pinRafId === null) {
+					pinRafId = window.requestAnimationFrame(() => {
+						pinRafId = null;
+						applyHeaderPin();
+					});
+				}
+			};
+			const onHostShift = () => {
+				resetOuterScroll();
+				scheduleHeaderPin();
+			};
 			const onInset = (insetPx: number) => {
 				hostKbInsetRef.current = insetPx;
 				syncKeyboardSpacer();
 				applyKbState(insetPx > 20, insetPx);
-				resetOuterScroll();
+				onHostShift();
 			};
 			onInset(readHostKeyboardInset());
 			const unsubscribe = subscribeHostKeyboardInset(onInset);
-			window.addEventListener("scroll", resetOuterScroll, { passive: true });
-			vv?.addEventListener("scroll", resetOuterScroll);
+			window.addEventListener("scroll", onHostShift, { passive: true });
+			vv?.addEventListener("scroll", onHostShift);
+			vv?.addEventListener("resize", onHostShift);
 			return () => {
 				unsubscribe();
 				unsubscribeHostReady();
 				notifyHostKeyboardInsetAdopted(false);
+				if (pinRafId !== null) window.cancelAnimationFrame(pinRafId);
 				if (kbMeasureTimer !== null) window.clearTimeout(kbMeasureTimer);
-				window.removeEventListener("scroll", resetOuterScroll);
-				vv?.removeEventListener("scroll", resetOuterScroll);
+				window.removeEventListener("scroll", onHostShift);
+				vv?.removeEventListener("scroll", onHostShift);
+				vv?.removeEventListener("resize", onHostShift);
+				if (headerRef.current) headerRef.current.style.transform = "";
 				hostKbInsetRef.current = 0;
 				syncKeyboardSpacer();
 				composerRef.current?.setKeyboardOpen(false);
@@ -612,16 +640,8 @@ export default function PublicChatRoomApp() {
 					baselineHeight = curH;
 				}
 				const shrink = baselineHeight - curH;
-				applyKbState(shrink > 100, shrink);
-
-				const header = headerRef.current;
-				if (!header) return;
-				const remaining = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
-				if (remaining > 0) {
-					header.style.transform = `translate3d(0, ${remaining}px, 0)`;
-				} else if (header.style.transform) {
-					header.style.transform = "";
-				}
+				applyKbState(shrink > 20, shrink);
+				applyHeaderPin();
 			};
 			const onShift = () => {
 				resetOuterScroll();
