@@ -8,10 +8,12 @@ import {
 	extractMusicRefs,
 	formatShareDate,
 	musicRefKey,
+	normalizeLikeCount,
 	plainText,
 	renderCommentText,
 	renderInline,
 	renderMarkdown,
+	resolveCommentImages,
 	resolveShareAvatarUrl,
 	safeUrl,
 } from "../src/features/share/content.ts";
@@ -289,4 +291,31 @@ test("music lookup parses Netease & QQ responses and caches results", async () =
 	assert.equal(second[0].track?.name, "One Last Kiss");
 	assert.equal(second[1].track, null);
 	assert.equal(calls, 2);
+});
+
+test("normalizeLikeCount handles missing, negative, fractional, and positive counts", () => {
+	assert.equal(normalizeLikeCount(undefined), null);
+	assert.equal(normalizeLikeCount(null), null);
+	assert.equal(normalizeLikeCount(Number.NaN), null);
+	assert.equal(normalizeLikeCount(-5), 0);
+	assert.equal(normalizeLikeCount(0), 0);
+	assert.equal(normalizeLikeCount(12.8), 12);
+});
+
+test("resolveCommentImages filters unsafe URLs and caps count", () => {
+	assert.deepEqual(resolveCommentImages(null), []);
+	assert.deepEqual(
+		resolveCommentImages([
+			"https://northward.zone/media/1.jpg",
+			"javascript:alert(1)",
+			"https://northward.zone/media/2.jpg",
+			"https://northward.zone/media/3.jpg",
+			"https://northward.zone/media/4.jpg",
+		]),
+		[
+			"https://northward.zone/media/1.jpg",
+			"https://northward.zone/media/2.jpg",
+			"https://northward.zone/media/3.jpg",
+		],
+	);
 });
