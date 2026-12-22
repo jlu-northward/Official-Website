@@ -73,6 +73,16 @@ export default function PublicChatRoomApp() {
 
 	useEffect(() => {
 		if (!actionTarget) return;
+		const current = messages.find(
+			(m) => m.messageId === actionTarget.messageId,
+		);
+		if (!current || current.recalled) {
+			setActionTarget(null);
+		}
+	}, [actionTarget, messages]);
+
+	useEffect(() => {
+		if (!actionTarget) return;
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") setActionTarget(null);
 		};
@@ -256,7 +266,7 @@ export default function PublicChatRoomApp() {
 						<div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground embedded:mt-0 embedded:text-xs">
 							<span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
 							<span className="tabular-nums">
-								室内在线{" "}
+								当前在线{" "}
 								{connectionState === "connected"
 									? Math.max(1, onlineCount)
 									: Math.max(0, onlineCount)}{" "}

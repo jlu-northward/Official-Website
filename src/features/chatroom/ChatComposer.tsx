@@ -100,8 +100,10 @@ const ChatComposer = memo(function ChatComposer({
 		try {
 			await onSend("text", trimmed);
 		} catch (err) {
-			setText(trimmed);
-			requestAnimationFrame(() => resizeTextarea(textareaRef.current));
+			if ((err as { restoreDraft?: boolean } | null)?.restoreDraft) {
+				setText(trimmed);
+				requestAnimationFrame(() => resizeTextarea(textareaRef.current));
+			}
 			onError(err instanceof Error ? err.message : "发送失败，请稍后重试");
 		} finally {
 			setSending(false);
