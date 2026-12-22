@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiArrowRight, FiLock, FiMessageCircle } from "react-icons/fi";
+import { FiLock, FiMessageCircle } from "react-icons/fi";
 import AppLink from "../../components/ui/AppLink";
 import EmojiText from "../../components/ui/EmojiText";
 import { readHostAccessToken, subscribeHostAuth } from "../../lib/host-bridge";
@@ -62,7 +62,7 @@ export default function PublicChatRoomCard() {
 	return (
 		<AppLink
 			href="/chatroom/"
-			className="group relative flex items-center justify-between gap-3.5 rounded-xl border border-border/80 bg-card px-4 py-3.5 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-foreground/25 hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+			className="relative flex items-center rounded-xl border border-border/80 bg-card px-4 py-3.5 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-foreground/25 hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
 		>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-wrap items-center gap-2">
@@ -102,11 +102,6 @@ export default function PublicChatRoomCard() {
 					</span>
 				</p>
 			</div>
-
-			<span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground">
-				进入
-				<FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-			</span>
 		</AppLink>
 	);
 }
