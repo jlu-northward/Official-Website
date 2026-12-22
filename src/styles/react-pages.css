@@ -33,6 +33,7 @@ body.page-chatroom astro-island {
 }
 
 .chatroom-composer {
+	touch-action: manipulation;
 	padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
 }
 
