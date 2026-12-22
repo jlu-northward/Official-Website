@@ -146,27 +146,57 @@ export default function PublicChatRoomApp() {
 	}, [menuState]);
 
 	// App 内嵌态由 Flutter Scaffold(resizeToAvoidBottomInset: true) 原生缩放 WebView：
-	// 严禁写入 root.style.height / transform（否则 iOS 点输入框瞬间 visualViewport 早于 Flutter 约 50ms 触发，
-	// 会导致整页先往上弹一下再落回）；仅阻止外层 window.scrollY 意外滚动。
-	// 独立外部浏览器（非内嵌态，如外部 iOS Safari）则继续用 visualViewport 兜底。
+	// 严禁写入 root.style.height / transform（避免与原生缩放打架）；
+	// 但 iOS WKWebView 在 body 为 position: fixed 时仍会短暂拉高 visualViewport.offsetTop
+	// （此时 window.scrollY 仍为 0），因此必须检测 vv.offsetTop > 0 并立即 window.scrollTo(0, 0)，
+	// 若原生动画期间仍有残留 offsetTop，仅用纯 GPU transform 将顶部状态栏锚定在可视区顶端。
+	// 独立外部浏览器（非内嵌态，如外部 iOS Safari）继续使用 visualViewport 同步高度。
 	useEffect(() => {
 		const root = rootRef.current;
 		if (!root || typeof window === "undefined") return;
 		const vv = window.visualViewport;
 		const resetOuterScroll = () => {
-			if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+			const offsetTop = vv ? vv.offsetTop : 0;
+			if (
+				window.scrollY !== 0 ||
+				document.documentElement.scrollTop !== 0 ||
+				offsetTop > 0
+			) {
 				window.scrollTo(0, 0);
 			}
 		};
 
 		if (isEmbeddedEnvironment()) {
-			window.addEventListener("scroll", resetOuterScroll, { passive: true });
-			vv?.addEventListener("scroll", resetOuterScroll);
-			vv?.addEventListener("resize", resetOuterScroll);
+			let pinRafId: number | null = null;
+			const syncHeaderPin = () => {
+				pinRafId = null;
+				const header = headerRef.current;
+				if (!header) return;
+				const remaining = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+				if (remaining > 0) {
+					window.scrollTo(0, 0);
+					header.style.transform = `translate3d(0, ${remaining}px, 0)`;
+				} else if (header.style.transform) {
+					header.style.transform = "";
+				}
+			};
+			const onEmbeddedViewportShift = () => {
+				resetOuterScroll();
+				if (pinRafId === null) {
+					pinRafId = window.requestAnimationFrame(syncHeaderPin);
+				}
+			};
+			window.addEventListener("scroll", onEmbeddedViewportShift, {
+				passive: true,
+			});
+			vv?.addEventListener("scroll", onEmbeddedViewportShift);
+			vv?.addEventListener("resize", onEmbeddedViewportShift);
 			return () => {
-				window.removeEventListener("scroll", resetOuterScroll);
-				vv?.removeEventListener("scroll", resetOuterScroll);
-				vv?.removeEventListener("resize", resetOuterScroll);
+				if (pinRafId !== null) window.cancelAnimationFrame(pinRafId);
+				window.removeEventListener("scroll", onEmbeddedViewportShift);
+				vv?.removeEventListener("scroll", onEmbeddedViewportShift);
+				vv?.removeEventListener("resize", onEmbeddedViewportShift);
+				if (headerRef.current) headerRef.current.style.transform = "";
 			};
 		}
 
@@ -525,7 +555,7 @@ export default function PublicChatRoomApp() {
 			{/* 顶部信息栏：外部浏览器展示完整标题栏，App 内嵌 WebView 下收起重复标题仅保留紧凑状态条 */}
 			<header
 				ref={headerRef}
-				className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background px-3.5 embedded:h-10 sm:px-5"
+				className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background px-3.5 embedded:h-10 sm:px-5"
 			>
 				<div className="flex min-w-0 items-center gap-2.5">
 					<a

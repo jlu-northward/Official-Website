@@ -73,6 +73,7 @@ const ChatComposer = memo(
 		const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 		const fileInputRef = useRef<HTMLInputElement | null>(null);
 		const resizeRafRef = useRef<number | null>(null);
+		const focusResetTimerRef = useRef<number | null>(null);
 		const lastSendAtRef = useRef<number>(0);
 		const sendTouchHandledRef = useRef<boolean>(false);
 		const emojiOpenRef = useRef<boolean>(false);
@@ -134,6 +135,9 @@ const ChatComposer = memo(
 		return () => {
 			if (resizeRafRef.current !== null) {
 				window.cancelAnimationFrame(resizeRafRef.current);
+			}
+			if (focusResetTimerRef.current !== null) {
+				window.clearTimeout(focusResetTimerRef.current);
 			}
 		};
 	}, []);
@@ -356,20 +360,25 @@ const ChatComposer = memo(
 							placeholder={replyTarget ? `回复 ${replyTarget.senderNickname}…` : "聊点什么…"}
 							onFocus={() => {
 								setEmojiOpen(false);
-								if (
-									window.scrollY !== 0 ||
-									document.documentElement.scrollTop !== 0
-								) {
-									window.scrollTo(0, 0);
-								}
-								requestAnimationFrame(() => {
+								const resetViewportScroll = () => {
+									const offsetTop = window.visualViewport?.offsetTop ?? 0;
 									if (
 										window.scrollY !== 0 ||
-										document.documentElement.scrollTop !== 0
+										document.documentElement.scrollTop !== 0 ||
+										offsetTop > 0
 									) {
 										window.scrollTo(0, 0);
 									}
-								});
+								};
+								resetViewportScroll();
+								requestAnimationFrame(resetViewportScroll);
+								if (focusResetTimerRef.current !== null) {
+									window.clearTimeout(focusResetTimerRef.current);
+								}
+								focusResetTimerRef.current = window.setTimeout(() => {
+									focusResetTimerRef.current = null;
+									resetViewportScroll();
+								}, 50);
 							}}
 							onChange={(e) => {
 								const val = e.target.value;
