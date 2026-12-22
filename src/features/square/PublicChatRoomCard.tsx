@@ -91,14 +91,17 @@ export default function PublicChatRoomCard() {
 					)}
 				</div>
 
-				<p className="mt-1.5 flex items-center gap-1.5 truncate text-[12.5px] text-muted-foreground">
+				<p className="mt-1.5 flex items-center gap-1 text-[12.5px] text-muted-foreground">
 					{hasUnread && (
-						<span
-							aria-label="有新消息"
-							className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
-						/>
+						<span className="inline-flex shrink-0 items-center gap-1 font-medium text-red-500 dark:text-red-400">
+							<span
+								aria-hidden="true"
+								className="h-1.5 w-1.5 rounded-full bg-red-500 dark:bg-red-400"
+							/>
+							<span>[新消息]</span>
+						</span>
 					)}
-					<span className="truncate">
+					<span className="min-w-0 truncate">
 						<EmojiText text={formatPreviewLine(preview)} />
 					</span>
 				</p>
