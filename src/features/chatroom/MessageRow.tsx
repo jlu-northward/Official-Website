@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { FiAlertCircle, FiLoader, FiRotateCcw } from "react-icons/fi";
 import EmojiText from "../../components/ui/EmojiText";
 import { openAppPage, supportsAppPage } from "../../lib/host-bridge";
-import { isServerMessageId } from "./storage";
+import { formatQuotePreviewText, isServerMessageId } from "./storage";
 import type { PublicChatRoomMessage } from "./types";
 
 const TWO_MINUTES_MS = 2 * 60 * 1000;
@@ -129,7 +129,7 @@ const MessageRow = memo(
 			<div
 				data-msg-id={message.messageId}
 				data-row-key={rowKey}
-				className={`chatroom-row touch-pan-y ${
+				className={`chatroom-row w-full min-w-0 touch-pan-y ${
 					highlighted ? "chatroom-row-highlight" : ""
 				} ${animateEnter ? "chatroom-msg-enter" : ""}`}
 			>
@@ -142,14 +142,14 @@ const MessageRow = memo(
 				)}
 
 				{message.recalled ? (
-					<div className="my-2 flex justify-center">
-						<span className="rounded-full bg-muted/65 px-3 py-1 text-[11.5px] text-muted-foreground">
+					<div className="my-2 flex justify-center px-4">
+						<span className="max-w-full truncate rounded-full bg-muted/65 px-3 py-1 text-[11.5px] text-muted-foreground">
 							{message.mine ? "你" : message.senderNickname} 撤回了一条消息
 						</span>
 					</div>
 				) : (
 					<div
-						className={`group flex items-start gap-2.5 px-3.5 py-1.5 sm:px-5 ${
+						className={`group flex w-full min-w-0 items-start gap-2.5 px-3.5 py-1.5 sm:px-5 ${
 							message.mine ? "flex-row-reverse" : "flex-row"
 						}`}
 					>
@@ -182,7 +182,7 @@ const MessageRow = memo(
 							}`}
 						>
 							<div
-								className={`mb-1 flex min-h-[18px] items-center text-[11.5px] leading-[18px] text-muted-foreground ${
+								className={`mb-1 flex min-h-[18px] max-w-full items-center text-[11.5px] leading-[18px] text-muted-foreground ${
 									message.mine ? "flex-row-reverse" : "flex-row"
 								}`}
 							>
@@ -192,7 +192,7 @@ const MessageRow = memo(
 							</div>
 
 							<div
-								className={`flex items-end gap-1.5 ${
+								className={`flex min-w-0 max-w-full items-end gap-1.5 ${
 									message.mine ? "flex-row-reverse" : "flex-row"
 								}`}
 							>
@@ -200,12 +200,16 @@ const MessageRow = memo(
 									data-bubble-msg-id={
 										isConfirmed ? message.messageId : undefined
 									}
-									className={`flex flex-col ${
+									className={`flex min-w-0 max-w-full flex-col ${
 										message.mine ? "items-end" : "items-start"
 									} select-none [-webkit-touch-callout:none] sm:select-text`}
 								>
 									{message.type === "image" ? (
-										<div className="flex flex-col gap-1">
+										<div
+											className={`flex min-w-0 max-w-full flex-col gap-1 ${
+												message.mine ? "items-end" : "items-start"
+											}`}
+										>
 											{quoted && (
 												<button
 													type="button"
@@ -213,12 +217,12 @@ const MessageRow = memo(
 														e.stopPropagation();
 														onJumpToMessage(quoted.messageId);
 													}}
-													className={`flex max-w-[230px] items-center gap-1.5 rounded-xl border border-border/60 bg-muted/75 px-2.5 py-1.5 text-left text-[11.5px] text-muted-foreground hover:bg-muted sm:max-w-[280px] ${
+													className={`flex max-w-[min(230px,100%)] items-center gap-1.5 overflow-hidden rounded-xl border border-border/60 bg-muted/75 px-2.5 py-1.5 text-left text-[11.5px] text-muted-foreground hover:bg-muted sm:max-w-[min(280px,100%)] ${
 														message.mine ? "self-end" : "self-start"
 													}`}
 												>
 													<span className="h-3.5 w-0.5 shrink-0 rounded-full bg-primary/70" />
-													<span className="line-clamp-2 min-w-0 break-words">
+													<span className="line-clamp-2 min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere]">
 														<span className="font-medium text-foreground/80">
 															{quoted.senderNickname}：
 														</span>
@@ -229,7 +233,9 @@ const MessageRow = memo(
 														) : quoted.type === "image" ? (
 															<span>[图片]</span>
 														) : (
-															<EmojiText text={quoted.content} />
+															<EmojiText
+																text={formatQuotePreviewText(quoted.content)}
+															/>
 														)}
 													</span>
 												</button>
@@ -237,7 +243,7 @@ const MessageRow = memo(
 											<button
 												type="button"
 												onClick={() => onPreviewImage(message.content)}
-												className={`relative block overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none active:scale-[0.99] ${
+												className={`relative block max-w-full overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none active:scale-[0.99] ${
 													message.localState === "sending"
 														? "opacity-80"
 														: "opacity-100"
@@ -252,7 +258,7 @@ const MessageRow = memo(
 													alt="聊天室图片"
 													loading="lazy"
 													decoding="async"
-													className="pointer-events-none max-h-60 min-h-[96px] min-w-[96px] max-w-[230px] object-cover sm:max-w-[280px]"
+													className="pointer-events-none max-h-60 min-h-[96px] min-w-[96px] max-w-[min(230px,100%)] object-cover sm:max-w-[min(280px,100%)]"
 												/>
 												{message.localState === "sending" && (
 													<span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
@@ -263,7 +269,7 @@ const MessageRow = memo(
 										</div>
 									) : (
 										<div
-											className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed ${
+											className={`min-w-0 max-w-full overflow-hidden rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed ${
 												message.mine
 													? "rounded-tr-md bg-primary text-primary-foreground"
 													: "rounded-tl-md border border-border/70 bg-card text-foreground"
@@ -284,7 +290,7 @@ const MessageRow = memo(
 														e.stopPropagation();
 														onJumpToMessage(quoted.messageId);
 													}}
-													className={`mb-2 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] leading-snug ${
+													className={`mb-2 flex w-full min-w-0 max-w-full items-center gap-2 overflow-hidden rounded-xl px-2.5 py-1.5 text-left text-[12px] leading-snug ${
 														message.mine
 															? "bg-black/15 text-primary-foreground/90 hover:bg-black/20"
 															: "bg-muted/75 text-muted-foreground hover:bg-muted"
@@ -297,7 +303,7 @@ const MessageRow = memo(
 																: "bg-primary/70"
 														}`}
 													/>
-													<div className="min-w-0 flex-1">
+													<div className="min-w-0 flex-1 overflow-hidden">
 														<div
 															className={`truncate text-[11px] font-semibold ${
 																message.mine
@@ -307,13 +313,15 @@ const MessageRow = memo(
 														>
 															{quoted.senderNickname}
 														</div>
-														<div className="line-clamp-2 break-words opacity-85">
+														<div className="line-clamp-2 whitespace-normal break-words [overflow-wrap:anywhere] opacity-85">
 															{quoted.recalled ? (
 																<span className="italic">原消息已撤回</span>
 															) : quoted.type === "image" ? (
 																<span>[图片]</span>
 															) : (
-																<EmojiText text={quoted.content} />
+																<EmojiText
+																	text={formatQuotePreviewText(quoted.content)}
+																/>
 															)}
 														</div>
 													</div>
@@ -332,7 +340,9 @@ const MessageRow = memo(
 														)}
 												</button>
 											)}
-											<EmojiText text={message.content} />
+											<div className="min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+												<EmojiText text={message.content} />
+											</div>
 										</div>
 									)}
 								</div>

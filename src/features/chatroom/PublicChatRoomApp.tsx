@@ -103,12 +103,17 @@ function computeFloatingMenuLayout(
 	const placement: "above" | "below" =
 		relTop - 52 >= headerHeight + 4 ? "above" : "below";
 
+	const maxBelowTop = Math.max(headerHeight + 8, rootRect.height - 64);
+
 	return {
 		left,
 		width: menuWidth,
 		arrowLeft,
 		placement,
-		top: placement === "below" ? relBottom + 10 : undefined,
+		top:
+			placement === "below"
+				? Math.min(Math.max(headerHeight + 8, relBottom + 10), maxBelowTop)
+				: undefined,
 		bottom:
 			placement === "above"
 				? Math.max(12, rootRect.height - relTop + 10)
@@ -1440,9 +1445,9 @@ export default function PublicChatRoomApp() {
 					onContextMenu={handleListContextMenu}
 					onClickCapture={handleListClickCapture}
 					onClick={handleListClick}
-					className="chatroom-scroll-area scrollbar-hide flex h-full flex-col-reverse overflow-y-auto overscroll-contain"
+					className="chatroom-scroll-area scrollbar-hide flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain"
 				>
-					<div className="flex min-h-full shrink-0 flex-col justify-start pb-4 pt-3">
+					<div className="flex min-h-full w-full min-w-0 shrink-0 flex-col justify-start pb-4 pt-3">
 						<MessageListContent
 							messages={messages}
 							timeHeaderFlags={timeHeaderFlags}

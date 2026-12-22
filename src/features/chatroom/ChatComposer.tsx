@@ -13,6 +13,7 @@ import EmojiText from "../../components/ui/EmojiText";
 import { Button } from "../../components/ui/button";
 import { EMOJI_MAP } from "../share/emojis";
 import ChatEmojiPanel from "./ChatEmojiPanel";
+import { formatQuotePreviewText } from "./storage";
 import type {
 	PublicChatRoomMessage,
 	PublicChatRoomQuotedMessage,
@@ -494,17 +495,22 @@ const ChatComposer = memo(
 
 						{/* 引用回复预览条 */}
 						{replyTarget && (
-							<div className="mb-2 flex items-center gap-2 rounded-xl border border-border/70 bg-muted/60 px-3 py-1.5 text-xs">
+							<div className="mb-2 flex min-w-0 max-w-full items-center gap-2 overflow-hidden rounded-xl border border-border/70 bg-muted/60 px-3 py-1.5 text-xs leading-5">
 								<span className="h-4 w-0.5 shrink-0 rounded-full bg-primary" />
-								<div className="min-w-0 flex-1">
-									<span className="font-semibold text-foreground/85">
-										回复 {replyTarget.senderNickname}：
+								<div className="flex min-w-0 flex-1 items-center overflow-hidden">
+									<span className="max-w-[45%] shrink-0 truncate font-semibold text-foreground/85">
+										回复 {replyTarget.senderNickname}
 									</span>
-									<span className="truncate text-muted-foreground">
+									<span className="shrink-0 font-semibold text-foreground/85">
+										：
+									</span>
+									<span className="min-w-0 flex-1 truncate text-muted-foreground">
 										{replyTarget.type === "image" ? (
 											"[图片]"
 										) : (
-											<EmojiText text={replyTarget.content} />
+											<EmojiText
+												text={formatQuotePreviewText(replyTarget.content)}
+											/>
 										)}
 									</span>
 								</div>
@@ -533,7 +539,7 @@ const ChatComposer = memo(
 						{/* 现代一体胶囊输入栏 */}
 						<div
 							onClick={handleCapsuleClick}
-							className="flex items-end gap-1.5 rounded-[24px] border border-border/75 bg-muted/70 p-1.5 pl-2 transition-colors focus-within:border-primary/60 dark:bg-card"
+							className="flex min-w-0 max-w-full items-end gap-1.5 rounded-[24px] border border-border/75 bg-muted/70 p-1.5 pl-2 transition-colors focus-within:border-primary/60 dark:bg-card"
 						>
 							<Button
 								type="button"
@@ -675,7 +681,7 @@ const ChatComposer = memo(
 											void handleSubmit();
 										}
 									}}
-									className="w-full resize-none bg-transparent text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:opacity-50"
+									className="w-full min-w-0 resize-none break-words [overflow-wrap:anywhere] bg-transparent text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:opacity-50"
 								/>
 							</div>
 

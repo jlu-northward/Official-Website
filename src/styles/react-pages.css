@@ -100,12 +100,13 @@ body.page-chatroom astro-island {
 /* CSS Grid 零回流自动撑高 textarea，打字不触发强制同步 scrollHeight 回流 */
 .chatroom-autogrow {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 }
 
 .chatroom-autogrow::after {
 	content: attr(data-replicated-value) " ";
 	white-space: pre-wrap;
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 	word-break: break-word;
 	visibility: hidden;
 	pointer-events: none;
@@ -114,12 +115,14 @@ body.page-chatroom astro-island {
 .chatroom-autogrow > textarea,
 .chatroom-autogrow::after {
 	grid-area: 1 / 1 / 2 / 2;
+	min-width: 0;
 	font: inherit;
 	line-height: 1.5rem;
 	padding: 0.375rem 0.375rem 0.375rem 0.25rem;
 	min-height: 36px;
 	max-height: 108px;
 	overflow-y: auto;
+	overflow-wrap: anywhere;
 }
 
 .chatroom-autogrow::after {
