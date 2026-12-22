@@ -23,7 +23,7 @@ import {
 	requestHostImageSave,
 	supportsHostCapability,
 } from "../../lib/host-bridge";
-import ChatComposer from "./ChatComposer";
+import ChatComposer, { type ChatComposerHandle } from "./ChatComposer";
 import MessageRow, {
 	type BubbleAnchorRect,
 	isWithinSelfRecallWindow,
@@ -71,21 +71,33 @@ export default function PublicChatRoomApp() {
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const headerRef = useRef<HTMLElement | null>(null);
 	const listRef = useRef<HTMLDivElement | null>(null);
+	const composerRef = useRef<ChatComposerHandle | null>(null);
 	const pinnedRef = useRef<boolean>(true);
 	const prevScrollHeightRef = useRef<number | null>(null);
 	const didInitialScrollRef = useRef<boolean>(false);
 	const highlightTimerRef = useRef<number | null>(null);
+	const pinRafRef = useRef<number | null>(null);
+	const scrollRafRef = useRef<number | null>(null);
+	const isTouchingListRef = useRef<boolean>(false);
+	const listTouchStartYRef = useRef<number | null>(null);
+	const didDismissOnDragRef = useRef<boolean>(false);
+	const programmaticScrollUntilRef = useRef<number>(0);
+	const lastSmoothScrollAtRef = useRef<number>(0);
+	const lastTailKeyRef = useRef<string | null>(null);
+	const knownKeysRef = useRef<Set<string>>(new Set());
+	const menuOpenRef = useRef<boolean>(false);
 
 	const [menuState, setMenuState] = useState<FloatingMenuState | null>(null);
 	const [replyTarget, setReplyTarget] = useState<PublicChatRoomMessage | null>(
 		null,
 	);
-	const [focusNonce, setFocusNonce] = useState(0);
 	const [highlightedId, setHighlightedId] = useState<string | null>(null);
 	const [recallingId, setRecallingId] = useState<string | null>(null);
 	const [toast, setToast] = useState<string | null>(null);
 	const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 	const [savingImage, setSavingImage] = useState(false);
+
+	menuOpenRef.current = Boolean(menuState);
 
 	const showToast = useCallback((msg: string) => {
 		setToast(msg);
@@ -102,7 +114,24 @@ export default function PublicChatRoomApp() {
 			if (highlightTimerRef.current !== null) {
 				window.clearTimeout(highlightTimerRef.current);
 			}
+			if (pinRafRef.current !== null) {
+				window.cancelAnimationFrame(pinRafRef.current);
+			}
+			if (scrollRafRef.current !== null) {
+				window.cancelAnimationFrame(scrollRafRef.current);
+			}
 		};
+	}, []);
+
+	const schedulePinToBottom = useCallback(() => {
+		if (!pinnedRef.current || pinRafRef.current !== null) return;
+		pinRafRef.current = window.requestAnimationFrame(() => {
+			pinRafRef.current = null;
+			const el = listRef.current;
+			if (el && pinnedRef.current) {
+				el.scrollTop = el.scrollHeight;
+			}
+		});
 	}, []);
 
 	// 若弹窗或引用目标对应的消息被撤回，自动清理
@@ -135,7 +164,7 @@ export default function PublicChatRoomApp() {
 	}, [menuState]);
 
 	// iOS WKWebView & Android WebView 软键盘视口同步：
-	// 直接在 rAF 内同步根节点高度与偏移（零 React 重渲染），避免 iOS 顶栏被推走或键盘动画掉帧
+	// 用 GPU transform 替代 top 偏移，并在键盘弹出时收起底部安全区留白，消除双重回流与跳动
 	useEffect(() => {
 		const root = rootRef.current;
 		if (!root || typeof window === "undefined") return;
@@ -148,19 +177,28 @@ export default function PublicChatRoomApp() {
 			rafId = null;
 			const height = Math.round(vv.height);
 			const offsetTop = Math.max(0, Math.round(vv.offsetTop));
-			if (lastHeight > 0 && Math.abs(height - lastHeight) > 8) {
-				setMenuState((prev) => (prev ? null : prev));
+			const keyboardOpen = window.innerHeight - height > 120;
+			root.dataset.keyboardOpen = keyboardOpen ? "true" : "false";
+
+			if (lastHeight > 0 && Math.abs(height - lastHeight) > 8 && menuOpenRef.current) {
+				setMenuState(null);
 			}
 			lastHeight = height;
-			root.style.height = `${height}px`;
-			root.style.top = `${offsetTop}px`;
+
+			// Android adjustResize 模式下 window.innerHeight 已同步缩小，无需强写内联高度
+			if (Math.abs(height - window.innerHeight) <= 1 && offsetTop === 0) {
+				if (root.style.height) root.style.height = "";
+				if (root.style.transform) root.style.transform = "";
+			} else {
+				root.style.height = `${height}px`;
+				root.style.transform =
+					offsetTop > 0 ? `translate3d(0, ${offsetTop}px, 0)` : "";
+			}
+
 			if (offsetTop === 0 && window.scrollY !== 0) {
 				window.scrollTo(0, 0);
 			}
-			const el = listRef.current;
-			if (el && pinnedRef.current) {
-				el.scrollTop = el.scrollHeight;
-			}
+			schedulePinToBottom();
 		};
 
 		const scheduleApply = () => {
@@ -175,10 +213,11 @@ export default function PublicChatRoomApp() {
 			if (rafId !== null) window.cancelAnimationFrame(rafId);
 			vv.removeEventListener("resize", scheduleApply);
 			vv.removeEventListener("scroll", scheduleApply);
+			delete root.dataset.keyboardOpen;
 			root.style.height = "";
-			root.style.top = "";
+			root.style.transform = "";
 		};
-	}, []);
+	}, [schedulePinToBottom]);
 
 	// 预先按消息列表缓存居中时间头布尔数组，避免每次状态更新重复 new Date()
 	const timeHeaderFlags = useMemo(() => {
@@ -198,10 +237,38 @@ export default function PublicChatRoomApp() {
 		return flags;
 	}, [messages]);
 
+	// 仅标记首屏之后新追加到尾部的消息播放轻柔渐入动画，历史加载与翻页绝不触发
+	const freshEnterKeys = useMemo(() => {
+		const fresh = new Set<string>();
+		const known = knownKeysRef.current;
+		const hasBaseline = didInitialScrollRef.current && known.size > 0;
+		const prevTailKey = lastTailKeyRef.current;
+		const nextTailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+		const nextTailKey = nextTailMsg
+			? getMessageRenderKey(nextTailMsg, messages.length - 1)
+			: null;
+
+		if (hasBaseline && nextTailKey && nextTailKey !== prevTailKey) {
+			for (let i = messages.length - 1; i >= 0; i--) {
+				const k = getMessageRenderKey(messages[i], i);
+				if (known.has(k)) break;
+				fresh.add(k);
+				if (fresh.size >= 3) break;
+			}
+		}
+		for (let i = 0; i < messages.length; i++) {
+			known.add(getMessageRenderKey(messages[i], i));
+		}
+		return fresh;
+	}, [messages]);
+
 	const scrollToBottom = useCallback(
 		(smooth = false) => {
 			const el = listRef.current;
 			if (!el) return;
+			if (smooth) {
+				programmaticScrollUntilRef.current = performance.now() + 380;
+			}
 			el.scrollTo({
 				top: el.scrollHeight,
 				behavior: smooth ? "smooth" : "auto",
@@ -213,10 +280,20 @@ export default function PublicChatRoomApp() {
 		[clearUnreadBelow, setPinnedToBottom],
 	);
 
-	// 向上翻页保持视觉锚点不跳动；位于底部时自动吸底
+	// 向上翻页保持视觉锚点不跳动；新消息到达且位于底部时轻柔平滑滚到底部
 	useLayoutEffect(() => {
 		const el = listRef.current;
 		if (!el) return;
+
+		const nextTailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+		const nextTailKey = nextTailMsg
+			? getMessageRenderKey(nextTailMsg, messages.length - 1)
+			: null;
+		const tailAppended =
+			didInitialScrollRef.current &&
+			nextTailKey !== null &&
+			nextTailKey !== lastTailKeyRef.current;
+		lastTailKeyRef.current = nextTailKey;
 
 		if (prevScrollHeightRef.current !== null) {
 			const delta = el.scrollHeight - prevScrollHeightRef.current;
@@ -232,52 +309,97 @@ export default function PublicChatRoomApp() {
 		}
 
 		if (pinnedRef.current) {
-			el.scrollTop = el.scrollHeight;
+			const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+			const now = performance.now();
+			const shouldSmooth =
+				tailAppended &&
+				!isTouchingListRef.current &&
+				gap > 4 &&
+				gap < 320 &&
+				now - lastSmoothScrollAtRef.current > 180;
+			if (shouldSmooth) {
+				lastSmoothScrollAtRef.current = now;
+				programmaticScrollUntilRef.current = now + 380;
+				el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+			} else {
+				el.scrollTop = el.scrollHeight;
+			}
 		}
 	}, [messages]);
 
-	// 表情面板或引用栏展开导致消息区高度变化时，rAF 合并贴底避免布局抖动
+	// 表情面板或引用栏展开导致消息区高度变化时，复用统一 rAF 贴底避免与 visualViewport 重复回流
 	useEffect(() => {
 		const el = listRef.current;
 		if (!el || typeof ResizeObserver === "undefined") return;
-		let rafId: number | null = null;
 		const observer = new ResizeObserver(() => {
-			if (!pinnedRef.current || rafId !== null) return;
-			rafId = window.requestAnimationFrame(() => {
-				rafId = null;
-				if (pinnedRef.current && listRef.current) {
-					listRef.current.scrollTop = listRef.current.scrollHeight;
-				}
-			});
+			schedulePinToBottom();
 		});
 		observer.observe(el);
-		return () => {
-			if (rafId !== null) window.cancelAnimationFrame(rafId);
-			observer.disconnect();
-		};
-	}, []);
+		return () => observer.disconnect();
+	}, [schedulePinToBottom]);
 
 	const handleScroll = useCallback(() => {
-		setMenuState((prev) => (prev ? null : prev));
-		const el = listRef.current;
-		if (!el) return;
-		const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-		const isPinned = distanceToBottom < 80;
-		if (isPinned !== pinnedRef.current) {
-			pinnedRef.current = isPinned;
-			setPinnedToBottom(isPinned);
+		if (menuOpenRef.current) {
+			setMenuState(null);
 		}
-		if (el.scrollTop < 72 && hasMore && !loadingMore && !loadingInitial) {
-			prevScrollHeightRef.current = el.scrollHeight;
-			void loadOlderMessages();
-		}
+		if (scrollRafRef.current !== null) return;
+		scrollRafRef.current = window.requestAnimationFrame(() => {
+			scrollRafRef.current = null;
+			const el = listRef.current;
+			if (!el) return;
+			const distanceToBottom =
+				el.scrollHeight - el.scrollTop - el.clientHeight;
+			const inProgrammaticGlide =
+				performance.now() < programmaticScrollUntilRef.current &&
+				!isTouchingListRef.current;
+			if (!inProgrammaticGlide) {
+				const isPinned = distanceToBottom < 80;
+				if (isPinned !== pinnedRef.current) {
+					pinnedRef.current = isPinned;
+					setPinnedToBottom(isPinned);
+				}
+			}
+			if (el.scrollTop < 72 && hasMore && !loadingMore && !loadingInitial) {
+				prevScrollHeightRef.current = el.scrollHeight;
+				void loadOlderMessages();
+			}
+		});
 	}, [hasMore, loadOlderMessages, loadingInitial, loadingMore, setPinnedToBottom]);
 
-	const handleImageLoad = useCallback(() => {
-		const el = listRef.current;
-		if (!el || !pinnedRef.current) return;
-		el.scrollTop = el.scrollHeight;
+	const handleListTouchStart = useCallback((e: React.TouchEvent) => {
+		isTouchingListRef.current = true;
+		programmaticScrollUntilRef.current = 0;
+		didDismissOnDragRef.current = false;
+		listTouchStartYRef.current =
+			e.touches.length === 1 ? e.touches[0].clientY : null;
 	}, []);
+
+	const handleListTouchMove = useCallback((e: React.TouchEvent) => {
+		if (didDismissOnDragRef.current || listTouchStartYRef.current === null) {
+			return;
+		}
+		if (e.touches.length !== 1) return;
+		if (Math.abs(e.touches[0].clientY - listTouchStartYRef.current) > 10) {
+			didDismissOnDragRef.current = true;
+			composerRef.current?.dismissInput();
+		}
+	}, []);
+
+	const handleListTouchEnd = useCallback(() => {
+		isTouchingListRef.current = false;
+		listTouchStartYRef.current = null;
+		didDismissOnDragRef.current = false;
+	}, []);
+
+	const handleListClick = useCallback((e: React.MouseEvent) => {
+		const target = e.target as HTMLElement | null;
+		if (target?.closest("button, a, img, [role='menu']")) return;
+		composerRef.current?.dismissInput();
+	}, []);
+
+	const handleImageLoad = useCallback(() => {
+		schedulePinToBottom();
+	}, [schedulePinToBottom]);
 
 	const handleSend = useCallback(
 		async (
@@ -314,7 +436,7 @@ export default function PublicChatRoomApp() {
 		}
 		setReplyTarget(menuState.message);
 		setMenuState(null);
-		setFocusNonce((n) => n + 1);
+		composerRef.current?.focusInput();
 	}, [menuState, muted, showToast]);
 
 	const handleCopyAction = useCallback(async () => {
@@ -549,7 +671,12 @@ export default function PublicChatRoomApp() {
 				<div
 					ref={listRef}
 					onScroll={handleScroll}
-					className="h-full overflow-y-auto overscroll-contain pb-4 pt-3 scrollbar-hide"
+					onTouchStart={handleListTouchStart}
+					onTouchMove={handleListTouchMove}
+					onTouchEnd={handleListTouchEnd}
+					onTouchCancel={handleListTouchEnd}
+					onClick={handleListClick}
+					className="chatroom-scroll-area h-full overflow-y-auto overscroll-contain pb-4 pt-3 scrollbar-hide"
 				>
 					{loadingInitial ? (
 						<div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -605,20 +732,24 @@ export default function PublicChatRoomApp() {
 									<p className="text-xs">发一条消息，开启今天的校园闲聊吧</p>
 								</div>
 							) : (
-								messages.map((msg, idx) => (
-									<MessageRow
-										key={getMessageRenderKey(msg, idx)}
-										message={msg}
-										showTimeHeader={timeHeaderFlags[idx]}
-										selected={menuState?.message.messageId === msg.messageId}
-										highlighted={highlightedId === msg.messageId}
-										onPreviewImage={setPreviewImageUrl}
-										onImageLoad={handleImageLoad}
-										onOpenMenu={handleOpenMenu}
-										onJumpToMessage={handleJumpToMessage}
-										onRetry={handleRetry}
-									/>
-								))
+								messages.map((msg, idx) => {
+									const rowKey = getMessageRenderKey(msg, idx);
+									return (
+										<MessageRow
+											key={rowKey}
+											message={msg}
+											showTimeHeader={timeHeaderFlags[idx]}
+											selected={menuState?.message.messageId === msg.messageId}
+											highlighted={highlightedId === msg.messageId}
+											animateEnter={freshEnterKeys.has(rowKey)}
+											onPreviewImage={setPreviewImageUrl}
+											onImageLoad={handleImageLoad}
+											onOpenMenu={handleOpenMenu}
+											onJumpToMessage={handleJumpToMessage}
+											onRetry={handleRetry}
+										/>
+									);
+								})
 							)}
 						</>
 					)}
@@ -646,10 +777,10 @@ export default function PublicChatRoomApp() {
 
 			{/* 独立输入区（打字不触发消息列表重渲染） */}
 			<ChatComposer
+				ref={composerRef}
 				muted={muted}
 				disabled={Boolean(error && messages.length === 0)}
 				replyTarget={replyTarget}
-				focusNonce={focusNonce}
 				onClearReply={handleClearReply}
 				onSend={handleSend}
 				onError={showToast}

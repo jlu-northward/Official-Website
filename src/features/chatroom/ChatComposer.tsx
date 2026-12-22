@@ -1,4 +1,12 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import {
+	forwardRef,
+	memo,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from "react";
 import {
 	FiArrowUp,
 	FiDelete,
@@ -17,11 +25,15 @@ import type {
 	PublicChatRoomQuotedMessage,
 } from "./types";
 
+export interface ChatComposerHandle {
+	dismissInput: () => void;
+	focusInput: () => void;
+}
+
 interface ChatComposerProps {
 	muted: boolean;
 	disabled: boolean;
 	replyTarget: PublicChatRoomMessage | null;
-	focusNonce: number;
 	onClearReply: () => void;
 	onSend: (
 		type: ChatRoomMessageType,
@@ -49,27 +61,52 @@ function toQuotedSnapshot(
 	};
 }
 
-const ChatComposer = memo(function ChatComposer({
-	muted,
-	disabled,
-	replyTarget,
-	focusNonce,
-	onClearReply,
-	onSend,
-	onError,
-}: ChatComposerProps) {
-	const [text, setText] = useState("");
-	const [uploadingImage, setUploadingImage] = useState(false);
-	const [emojiOpen, setEmojiOpen] = useState(false);
+const ChatComposer = memo(
+	forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer(
+		{ muted, disabled, replyTarget, onClearReply, onSend, onError },
+		ref,
+	) {
+		const [text, setText] = useState("");
+		const [uploadingImage, setUploadingImage] = useState(false);
+		const [emojiOpen, setEmojiOpen] = useState(false);
 
-	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
-	const resizeRafRef = useRef<number | null>(null);
-	const lastSendAtRef = useRef<number>(0);
-	const sendTouchHandledRef = useRef<boolean>(false);
+		const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+		const fileInputRef = useRef<HTMLInputElement | null>(null);
+		const resizeRafRef = useRef<number | null>(null);
+		const lastSendAtRef = useRef<number>(0);
+		const sendTouchHandledRef = useRef<boolean>(false);
+		const emojiOpenRef = useRef<boolean>(false);
+		emojiOpenRef.current = emojiOpen;
 
-	const blocked = muted || disabled;
-	const canSendText = !blocked && !uploadingImage && text.trim().length > 0;
+		const blocked = muted || disabled;
+		const canSendText = !blocked && !uploadingImage && text.trim().length > 0;
+
+		useImperativeHandle(
+			ref,
+			() => ({
+				dismissInput() {
+					if (
+						textareaRef.current &&
+						document.activeElement === textareaRef.current
+					) {
+						textareaRef.current.blur();
+					}
+					if (emojiOpenRef.current) {
+						setEmojiOpen(false);
+					}
+				},
+				focusInput() {
+					if (blocked) return;
+					if (emojiOpenRef.current) {
+						setEmojiOpen(false);
+					}
+					requestAnimationFrame(() => {
+						textareaRef.current?.focus();
+					});
+				},
+			}),
+			[blocked],
+		);
 
 	const scheduleTextareaResize = useCallback(
 		(el: HTMLTextAreaElement | null, value: string) => {
@@ -100,14 +137,6 @@ const ChatComposer = memo(function ChatComposer({
 			}
 		};
 	}, []);
-
-	useEffect(() => {
-		if (focusNonce <= 0 || blocked) return;
-		setEmojiOpen(false);
-		requestAnimationFrame(() => {
-			textareaRef.current?.focus();
-		});
-	}, [blocked, focusNonce]);
 
 	const insertEmoji = useCallback(
 		(code: string) => {
@@ -229,7 +258,7 @@ const ChatComposer = memo(function ChatComposer({
 	};
 
 	return (
-		<div className="shrink-0 border-t border-border/60 bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4">
+		<div className="chatroom-composer shrink-0 border-t border-border/60 bg-background px-3 pt-2 sm:px-4">
 			{muted ? (
 				<div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-[13px] font-medium text-amber-700 dark:text-amber-300">
 					<FiLock className="h-4 w-4 shrink-0" />
@@ -383,7 +412,8 @@ const ChatComposer = memo(function ChatComposer({
 					{emojiOpen && (
 						<div
 							aria-label="向北表情面板"
-							className="mt-2.5 overflow-hidden rounded-2xl border border-border/75 bg-card shadow-sm"
+							style={{ contain: "layout style paint" }}
+							className="mt-2.5 overflow-hidden rounded-2xl border border-border/75 bg-card"
 						>
 							<div className="grid max-h-[212px] grid-cols-7 gap-1 overflow-y-auto p-2 scrollbar-hide sm:grid-cols-9">
 								{EMOJI_ENTRIES.map(([code, name]) => (
@@ -427,6 +457,7 @@ const ChatComposer = memo(function ChatComposer({
 			)}
 		</div>
 	);
-});
+	}),
+);
 
 export default ChatComposer;

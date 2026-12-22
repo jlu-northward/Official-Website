@@ -12,6 +12,35 @@ body.page-chatroom {
 	overscroll-behavior: none;
 }
 
+.chatroom-scroll-area {
+	touch-action: pan-y;
+	-webkit-overflow-scrolling: touch;
+	will-change: scroll-position;
+}
+
+.chatroom-composer {
+	padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+[data-keyboard-open="true"] .chatroom-composer {
+	padding-bottom: 0.5rem;
+}
+
+@keyframes chatroomMsgEnter {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 6px, 0);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+.chatroom-msg-enter {
+	animation: chatroomMsgEnter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Client-aligned tokens are opt-in per React route, never inherited by the site. */
 .react-page-theme {
 	--background: 48 20% 97%;

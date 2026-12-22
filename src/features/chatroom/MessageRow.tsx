@@ -76,6 +76,7 @@ interface MessageRowProps {
 	showTimeHeader: boolean;
 	selected: boolean;
 	highlighted: boolean;
+	animateEnter: boolean;
 	onPreviewImage: (url: string) => void;
 	onImageLoad: () => void;
 	onOpenMenu: (message: PublicChatRoomMessage, rect: BubbleAnchorRect) => void;
@@ -89,6 +90,7 @@ const MessageRow = memo(
 		showTimeHeader,
 		selected,
 		highlighted,
+		animateEnter,
 		onPreviewImage,
 		onImageLoad,
 		onOpenMenu,
@@ -233,10 +235,10 @@ const MessageRow = memo(
 		return (
 			<div
 				data-msg-id={message.messageId}
-				className={`chatroom-row transition-colors duration-500 ${
+				className={`chatroom-row touch-pan-y transition-colors duration-500 ${
 					highlighted ? "bg-primary/10" : ""
-				}`}
-				style={{ contain: "layout style" }}
+				} ${animateEnter ? "chatroom-msg-enter" : ""}`}
+				style={{ contain: "layout style paint" }}
 			>
 				{showTimeHeader && (
 					<div className="my-3 flex justify-center">
@@ -270,7 +272,6 @@ const MessageRow = memo(
 									alt={message.senderNickname}
 									width={36}
 									height={36}
-									loading="lazy"
 									decoding="async"
 									className="h-full w-full object-cover"
 								/>
@@ -363,7 +364,7 @@ const MessageRow = memo(
 										</div>
 									) : (
 										<div
-											className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-[opacity,box-shadow] duration-200 ${
+											className={`break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14.5px] leading-relaxed transition-[opacity,box-shadow] duration-200 ${
 												message.mine
 													? "rounded-tr-md bg-primary text-primary-foreground"
 													: "rounded-tl-md border border-border/70 bg-card text-foreground"

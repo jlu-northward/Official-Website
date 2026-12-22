@@ -105,6 +105,33 @@ export function mergeMessagesAscending(
 	incoming: PublicChatRoomMessage[],
 ): PublicChatRoomMessage[] {
 	if (!incoming.length) return existing;
+
+	// 高频单条新消息追加快路径（零 Map 分配、零全量排序）
+	if (incoming.length === 1 && existing.length > 0) {
+		const raw = incoming[0];
+		const msg = raw.localState ? raw : normalizeServerMessage(raw);
+		const hasServerId = isServerMessageId(msg.messageId);
+		const last = existing[existing.length - 1];
+		if (!hasServerId) {
+			const hasCollision =
+				Boolean(msg.clientMsgId) &&
+				existing.some((item) => item.clientMsgId === msg.clientMsgId);
+			if (!hasCollision) {
+				return [...existing, msg];
+			}
+		} else if (
+			isServerMessageId(last.messageId) &&
+			compareNumericId(msg.messageId, last.messageId) > 0
+		) {
+			const hasClientCollision =
+				Boolean(msg.clientMsgId) &&
+				existing.some((item) => item.clientMsgId === msg.clientMsgId);
+			if (!hasClientCollision) {
+				return [...existing, msg];
+			}
+		}
+	}
+
 	const next = existing.slice();
 	const byId = new Map<string, number>();
 	const byClientId = new Map<string, number>();
