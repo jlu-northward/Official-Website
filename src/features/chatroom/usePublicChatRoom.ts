@@ -29,6 +29,23 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 const BACKGROUND_DISCONNECT_DELAY_MS = 30_000;
 const PREVIEW_SAVE_DEBOUNCE_MS = 1800;
 
+function isBusinessRejectError(message: string): boolean {
+	return /429|频繁|禁言|不能超过|不能为空|不支持|无效|登录|封禁|权限/.test(message);
+}
+
+function normalizeSendError(err: unknown): Error & { restoreDraft?: boolean } {
+	const rawMessage =
+		err instanceof Error && err.message
+			? err.message
+			: "发送失败，请稍后重试";
+	const rateLimited = /429|频繁/.test(rawMessage);
+	const formatted = new Error(
+		rateLimited ? "发言太快啦，稍微歇一下再发" : rawMessage,
+	) as Error & { restoreDraft?: boolean };
+	formatted.restoreDraft = isBusinessRejectError(rawMessage);
+	return formatted;
+}
+
 function extractCachedSelfProfile(messages: PublicChatRoomMessage[] | undefined): {
 	nickname: string;
 	avatar: string | null;
@@ -309,8 +326,23 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 			setError(null);
 
 			if (resp.reset || !afterId) {
-				setMessages(records);
-				messagesRef.current = records;
+				setMessages((prev) => {
+					const recordClientIds = new Set(
+						records
+							.map((r) => r.clientMsgId)
+							.filter((id): id is string => Boolean(id)),
+					);
+					const pendingLocal = prev.filter(
+						(m) =>
+							(m.localState === "sending" || m.localState === "failed") &&
+							!(m.clientMsgId && recordClientIds.has(m.clientMsgId)),
+					);
+					const next = pendingLocal.length
+						? mergeMessagesAscending(records, pendingLocal)
+						: records;
+					messagesRef.current = next;
+					return next;
+				});
 				setHasMore(resp.hasMore);
 				if (resp.reset) {
 					setResetNotice(true);
@@ -743,17 +775,28 @@ export function usePublicChatRoom(): UsePublicChatRoomResult {
 				}
 				schedulePreviewSave();
 			} catch (err) {
-				if (!mountedRef.current) return;
-				setMessages((prev) => {
-					const next = prev.map((m) =>
-						m.clientMsgId === clientMsgId
-							? { ...m, localState: "failed" as const }
-							: m,
-					);
-					messagesRef.current = next;
-					return next;
-				});
-				throw err;
+				const sendError = normalizeSendError(err);
+				if (!mountedRef.current) throw sendError;
+				if (sendError.restoreDraft) {
+					// 限流/禁言/校验拦截：撤回乐观气泡并由输入框恢复原文，避免列表残留死气泡
+					setMessages((prev) => {
+						const next = prev.filter((m) => m.clientMsgId !== clientMsgId);
+						messagesRef.current = next;
+						return next;
+					});
+				} else {
+					// 瞬时网络异常：保留列表气泡提供一键重试，输入框不重复恢复文案
+					setMessages((prev) => {
+						const next = prev.map((m) =>
+							m.clientMsgId === clientMsgId
+								? { ...m, localState: "failed" as const }
+								: m,
+						);
+						messagesRef.current = next;
+						return next;
+					});
+				}
+				throw sendError;
 			}
 		},
 		[schedulePreviewSave],

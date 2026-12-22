@@ -82,7 +82,7 @@ export default function PublicChatRoomCard() {
 					) : preview ? (
 						<span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
 							<span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-							<span>室内在线 {preview.onlineCount} 人</span>
+							<span>当前在线 {preview.onlineCount} 人</span>
 						</span>
 					) : (
 						<span className="inline-flex items-center gap-1 rounded-full bg-muted/80 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
