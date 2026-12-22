@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { EMOJI_MAP } from "../src/features/share/emojis.ts";
 import {
+	CHATROOM_REPORT_REASON_OPTIONS,
+	MAX_REPORT_REASON_LENGTH,
+	buildPublicRoomReportPayload,
+	canReportChatRoomMessage,
+} from "../src/features/chatroom/report.ts";
+import {
 	formatLocalIsoDate,
 	formatPreviewUnreadBadge,
 	getMessageRenderKey,
@@ -326,4 +332,45 @@ test("emoji sprite sheet asset exists as valid WebP matching EMOJI_MAP", () => {
 	assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF");
 	assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP");
 	assert.equal(Object.keys(EMOJI_MAP).length, 49);
+});
+
+test("canReportChatRoomMessage allows only confirmed, non-recalled messages from other users", () => {
+	assert.equal(canReportChatRoomMessage(makeMsg()), true);
+	assert.equal(canReportChatRoomMessage(makeMsg({ mine: true })), false);
+	assert.equal(canReportChatRoomMessage(makeMsg({ recalled: true })), false);
+	assert.equal(
+		canReportChatRoomMessage(makeMsg({ localState: "sending" })),
+		false,
+	);
+	assert.equal(
+		canReportChatRoomMessage(makeMsg({ messageId: "local-123" })),
+		false,
+	);
+});
+
+test("buildPublicRoomReportPayload preserves 64-bit snowflake target_id as string and validates inputs", () => {
+	const snowflakeId = "1901234567890123456";
+	assert.deepEqual(
+		buildPublicRoomReportPayload(snowflakeId, "spam", "  刷屏广告  "),
+		{
+			target_id: snowflakeId,
+			target_type: "public_room_message",
+			reason_type: "spam",
+			reason: "刷屏广告",
+		},
+	);
+	assert.deepEqual(buildPublicRoomReportPayload(snowflakeId, "ad", "   "), {
+		target_id: snowflakeId,
+		target_type: "public_room_message",
+		reason_type: "ad",
+	});
+	assert.equal(CHATROOM_REPORT_REASON_OPTIONS.length, 10);
+	assert.throws(() => buildPublicRoomReportPayload("local-1", "spam"));
+	assert.throws(() =>
+		buildPublicRoomReportPayload(
+			snowflakeId,
+			"spam",
+			"长".repeat(MAX_REPORT_REASON_LENGTH + 1),
+		),
+	);
 });
