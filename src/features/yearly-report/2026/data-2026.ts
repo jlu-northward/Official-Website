@@ -72,7 +72,6 @@ export interface PortraitInfo {
 	enTitle: string;
 	tagline: string;
 	body: string;
-	image: string;
 	accent: string;
 	glow: string;
 }
@@ -80,88 +79,81 @@ export interface PortraitInfo {
 export const portraitCopy: Record<string, PortraitInfo> = {
 	SCHOLAR: {
 		code: "SCHOLAR",
-		name: "课表航行家",
-		enTitle: "TIMETABLE NAVIGATOR",
-		tagline: "把时间交给一堂又一堂课。",
-		body: "那几栋来回走过的教学楼，\n那一堂堂写进课表的课，\n如今想起，还带着熟悉的名字。",
-		image: "/rating/emoji-studying.webp",
+		name: "铃声收藏家",
+		enTitle: "KEEPER OF THE BELL",
+		tagline: "一页课表，\n装下许多次奔赴。",
+		body: "课表上的课程，\n把这一年分成一堂又一堂。\n\n那些反复出现的名字，\n如今也是校园记忆的坐标。\n\n再看到熟悉的一门课，\n会想起哪一段日常？",
 		accent: "#5cd6ff",
 		glow: "rgba(92, 214, 255, 0.32)",
 	},
-	CONNECTOR: {
-		code: "CONNECTOR",
-		name: "人群连接者",
-		enTitle: "CAMPUS CONNECTOR",
-		tagline: "从一句回应，\n到一点熟悉。",
-		body: "有些人从一句评论开始认识，\n有些问候，后来成了日常。\n这一年，你们在向北相遇。",
-		image: "/rating/emoji-hello.webp",
+	BRIDGE: {
+		code: "BRIDGE",
+		name: "星桥编织者",
+		enTitle: "WEAVER OF STAR BRIDGES",
+		tagline: "星光从这里，\n把校园两端连在一起。",
+		body: "这一年，\n你与一些名字在向北有了连接。\n\n屏幕两端的日常，\n在同一处校园里短暂交会。\n\n后来再遇见熟悉的昵称，\n还记得第一次的来处吗？",
 		accent: "#f7c96e",
 		glow: "rgba(247, 201, 110, 0.34)",
 	},
 	REGULAR: {
 		code: "REGULAR",
-		name: "日常守望者",
-		enTitle: "DAILY KEEPER",
-		tagline: "有空的时候，\n就回来看看。",
-		body: "那些接连打开向北的日子，\n当时也许并没觉得特别。\n现在回头看，也是一段日常。",
-		image: "/rating/emoji-fighting.webp",
+		name: "灯火守望者",
+		enTitle: "KEEPER OF CAMPUS LIGHTS",
+		tagline: "来过的日子，\n慢慢连成自己的节奏。",
+		body: "你来过的日子，\n在这一年的记录里亮着灯。\n\n日历翻过去，\n到访也留下自己的节奏。\n\n再回头看看，\n哪一天还记得格外清楚？",
 		accent: "#72f1b8",
 		glow: "rgba(114, 241, 184, 0.3)",
 	},
-	BALANCED: {
-		code: "BALANCED",
-		name: "校园漫游者",
-		enTitle: "CAMPUS WANDERER",
-		tagline: "这一年，\n有过自己的节奏。",
-		body: "有过上课的日子，\n也有想说的话、偶然的相遇。\n回头看，每一段都是生活。",
-		image: "/rating/emoji-right.webp",
-		accent: "#88c9ff",
-		glow: "rgba(136, 201, 255, 0.32)",
-	},
 	CHRONICLER: {
 		code: "CHRONICLER",
-		name: "雪线记录员",
-		enTitle: "SNOWLINE CHRONICLER",
-		tagline: "把当时想说的话，\n留给后来的自己。",
-		body: "那些当时想分享的事，\n后来留在了一篇篇帖子里。\n再读一遍，还记得那时的心情吗？",
-		image: "/rating/emoji-studying.webp",
+		name: "雪夜记录员",
+		enTitle: "CHRONICLER OF SNOWFALL",
+		tagline: "写下的片段，\n后来有了回声。",
+		body: "当时想分享的事，\n后来留在了你写下的帖子里。\n\n同样的校园，\n每个人记住的片段并不一样。\n\n如今再翻到其中一篇，\n还记得那天为什么想写下它吗？",
 		accent: "#ffb578",
 		glow: "rgba(255, 181, 120, 0.32)",
 	},
-	BRIDGE: {
-		code: "BRIDGE",
-		name: "人群连接者",
-		enTitle: "STORY BRIDGE",
-		tagline: "让不同的故事在这里相遇。",
-		body: "从陌生的昵称，\n到有过回应的人。\n这一年，有些联系就这样留下了。",
-		image: "/rating/emoji-hello.webp",
-		accent: "#f7c96e",
-		glow: "rgba(247, 201, 110, 0.34)",
+	VOICE: {
+		code: "VOICE",
+		name: "回声拾音者",
+		enTitle: "KEEPER OF ECHOES",
+		tagline: "一句评论，\n也能留在日常里。",
+		body: "你留下的评论，\n也是这一年校园日常的一部分。\n\n一个话题之下，\n有过你写下的那句话。\n\n如今再读到那里，\n会想起当时正在聊什么吗？",
+		accent: "#a78bfa",
+		glow: "rgba(167, 139, 250, 0.34)",
 	},
-	WALKER: {
-		code: "WALKER",
-		name: "校园漫游者",
-		enTitle: "NORTHWARD WALKER",
-		tagline: "偶尔停一停，\n看看校园里的新鲜事。",
-		body: "你曾在一些日子里打开向北，\n看看新帖子，看看别人的生活。\n那些短暂的停留，也留在了这一年。",
-		image: "/rating/emoji-right.webp",
-		accent: "#7dd3fc",
-		glow: "rgba(125, 211, 252, 0.32)",
-	},
-	DAWN: {
-		code: "DAWN",
-		name: "清晨拾光者",
-		enTitle: "DAWN COLLECTOR",
-		tagline: "故事才刚开始。",
-		body: "这一年能回看的记录还不多，\n也不必急着给它一个总结。\n下次想来时，我们还在这里。",
-		image: "/rating/emoji-hello.webp",
-		accent: "#fde68a",
-		glow: "rgba(253, 230, 138, 0.32)",
+	REVIEWER: {
+		code: "REVIEWER",
+		name: "校园品鉴家",
+		enTitle: "CAMPUS CONNOISSEUR",
+		tagline: "每一次打分，\n都是认真的停留。",
+		body: "这一年，\n你为校园里的事物留下了评分。\n\n分数记录的是那时的看法，\n也留下了自己的参照。\n\n如今再看到那些名字，\n你还会给出同样的分数吗？",
+		accent: "#fb8fbd",
+		glow: "rgba(251, 143, 189, 0.32)",
 	},
 };
 
-export function portraitFor(code?: string): PortraitInfo {
-	return portraitCopy[code || ""] || portraitCopy.BALANCED;
+const portraitMetric: Record<string, (report: YearlyReport) => number> = {
+	SCHOLAR: (report) => report.study.totalClassMinutes,
+	BRIDGE: (report) => report.connection.connectedUserCount,
+	CHRONICLER: (report) => report.creation.postCount,
+	VOICE: (report) => report.creation.commentCount,
+	REVIEWER: (report) => report.creation.rateCount,
+	REGULAR: (report) => report.footprint.activeDays,
+};
+
+export function portraitFor(
+	code?: string,
+	report?: YearlyReport,
+): PortraitInfo {
+	const portrait = portraitCopy[code || ""] || portraitCopy.VOICE;
+	if (!report || (portraitMetric[portrait.code]?.(report) ?? 0) > 0)
+		return portrait;
+	return {
+		...portrait,
+		tagline: "这一页暂时安静，\n留白也是记录的一部分。",
+		body: "这一项还没有留下可回看的记录。\n\n留在屏幕之外的日常，\n不必用一个数字概括。\n\n这一页安静地留在这里，\n下一段故事，仍由你来写。",
+	};
 }
 
 export function activeDaysCopy(days: number): string {

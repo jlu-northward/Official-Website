@@ -12,10 +12,68 @@ import {
 
 test("年度画像映射支持全部已知画像代码并回退到默认画像", () => {
 	const scholar = portraitFor("SCHOLAR");
-	assert.equal(scholar.name, "课表航行家");
+	assert.equal(scholar.name, "铃声收藏家");
 	assert.ok(scholar.accent.startsWith("#"));
-	assert.equal(portraitFor("UNKNOWN_CODE").code, "BALANCED");
-	assert.equal(portraitFor(undefined).code, "BALANCED");
+	assert.deepEqual(
+		["SCHOLAR", "BRIDGE", "CHRONICLER", "VOICE", "REVIEWER", "REGULAR"].map(
+			(code) => portraitFor(code).code,
+		),
+		["SCHOLAR", "BRIDGE", "CHRONICLER", "VOICE", "REVIEWER", "REGULAR"],
+	);
+	assert.equal(portraitFor("UNKNOWN_CODE").code, "VOICE");
+	assert.equal(portraitFor(undefined).code, "VOICE");
+});
+
+test("所选画像指标为零时使用不虚构行为的留白文案", () => {
+	const portrait = portraitFor("VOICE", {
+		study: { totalClassMinutes: 0 },
+		connection: { connectedUserCount: 0 },
+		creation: { postCount: 0, commentCount: 0, rateCount: 0 },
+		footprint: { activeDays: 0 },
+	});
+	assert.equal(portrait.code, "VOICE");
+	assert.match(portrait.body, /还没有留下/);
+});
+
+test("六种人物画像均可导出完整矢量画面并保留独立人物姿态", async (t) => {
+	const { createServer } = await import("vite");
+	const server = await createServer({
+		configFile: false,
+		server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+	});
+	t.after(() => server.close());
+	const { renderPortraitArtworkDataUrl, portraitArtworkSvg } =
+		await server.ssrLoadModule(
+			"/src/features/yearly-report/2026/PortraitArtwork.tsx",
+		);
+	const scenes = [
+		"SCHOLAR",
+		"BRIDGE",
+		"CHRONICLER",
+		"VOICE",
+		"REVIEWER",
+		"REGULAR",
+	].map((code) => {
+		const svg = decodeURIComponent(
+			renderPortraitArtworkDataUrl(code, 600, 720).split(",")[1],
+		);
+		assert.match(svg, /width="600"/);
+		assert.match(svg, /class="portrait-character"/);
+		assert.match(svg, /class="portrait-hair"/);
+		assert.match(svg, /class="portrait-cape"/);
+		assert.match(svg, /class="portrait-face"/);
+		assert.doesNotMatch(svg, /<style>/, "海报静帧不包含动画");
+		assert.match(
+			portraitArtworkSvg(code, 600, 720, true),
+			/prefers-reduced-motion/,
+		);
+		return svg;
+	});
+	assert.equal(new Set(scenes).size, 6);
+	assert.equal(
+		portraitArtworkSvg('invalid" onload="alert(1)', 600, 720),
+		portraitArtworkSvg("VOICE", 600, 720),
+	);
 });
 
 test("常驻时段视觉配置覆盖全时段并正确区分日落月相", () => {
@@ -187,10 +245,21 @@ test("交集星图始终展示四类星团，人数映射有上下限的星点",
 	);
 });
 
-test("海报保留原有取图方式并绘制完整品牌栏", async (t) => {
+test("海报绘制共享画像文案和完整品牌栏", async (t) => {
 	const { createServer } = await import("vite");
 	const server = await createServer({
 		configFile: false,
+		plugins: [
+			{
+				name: "portrait-artwork-test-renderer",
+				transform(_, id) {
+					if (id.endsWith("/PortraitArtwork.tsx"))
+						return `export function renderPortraitArtworkDataUrl(code) {
+					return "data:image/png;base64,portrait-" + code;
+				}`;
+				},
+			},
+		],
 		server: { middlewareMode: true, watch: null, hmr: false, ws: false },
 	});
 	t.after(() => server.close());
@@ -256,12 +325,22 @@ test("海报保留原有取图方式并绘制完整品牌栏", async (t) => {
 	};
 	await renderPortraitPosterDataUrl(DEV_PREVIEW_DATA.report, profile, 2026);
 	assert.ok(drawn.includes(profile.avatar));
+	assert.ok(
+		drawn.includes(
+			`data:image/png;base64,portrait-${DEV_PREVIEW_DATA.report.portrait.code}`,
+		),
+	);
 	assert.ok(!drawn.includes("/avatars/default.png"));
 	assert.ok(text.includes("向北 · 吉大校园社区"));
+	assert.ok(text.includes("2026 年度回顾"));
+	assert.ok(drawn.includes("/brand/logo.png"));
 	assert.ok(text.includes("官网：https://northward.zone"));
 	assert.ok(!text.some((value) => value.includes("求实创新")));
-	const portrait = portraitFor(DEV_PREVIEW_DATA.report.portrait.code);
-	for (const line of portrait.body.split("\n")) {
+	const portrait = portraitFor(
+		DEV_PREVIEW_DATA.report.portrait.code,
+		DEV_PREVIEW_DATA.report,
+	);
+	for (const line of portrait.body.split("\n").filter(Boolean)) {
 		assert.ok(text.includes(line), `海报应保留完整的回顾短句：${line}`);
 	}
 	assert.ok(

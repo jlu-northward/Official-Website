@@ -59,6 +59,7 @@ import {
 import { renderPortraitPosterDataUrl } from "./portrait-poster";
 
 const Northward3DScene = lazy(() => import("./Northward3DScene"));
+const PortraitArtwork = lazy(() => import("./PortraitArtwork"));
 
 const YEAR = 2026;
 const SLIDE_META = [
@@ -254,7 +255,7 @@ function ReportExperience({
 	const finaleCelebrated = useRef(false);
 	const toastTimer = useRef<number | undefined>(undefined);
 
-	const portrait = portraitFor(report.portrait?.code);
+	const portrait = portraitFor(report.portrait?.code, report);
 	const name = profile.nickname?.trim() || "同学";
 	const avatar = safeImageUrl(profile.avatar) || "/avatars/default.png";
 	const topPost = report.creation.topViewedPosts?.[0];
@@ -1140,31 +1141,44 @@ function ReportExperience({
 											<span>JLU 1946–{YEAR} · 80TH</span>
 											<span>{portrait.enTitle}</span>
 										</div>
-										<div className="yr-poster-crest-stage">
-											<img
-												src="/yearly-report/2026/portrait-crest.webp"
-												alt=""
-												className="yr-poster-crest-bg"
-												aria-hidden="true"
-											/>
-											<div className="yr-poster-emblem">
-												<img src={portrait.image} alt="" />
+										<div className="yr-poster-intro">
+											<div
+												className="yr-poster-artwork"
+												style={
+													{
+														"--yr-persona-accent": portrait.accent,
+													} as React.CSSProperties
+												}
+											>
+												<Suspense
+													fallback={
+														<div className="yr-poster-artwork-fallback" />
+													}
+												>
+													<PortraitArtwork
+														code={portrait.code}
+														active={activePage === 9}
+													/>
+												</Suspense>
 											</div>
+											<div className="yr-poster-user">
+												<img
+													src={avatar}
+													alt=""
+													onError={(e) => {
+														e.currentTarget.src = "/avatars/default.png";
+													}}
+												/>
+												<span>{name}</span>
+											</div>
+											<h2 className="yr-poster-title">{portrait.name}</h2>
+											<p className="yr-poster-tagline">“{portrait.tagline}”</p>
 										</div>
-										<div className="yr-poster-user">
-											<img
-												src={avatar}
-												alt=""
-												onError={(e) => {
-													e.currentTarget.src = "/avatars/default.png";
-												}}
-											/>
-											<span>{name}</span>
+										<div className="yr-poster-body">
+											{portrait.body.split("\n\n").map((paragraph) => (
+												<p key={paragraph}>{paragraph}</p>
+											))}
 										</div>
-										<h2 className="yr-poster-title">{portrait.name}</h2>
-										<p className="yr-poster-tagline">“{portrait.tagline}”</p>
-										<div className="yr-poster-rule" />
-										<p className="yr-poster-body">{portrait.body}</p>
 										<div className="yr-poster-stats">
 											<div>
 												<b>{report.footprint.activeDays}天</b>
@@ -1184,11 +1198,19 @@ function ReportExperience({
 											</div>
 										</div>
 										<div className="yr-poster-foot">
-											<span className="yr-poster-swan">
-												<JluSwanMark className="yr-swan-mini" />
-												吉林大学 · 向北
-											</span>
-											<span>滑动卡片看 3D 全息</span>
+											<div className="yr-poster-brand">
+												<img src="/brand/logo.png" alt="向北" />
+												<div className="yr-poster-brand-copy">
+													<strong>向北 · 吉大校园社区</strong>
+													<small>{YEAR} 年度回顾</small>
+												</div>
+											</div>
+											<a
+												className="yr-poster-site"
+												href="https://northward.zone"
+											>
+												northward.zone
+											</a>
 										</div>
 									</div>
 								</HoloTiltCard>

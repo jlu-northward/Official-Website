@@ -313,7 +313,9 @@
 /* Loading & Fallback Screens */
 .yr-state-screen {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	place-items: center;
+	box-sizing: border-box;
 	padding: 1.5rem;
 }
 
@@ -321,7 +323,9 @@
 .yr-fallback-glass {
 	position: relative;
 	z-index: 2;
+	box-sizing: border-box;
 	width: min(100%, 24rem);
+	min-width: 0;
 	padding: 2.2rem 1.75rem;
 	border-radius: 28px;
 	border: 1px solid var(--yr-glass-border);
@@ -663,6 +667,8 @@
 
 .yr-slide--finale {
 	justify-content: center;
+	padding-top: calc(2.75rem + env(safe-area-inset-top));
+	padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
 	background: radial-gradient(
 		circle at 50% 50%,
 		rgba(4, 12, 26, 0.32) 0%,
@@ -1804,6 +1810,8 @@
 /* Slide 9: Interactive 3D Holographic Neon-Bordered Collector Card */
 .yr-portrait-wrap {
 	max-width: 24rem;
+	flex-shrink: 0;
+	margin-block: auto;
 }
 
 .yr-holo-perspective {
@@ -1828,6 +1836,7 @@
 
 .yr-poster-shell {
 	position: relative;
+	box-sizing: border-box;
 	width: 100%;
 	padding: 2px;
 	border-radius: 30px;
@@ -1858,7 +1867,7 @@
 	position: relative;
 	z-index: 1;
 	width: 100%;
-	padding: 1rem 1.15rem 0.92rem;
+	padding: 0.7rem 0.9rem;
 	border-radius: 28px;
 	box-sizing: border-box;
 	background: linear-gradient(
@@ -1875,8 +1884,9 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	font-size: 0.62rem;
-	letter-spacing: 0.14em;
+	font-size: 0.55rem;
+	letter-spacing: 0.06em;
+	gap: 0.5rem;
 	color: var(--yr-ink-dim);
 }
 
@@ -1885,44 +1895,91 @@
 	font-weight: 600;
 }
 
-.yr-poster-crest-stage {
-	position: relative;
-	width: 116px;
-	height: 116px;
-	margin: 0.45rem auto 0.25rem;
+.yr-poster-intro {
 	display: grid;
-	place-items: center;
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: 1fr auto auto 1fr;
+	column-gap: 0.9rem;
+	align-items: center;
+	margin: 0.6rem 0;
+	text-align: left;
 }
 
-.yr-poster-crest-bg {
+.yr-poster-intro .yr-poster-user {
+	grid-column: 2;
+	grid-row: 2;
+	justify-self: start;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.yr-poster-intro .yr-poster-user span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.yr-poster-intro .yr-poster-title {
+	grid-column: 2;
+	grid-row: 3;
+}
+
+.yr-poster-intro .yr-poster-tagline {
+	grid-column: 2;
+	grid-row: 4;
+	align-self: start;
+	line-height: 1.5;
+}
+
+.yr-poster-artwork {
+	position: relative;
+	grid-column: 1;
+	grid-row: 1 / 5;
+	height: clamp(8.5rem, calc(45svh - 7rem), 11rem);
+	width: auto;
+	aspect-ratio: 1;
+	margin: 0;
+	overflow: hidden;
+	border: 1px solid
+		color-mix(in srgb, var(--yr-persona-accent) 55%, transparent);
+	border-radius: 1.15rem;
+	background:
+		radial-gradient(
+			circle at 50% 48%,
+			color-mix(in srgb, var(--yr-persona-accent) 18%, transparent),
+			transparent 62%
+		),
+		linear-gradient(145deg, rgba(12, 31, 53, 0.9), rgba(4, 13, 29, 0.94));
+	box-shadow:
+		inset 0 0 2rem rgba(2, 10, 22, 0.48),
+		0 0 1.4rem color-mix(in srgb, var(--yr-persona-accent) 18%, transparent);
+}
+
+.yr-portrait-art-canvas {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
-	border-radius: 50%;
-	object-fit: cover;
-	mask-image: radial-gradient(circle, black 50%, transparent 73%);
-	-webkit-mask-image: radial-gradient(circle, black 50%, transparent 73%);
-	animation: yr-spin 36s linear infinite;
+	display: block;
 }
 
-.yr-poster-emblem {
-	position: relative;
-	z-index: 2;
-	width: 58px;
-	height: 58px;
-	padding: 4px;
-	border-radius: 17px;
-	background: rgba(7, 20, 40, 0.9);
-	border: 1.5px solid rgba(253, 230, 138, 0.55);
-}
-
-.yr-poster-emblem img {
+.yr-portrait-art-canvas > canvas,
+.yr-portrait-art-canvas > svg {
+	display: block;
 	width: 100%;
 	height: 100%;
-	border-radius: 12px;
-	object-fit: cover;
-	display: block;
+}
+
+.yr-poster-artwork-fallback {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	background: radial-gradient(
+		circle at 50% 40%,
+		rgba(114, 220, 255, 0.2),
+		transparent 62%
+	);
 }
 
 .yr-poster-user {
@@ -1947,7 +2004,7 @@
 .yr-poster-title {
 	margin: 0.5rem 0 0.2rem;
 	font-family: var(--yr-serif);
-	font-size: clamp(1.8rem, 7.6vw, 2.25rem);
+	font-size: clamp(1.2rem, 5.1vw, 1.65rem);
 	font-weight: 700;
 	line-height: 1.15;
 	background: linear-gradient(120deg, #ffffff 0%, #fef3c7 52%, #bae6fd 100%);
@@ -1962,27 +2019,28 @@
 	color: var(--yr-persona-accent, var(--yr-gold));
 }
 
-.yr-poster-rule {
-	width: 48px;
-	height: 1.5px;
-	margin: 0.65rem auto;
-	background: linear-gradient(90deg, transparent, var(--yr-gold), transparent);
-}
-
 .yr-poster-body {
 	margin: 0;
 	font-family: var(--yr-serif);
 	font-size: 0.8rem;
-	line-height: 1.7;
+	line-height: 1.5;
 	color: var(--yr-ink-soft);
+}
+
+.yr-poster-body p {
+	margin: 0;
+}
+
+.yr-poster-body p + p {
+	margin-top: 0.35rem;
 }
 
 .yr-poster-stats {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0.5rem;
-	margin-top: 0.8rem;
-	padding: 0.62rem 0.5rem;
+	margin-top: 0.55rem;
+	padding: 0.4rem 0.5rem;
 	border-radius: 15px;
 	background: rgba(4, 12, 26, 0.58);
 	border: 1px solid rgba(255, 255, 255, 0.12);
@@ -2004,7 +2062,7 @@
 }
 
 .yr-poster-foot {
-	margin-top: 0.7rem;
+	margin-top: 0.55rem;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -2013,11 +2071,74 @@
 	color: var(--yr-ink-dim);
 }
 
-.yr-poster-swan {
+.yr-poster-brand {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.3rem;
+	gap: 0.55rem;
 	color: var(--yr-ink-soft);
+	text-align: left;
+}
+
+.yr-poster-brand img {
+	width: 2rem;
+	height: 2rem;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+
+.yr-poster-brand-copy {
+	display: grid;
+	gap: 0.18rem;
+}
+
+.yr-poster-brand-copy strong {
+	font-size: 0.7rem;
+	font-weight: 500;
+}
+
+.yr-poster-brand-copy small {
+	color: var(--yr-persona-accent, var(--yr-gold));
+	font-size: 0.65rem;
+}
+
+.yr-poster-site {
+	font-size: 0.62rem;
+	color: var(--yr-ink-dim);
+	text-decoration: none;
+}
+
+@media (max-width: 360px) {
+	.yr-poster-intro {
+		column-gap: 0.6rem;
+	}
+	.yr-poster-brand-copy strong {
+		font-size: 0.62rem;
+	}
+	.yr-poster-brand {
+		gap: 0.35rem;
+	}
+	.yr-poster-site {
+		font-size: 0.55rem;
+	}
+}
+
+@media (max-height: 640px) {
+	.yr-slide--finale .yr-poster-card {
+		padding: 0.5rem 0.7rem;
+	}
+	.yr-slide--finale .yr-poster-body {
+		font-size: 0.75rem;
+		line-height: 1.4;
+	}
+	.yr-slide--finale .yr-poster-body p + p {
+		margin-top: 0.25rem;
+	}
+	.yr-slide--finale .yr-poster-artwork {
+		height: 8rem;
+	}
+	.yr-slide--finale .yr-poster-intro {
+		margin-block: 0.4rem;
+	}
 }
 
 .yr-poster-actions {
@@ -2025,7 +2146,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: 0.65rem;
-	margin-top: 0.9rem;
+	margin-top: 0.6rem;
 	width: 100%;
 }
 
@@ -2102,14 +2223,6 @@
 		flex: 0 0 118px;
 		width: 118px;
 		height: 118px;
-	}
-	.yr-poster-crest-stage {
-		width: 92px;
-		height: 92px;
-	}
-	.yr-poster-emblem {
-		width: 48px;
-		height: 48px;
 	}
 }
 
