@@ -1113,20 +1113,27 @@ export default function PublicChatRoomApp() {
 		[clearLongPress],
 	);
 
-	const handleListTouchEnd = useCallback(() => {
-		clearLongPress();
-		if (longPressTriggeredRef.current) {
-			longPressTriggeredRef.current = false;
-			suppressClickUntilRef.current = Date.now() + 450;
-			try {
-				window.getSelection()?.removeAllRanges();
-			} catch {
-				// ignore
+	const handleListTouchEnd = useCallback(
+		(e: React.TouchEvent<HTMLDivElement>) => {
+			clearLongPress();
+			if (longPressTriggeredRef.current) {
+				longPressTriggeredRef.current = false;
+				suppressClickUntilRef.current = Date.now() + 450;
+				// 仅在长按已触发后的抬手阶段阻断默认行为，告知 iOS WebKit 不再为此次触控开启合成 click / 双击消歧窗口
+				if (e.type === "touchend" && e.cancelable) {
+					e.preventDefault();
+				}
+				try {
+					window.getSelection()?.removeAllRanges();
+				} catch {
+					// ignore
+				}
 			}
-		}
-		listTouchStartYRef.current = null;
-		didDismissOnDragRef.current = false;
-	}, [clearLongPress]);
+			listTouchStartYRef.current = null;
+			didDismissOnDragRef.current = false;
+		},
+		[clearLongPress],
+	);
 
 	const handleListContextMenu = useCallback(
 		(e: React.MouseEvent<HTMLDivElement>) => {
