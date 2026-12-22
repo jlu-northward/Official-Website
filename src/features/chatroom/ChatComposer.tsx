@@ -74,6 +74,7 @@ const ChatComposer = memo(
 		const fileInputRef = useRef<HTMLInputElement | null>(null);
 		const resizeRafRef = useRef<number | null>(null);
 		const focusResetTimerRef = useRef<number | null>(null);
+		const textareaTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 		const lastSendAtRef = useRef<number>(0);
 		const sendTouchHandledRef = useRef<boolean>(false);
 		const emojiOpenRef = useRef<boolean>(false);
@@ -101,9 +102,7 @@ const ChatComposer = memo(
 					if (emojiOpenRef.current) {
 						setEmojiOpen(false);
 					}
-					requestAnimationFrame(() => {
-						textareaRef.current?.focus({ preventScroll: true });
-					});
+					textareaRef.current?.focus({ preventScroll: true });
 				},
 			}),
 			[blocked],
@@ -250,17 +249,13 @@ const ChatComposer = memo(
 
 	const toggleEmojiPanel = () => {
 		if (blocked) return;
-		setEmojiOpen((open) => {
-			const next = !open;
-			if (next) {
-				textareaRef.current?.blur();
-			} else {
-				requestAnimationFrame(() =>
-					textareaRef.current?.focus({ preventScroll: true }),
-				);
-			}
-			return next;
-		});
+		const next = !emojiOpenRef.current;
+		setEmojiOpen(next);
+		if (next) {
+			textareaRef.current?.blur();
+		} else {
+			textareaRef.current?.focus({ preventScroll: true });
+		}
 	};
 
 	return (
@@ -358,6 +353,45 @@ const ChatComposer = memo(
 							maxLength={MAX_TEXT_LENGTH}
 							disabled={blocked}
 							placeholder={replyTarget ? `回复 ${replyTarget.senderNickname}…` : "聊点什么…"}
+							onTouchStart={(e) => {
+								const el = textareaRef.current;
+								if (blocked || !el || document.activeElement === el) {
+									textareaTouchStartRef.current = null;
+									return;
+								}
+								const touch = e.touches[0];
+								textareaTouchStartRef.current = touch
+									? { x: touch.clientX, y: touch.clientY }
+									: null;
+							}}
+							onTouchEnd={(e) => {
+								const start = textareaTouchStartRef.current;
+								textareaTouchStartRef.current = null;
+								const el = textareaRef.current;
+								if (!start || blocked || !el || document.activeElement === el) {
+									return;
+								}
+								const touch = e.changedTouches[0];
+								if (!touch) return;
+								if (
+									Math.abs(touch.clientX - start.x) > 8 ||
+									Math.abs(touch.clientY - start.y) > 8
+								) {
+									return;
+								}
+								// iOS 15.5+ 下 preventScroll 仅对程序化 focus 生效，原生点击会触发 scrollToReveal；
+								// 未获焦轻点时在同手势内改走 focus({ preventScroll: true })，已获焦则完全放行原生选字与光标。
+								e.preventDefault();
+								setEmojiOpen(false);
+								el.focus({ preventScroll: true });
+								const end = el.value.length;
+								if (end > 0) {
+									el.setSelectionRange(end, end);
+								}
+							}}
+							onTouchCancel={() => {
+								textareaTouchStartRef.current = null;
+							}}
 							onFocus={() => {
 								setEmojiOpen(false);
 								const resetViewportScroll = () => {
