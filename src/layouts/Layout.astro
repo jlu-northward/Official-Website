@@ -23,6 +23,11 @@ interface Props {
 	robots?: string;
 	analytics?: boolean;
 	wechatGuideOpenOnLoad?: boolean;
+	/** 控制 App 内嵌 WebView 原生顶栏显隐模式与按钮（通过 <meta name="northward-toolbar"> 由宿主被动读取）。 */
+	toolbarVisible?: boolean | "floating";
+	statusBar?: "auto" | "light" | "dark";
+	openInBrowser?: boolean;
+	refresh?: boolean;
 }
 
 const {
@@ -40,7 +45,28 @@ const {
 	robots,
 	analytics = true,
 	wechatGuideOpenOnLoad = false,
+	toolbarVisible,
+	statusBar,
+	openInBrowser,
+	refresh,
 } = Astro.props;
+const toolbarDirectives: string[] = [];
+if (toolbarVisible === "floating") {
+	toolbarDirectives.push("visible=floating");
+} else if (typeof toolbarVisible === "boolean") {
+	toolbarDirectives.push(`visible=${toolbarVisible ? "true" : "false"}`);
+}
+if (statusBar) {
+	toolbarDirectives.push(`statusBar=${statusBar}`);
+}
+if (typeof openInBrowser === "boolean") {
+	toolbarDirectives.push(`openInBrowser=${openInBrowser ? "true" : "false"}`);
+}
+if (typeof refresh === "boolean") {
+	toolbarDirectives.push(`refresh=${refresh ? "true" : "false"}`);
+}
+const toolbarMeta =
+	toolbarDirectives.length > 0 ? toolbarDirectives.join(", ") : null;
 const siteUrl = Astro.site ?? new URL("https://northward.zone");
 const canonicalUrl = canonical
 	? new URL(canonical, siteUrl)
@@ -67,6 +93,7 @@ const shareImageType = {
 			name="viewport"
 			content="width=device-width, initial-scale=1, viewport-fit=cover"
 		/>
+		{toolbarMeta && <meta name="northward-toolbar" content={toolbarMeta} />}
 		<meta name="generator" content={Astro.generator} />
 		{
 			Astro.url.pathname === "/" && (

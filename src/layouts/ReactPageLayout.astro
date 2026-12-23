@@ -11,7 +11,9 @@ interface Props {
 	keywords?: string[];
 	clientPalette?: boolean;
 	pageClass: string;
-	/** 控制 App 内嵌 WebView 原生顶栏按钮显隐（声明后通过 <meta name="northward-toolbar"> 由宿主被动读取）。 */
+	/** 控制 App 内嵌 WebView 原生顶栏显隐模式与按钮（通过 <meta name="northward-toolbar"> 由宿主被动读取）。 */
+	toolbarVisible?: boolean | "floating";
+	statusBar?: "auto" | "light" | "dark";
 	openInBrowser?: boolean;
 	refresh?: boolean;
 }
@@ -22,10 +24,20 @@ const {
 	keywords,
 	clientPalette = false,
 	pageClass,
+	toolbarVisible,
+	statusBar,
 	openInBrowser,
 	refresh,
 } = Astro.props;
 const toolbarDirectives: string[] = [];
+if (toolbarVisible === "floating") {
+	toolbarDirectives.push("visible=floating");
+} else if (typeof toolbarVisible === "boolean") {
+	toolbarDirectives.push(`visible=${toolbarVisible ? "true" : "false"}`);
+}
+if (statusBar) {
+	toolbarDirectives.push(`statusBar=${statusBar}`);
+}
 if (typeof openInBrowser === "boolean") {
 	toolbarDirectives.push(`openInBrowser=${openInBrowser ? "true" : "false"}`);
 }
