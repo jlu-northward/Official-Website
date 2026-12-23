@@ -4,6 +4,7 @@ export interface YearlyReport {
 	footprint: {
 		activeDays: number;
 		longestStreakDays: number;
+		onlineDateBitmap?: string;
 		frequentActivePeriod?: string;
 	};
 	study: {
@@ -352,6 +353,26 @@ export function yearCoveragePercent(activeDays: number, year = 2026): number {
 		100,
 		Math.max(0, Math.round((Math.max(0, activeDays) / totalDays) * 100)),
 	);
+}
+
+export function decodeOnlineDateBitmap(
+	value?: string | null,
+	totalDays = 365,
+): boolean[] | null {
+	if (typeof value !== "string") return null;
+	try {
+		const decode = globalThis.atob;
+		if (typeof decode !== "function") return null;
+		const bytes = decode(value);
+		const days = Array.from({ length: totalDays }, () => false);
+		for (let index = 0; index < totalDays; index++) {
+			const byte = bytes.charCodeAt(Math.floor(index / 8));
+			days[index] = (byte & (1 << index % 8)) !== 0;
+		}
+		return days;
+	} catch {
+		return null;
+	}
 }
 
 export function safeImageUrl(value?: string | null): string {

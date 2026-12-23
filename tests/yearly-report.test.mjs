@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
 	connectionBreakdown,
+	decodeOnlineDateBitmap,
 	periodVisualFor,
 	portraitIntro,
 	DEV_PREVIEW_DATA,
@@ -11,6 +12,11 @@ import {
 	studyHoursText,
 	yearCoveragePercent,
 } from "../src/features/yearly-report/2026/data-2026.ts";
+
+test("年度在线日期 bitmap 按年初 bit 顺序解码", () => {
+	assert.deepEqual(decodeOnlineDateBitmap("BQ==", 4), [true, false, true, false]);
+	assert.deepEqual(decodeOnlineDateBitmap("", 4), [false, false, false, false]);
+});
 
 test("年度画像映射支持全部已知画像代码并回退到默认画像", () => {
 	const scholar = portraitFor("OWL");

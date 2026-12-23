@@ -16,6 +16,7 @@ import {
 } from "framer-motion";
 import {
 	PERIOD_SLOTS,
+	decodeOnlineDateBitmap,
 	type PeriodVisual,
 	type ConnectionDetailItem,
 } from "./data-2026";
@@ -282,10 +283,12 @@ export function CountUpNumber({
 export function YearConstellationMatrix({
 	activeDays,
 	longestStreak,
+	onlineDateBitmap,
 	active,
 }: {
 	activeDays: number;
 	longestStreak: number;
+	onlineDateBitmap?: string;
 	active: boolean;
 }) {
 	const total = 365;
@@ -294,8 +297,39 @@ export function YearConstellationMatrix({
 		litCount,
 		Math.max(0, Math.round(longestStreak)),
 	);
+	const realDays = useMemo(
+		() => decodeOnlineDateBitmap(onlineDateBitmap, total),
+		[onlineDateBitmap],
+	);
 	const dots = useMemo(() => {
-		// Deterministic pleasing distribution of lit stars with a bright contiguous streak band
+		if (realDays) {
+			const result = new Uint8Array(total);
+			for (let index = 0; index < total; index++) {
+				if (realDays[index]) result[index] = 1;
+			}
+			let bestStart = 0;
+			let bestLength = 0;
+			let currentStart = 0;
+			let currentLength = 0;
+			for (let index = 0; index <= total; index++) {
+				if (index < total && realDays[index]) {
+					if (currentLength === 0) currentStart = index;
+					currentLength += 1;
+				} else {
+					if (currentLength > bestLength) {
+						bestStart = currentStart;
+						bestLength = currentLength;
+					}
+					currentLength = 0;
+				}
+			}
+			for (let index = bestStart; index < bestStart + bestLength; index++) {
+				result[index] = 2;
+			}
+			return Array.from(result);
+		}
+
+		// Compatibility fallback for reports generated before the date bitmap.
 		const result = new Uint8Array(total); // 0 = dim, 1 = cyan active, 2 = gold streak
 		const streakStart = Math.max(0, Math.floor((total - streakCount) * 0.52));
 		for (let i = 0; i < streakCount; i++) {
@@ -311,7 +345,7 @@ export function YearConstellationMatrix({
 			cursor = (cursor + 7) % total;
 		}
 		return Array.from(result);
-	}, [litCount, streakCount]);
+	}, [litCount, realDays, streakCount]);
 
 	return (
 		<div className="yr-matrix-card" aria-hidden="true">

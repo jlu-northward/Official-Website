@@ -412,7 +412,6 @@ function ReportExperience({
 							{!exploreMode && activePage !== 9 && (
 								<div className="yr-chapter-badge">
 									<span>{currentMeta.chapter}</span>
-									<i>{String(activePage + 1).padStart(2, "0")}/10</i>
 								</div>
 							)}
 							<button
@@ -581,7 +580,7 @@ function ReportExperience({
 										e.currentTarget.src = "/avatars/default.png";
 									}}
 								/>
-								<span>你好，{name}</span>
+								<span>{name}</span>
 							</motion.div>
 							<motion.div
 								{...reveal(entered && activePage === 0, 0.12)}
@@ -675,6 +674,7 @@ function ReportExperience({
 								<YearConstellationMatrix
 									activeDays={report.footprint.activeDays}
 									longestStreak={report.footprint.longestStreakDays}
+									onlineDateBitmap={report.footprint.onlineDateBitmap}
 									active={activePage === 1}
 								/>
 							</motion.div>
