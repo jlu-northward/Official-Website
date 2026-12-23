@@ -8,7 +8,7 @@ const spark = (x: number, y: number, scale: number) =>
 	`<path class="badge-star" transform="translate(${x} ${y}) scale(${scale})" d="M0-13Q1-1 10 0Q1 1 0 13Q-1 1-10 0Q-1-1 0-13Z" fill="#f3ead4"/>`;
 
 const animals: Record<string, (id: string) => string> = {
-	SCHOLAR: (id: string) => `
+	OWL: (id: string) => `
 		<g class="animal-owl" transform="translate(150 150) scale(0.91) translate(-150 -150)">
 			<path d="M150 72Q113 73 79 52Q76 73 87 91C52 117 67 164 86 177Q62 192 61 227L150 228L239 227Q238 192 214 177C233 164 248 117 213 91Q224 73 221 52Q187 73 150 72Z" fill="url(#${id}-lake)" stroke="#0e263e" stroke-width="2.2"/>
 			${mirror(`
@@ -35,7 +35,7 @@ const animals: Record<string, (id: string) => string> = {
 			${spark(118, 58, 0.4)}
 			${spark(182, 58, 0.4)}
 		</g>`,
-	BRIDGE: (id: string) => `
+	SWAN: (id: string) => `
 		<g class="animal-swans" transform="translate(150 150) scale(0.89) translate(-150 -150)">
 			<circle cx="150" cy="109" r="66" fill="url(#${id}-mist)"/>
 			<circle cx="150" cy="109" r="72" fill="none" stroke="#d4edff" stroke-width="1"/>
@@ -59,7 +59,7 @@ const animals: Record<string, (id: string) => string> = {
 			${spark(67, 110, 0.5)}
 			${spark(235, 90, 0.6)}
 		</g>`,
-	CHRONICLER: (id: string) => `
+	PIGEON: (id: string) => `
 		<g class="animal-pigeon" transform="translate(150 150) scale(0.86) translate(-145 -150)">
 			<path d="M152 159Q97 153 38 116L52 142L38 141Q60 170 107 181L58 219L84 230L143 183Z" fill="url(#${id}-lake)" stroke="#0e263e" stroke-width="2.2"/>
 			<path d="M134 154Q97 109 96 53Q123 60 146 94L142 66Q166 78 173 116L184 94Q193 129 177 145Z" fill="url(#${id}-frost)" stroke="#0e263e" stroke-width="2.2"/>
@@ -82,7 +82,7 @@ const animals: Record<string, (id: string) => string> = {
 			${spark(236, 161, 0.5)}
 			<path class="badge-glint" d="M48 174L73 183M39 184L61 191" fill="none" stroke="#d4edff" stroke-width="2"/>
 		</g>`,
-	VOICE: (id: string) => `
+	FROG: (id: string) => `
 		<g class="animal-frog" transform="translate(150 150) scale(0.92) translate(-150 -150)">
 			<path d="M45 218Q69 186 150 196Q221 188 258 214Q236 253 161 246L147 227L130 246Q54 244 45 218Z" fill="url(#${id}-lake)" stroke="#0e263e" stroke-width="2.2"/>
 			${mirror(`
@@ -109,7 +109,7 @@ const animals: Record<string, (id: string) => string> = {
 			${spark(110, 225, 0.5)}
 			${spark(240, 166, 0.6)}
 		</g>`,
-	REVIEWER: (id: string) => `
+	SQUIRREL: (id: string) => `
 		<g class="animal-squirrel" transform="translate(150 150) scale(0.9) translate(-145 -150)">
 			<path d="M145 227C31 247 22 107 83 78C136 50 149 126 115 131C102 133 95 126 101 115Q73 138 127 169Z" fill="url(#${id}-lake)" stroke="#0e263e" stroke-width="2.2"/>
 			<path d="M114 222C35 192 51 84 106 88C64 92 69 151 121 184Z" fill="#9ac5d9"/>
@@ -139,7 +139,7 @@ const animals: Record<string, (id: string) => string> = {
 			</g>
 			</g>
 		</g>`,
-	REGULAR: (id: string) => `
+	CAT: (id: string) => `
 		<g class="animal-cat" transform="translate(150 150) scale(0.91) translate(-150 -150)">
 			<g transform="translate(209 78) scale(1.3)">
 				<path d="M4-20A20 20 0 1 0 20 5A18 18 0 0 1 4-20" fill="url(#${id}-ice)"/>

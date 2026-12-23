@@ -78,48 +78,48 @@ export interface PortraitInfo {
 }
 
 export const portraitCopy: Record<string, PortraitInfo> = {
-	SCHOLAR: {
-		code: "SCHOLAR",
+	OWL: {
+		code: "OWL",
 		name: "课表猫头鹰",
 		tagline: "从第一节课，\n到最后一声铃。",
 		body: "翻开你在吉大的课表，\n这一年又从第一周开始了。\n\n有的课名只占一小格，\n却在一整个学期里反复出现。\n\n要是能回去旁听一次，\n你想坐进哪一堂课？",
 		accent: "#b2d8ef",
 		glow: "rgba(151, 196, 226, 0.14)",
 	},
-	BRIDGE: {
-		code: "BRIDGE",
+	SWAN: {
+		code: "SWAN",
 		name: "清湖天鹅",
 		tagline: "在同一片湖面，\n划出两道涟漪。",
 		body: "一个点赞，一句回复，\n都可能是你们第一次相遇。\n\n像清湖上相遇的天鹅，\n各自的水纹也会叠在一起。\n\n再看见一个熟悉的昵称，\n你还记得最初的交集吗？",
 		accent: "#b0dadb",
 		glow: "rgba(151, 196, 226, 0.14)",
 	},
-	REGULAR: {
-		code: "REGULAR",
+	CAT: {
+		code: "CAT",
 		name: "向北橘猫",
 		tagline: "每次来向北，\n都留下一枚爪印。",
 		body: "你来向北的日子，\n在这一年的日历上留下了爪印。\n\n沿着这些印记往回走，\n又能从学期末走到开学那天。\n\n要是能在其中一天多待一会儿，\n你会停在哪一天？",
 		accent: "#dfd2c2",
 		glow: "rgba(151, 196, 226, 0.14)",
 	},
-	CHRONICLER: {
-		code: "CHRONICLER",
+	PIGEON: {
+		code: "PIGEON",
 		name: "吉大信鸽",
 		tagline: "吉大的日常，\n由你投递。",
 		body: "你在向北发出的帖子，\n像一封封写给吉大同学的信。\n\n收件人那一栏空着，\n谁路过，都可以拆开读一读。\n\n如果要寄一封给明年的自己，\n你会选哪一篇？",
 		accent: "#c2daee",
 		glow: "rgba(151, 196, 226, 0.14)",
 	},
-	VOICE: {
-		code: "VOICE",
+	FROG: {
+		code: "FROG",
 		name: "接话小蛙",
 		tagline: "话题一开，\n你也来接一句。",
 		body: "这一年，吉大同学的帖子下，\n有你写下的评论。\n\n顺着那句话往上翻，\n还能看见当时聊到哪儿了。\n\n如果今天再读到那篇帖子，\n你会怎么接话？",
 		accent: "#acd7da",
 		glow: "rgba(151, 196, 226, 0.14)",
 	},
-	REVIEWER: {
-		code: "REVIEWER",
+	SQUIRREL: {
+		code: "SQUIRREL",
 		name: "打分松鼠",
 		tagline: "几颗星合适？\n你有自己的标准。",
 		body: "你在向北留下的评分，\n攒成了一份吉大校园笔记。\n\n每个分数旁边，\n都可以补上一句当时的理由。\n\n如果有新同学来问，\n你最想先聊哪一项？",
@@ -129,12 +129,21 @@ export const portraitCopy: Record<string, PortraitInfo> = {
 };
 
 const portraitMetric: Record<string, (report: YearlyReport) => number> = {
-	SCHOLAR: (report) => report.study.totalClassMinutes,
-	BRIDGE: (report) => report.connection.connectedUserCount,
-	CHRONICLER: (report) => report.creation.postCount,
-	VOICE: (report) => report.creation.commentCount,
-	REVIEWER: (report) => report.creation.rateCount,
-	REGULAR: (report) => report.footprint.activeDays,
+	OWL: (report) => report.study.totalClassMinutes,
+	SWAN: (report) => report.connection.connectedUserCount,
+	PIGEON: (report) => report.creation.postCount,
+	FROG: (report) => report.creation.commentCount,
+	SQUIRREL: (report) => report.creation.rateCount,
+	CAT: (report) => report.footprint.activeDays,
+};
+
+const legacyPortraitCode: Record<string, string> = {
+	SCHOLAR: "OWL",
+	BRIDGE: "SWAN",
+	CHRONICLER: "PIGEON",
+	VOICE: "FROG",
+	REVIEWER: "SQUIRREL",
+	REGULAR: "CAT",
 };
 
 export function portraitIntro(portrait: PortraitInfo): string {
@@ -142,12 +151,12 @@ export function portraitIntro(portrait: PortraitInfo): string {
 	const reveal = "你的年度画像是：";
 	if (value === undefined) return `${portrait.tagline}\n${reveal}`;
 	const actions: Record<string, string> = {
-		SCHOLAR: `今年，你的课表里\n有 ${value} 小时的课程`,
-		BRIDGE: `今年，你在向北上\n和 ${value} 位同学有了交集`,
-		CHRONICLER: `今年，你在向北上\n公开发帖 ${value} 篇`,
-		VOICE: `今年，你在向北上\n写下了 ${value} 条评论`,
-		REVIEWER: `今年，你在向北上\n留下了 ${value} 次评分`,
-		REGULAR: `今年，你有 ${value} 天\n来向北看了看`,
+		OWL: `今年，你的课表里\n有 ${value} 小时的课程`,
+		SWAN: `今年，你在向北上\n和 ${value} 位同学有了交集`,
+		PIGEON: `今年，你在向北上\n公开发帖 ${value} 篇`,
+		FROG: `今年，你在向北上\n写下了 ${value} 条评论`,
+		SQUIRREL: `今年，你在向北上\n留下了 ${value} 次评分`,
+		CAT: `今年，你有 ${value} 天\n来向北看了看`,
 	};
 	const comparison =
 		percentage == null ? "" : `，\n超过了 ${percentage}% 的同学`;
@@ -158,27 +167,30 @@ export function portraitFor(
 	code?: string,
 	report?: YearlyReport,
 ): PortraitInfo {
+	const requestedCode = code ? legacyPortraitCode[code] ?? code : "FROG";
 	const portrait =
-		code && Object.prototype.hasOwnProperty.call(portraitCopy, code)
-			? portraitCopy[code]
-			: portraitCopy.VOICE;
-	if (!report) return portrait;
-	const value = portraitMetric[portrait.code](report);
+		Object.prototype.hasOwnProperty.call(portraitCopy, requestedCode)
+			? portraitCopy[requestedCode]
+			: portraitCopy.FROG;
+	const normalizedCode = legacyPortraitCode[portrait.code] ?? portrait.code;
+	const normalizedPortrait = portraitCopy[normalizedCode] ?? portraitCopy.FROG;
+	if (!report) return normalizedPortrait;
+	const value = portraitMetric[normalizedPortrait.code](report);
 	if (value > 0) {
 		const percentage =
 			report.portrait?.exceededUserPercentage ??
-			(portrait.code === "SCHOLAR"
+			(normalizedPortrait.code === "OWL"
 				? report.study.classMinutesExceededUserPercentage
 				: null);
 		return {
-			...portrait,
+			...normalizedPortrait,
 			metricValue:
-				portrait.code === "SCHOLAR" ? Number(studyHoursText(value)) : value,
+				normalizedPortrait.code === "OWL" ? Number(studyHoursText(value)) : value,
 			exceededUserPercentage: percentage,
 		};
 	}
 	return {
-		...portrait,
+		...normalizedPortrait,
 		tagline: "今年，给下一段\n校园故事留点空白。",
 		body: "这一项还没有留下可回看的记录。\n\n留在屏幕之外的日常，\n不必用一个数字概括。\n\n这一页安静地留在这里，\n下一段故事，仍由你来写。",
 	};
@@ -482,6 +494,6 @@ export const DEV_PREVIEW_DATA: {
 			followConnectedUserCount: 19,
 			messageConnectedUserCount: 11,
 		},
-		portrait: { code: "CHRONICLER", exceededUserPercentage: 76 },
+		portrait: { code: "PIGEON", exceededUserPercentage: 76 },
 	},
 };

@@ -13,27 +13,29 @@ import {
 } from "../src/features/yearly-report/2026/data-2026.ts";
 
 test("年度画像映射支持全部已知画像代码并回退到默认画像", () => {
-	const scholar = portraitFor("SCHOLAR");
+	const scholar = portraitFor("OWL");
 	assert.equal(scholar.name, "课表猫头鹰");
 	assert.ok(scholar.accent.startsWith("#"));
 	assert.deepEqual(
-		["SCHOLAR", "BRIDGE", "CHRONICLER", "VOICE", "REVIEWER", "REGULAR"].map(
+		["OWL", "SWAN", "PIGEON", "FROG", "SQUIRREL", "CAT"].map(
 			(code) => portraitFor(code).code,
 		),
-		["SCHOLAR", "BRIDGE", "CHRONICLER", "VOICE", "REVIEWER", "REGULAR"],
+		["OWL", "SWAN", "PIGEON", "FROG", "SQUIRREL", "CAT"],
 	);
-	assert.equal(portraitFor("UNKNOWN_CODE").code, "VOICE");
-	assert.equal(portraitFor(undefined).code, "VOICE");
+	assert.equal(portraitFor("UNKNOWN_CODE").code, "FROG");
+	assert.equal(portraitFor(undefined).code, "FROG");
+	assert.equal(portraitFor("VOICE").code, "FROG");
+	assert.equal(portraitFor("CHRONICLER").code, "PIGEON");
 });
 
 test("六种画像按实际行为介绍，百分比缺失时省略比较", () => {
 	const samples = {
-		SCHOLAR: "你的课表里有 440 小时的课程",
-		BRIDGE: "你在向北上和 128 位同学有了交集",
-		CHRONICLER: "你在向北上公开发帖 14 篇",
-		VOICE: "你在向北上写下了 64 条评论",
-		REVIEWER: "你在向北上留下了 19 次评分",
-		REGULAR: "你有 186 天来向北看了看",
+		OWL: "你的课表里有 440 小时的课程",
+		SWAN: "你在向北上和 128 位同学有了交集",
+		PIGEON: "你在向北上公开发帖 14 篇",
+		FROG: "你在向北上写下了 64 条评论",
+		SQUIRREL: "你在向北上留下了 19 次评分",
+		CAT: "你有 186 天来向北看了看",
 	};
 	for (const [code, action] of Object.entries(samples)) {
 		const report = {
@@ -56,13 +58,13 @@ test("六种画像按实际行为介绍，百分比缺失时省略比较", () =>
 });
 
 test("所选画像指标为零时使用不虚构行为的留白文案", () => {
-	const portrait = portraitFor("VOICE", {
+	const portrait = portraitFor("FROG", {
 		study: { totalClassMinutes: 0 },
 		connection: { connectedUserCount: 0 },
 		creation: { postCount: 0, commentCount: 0, rateCount: 0 },
 		footprint: { activeDays: 0 },
 	});
-	assert.equal(portrait.code, "VOICE");
+	assert.equal(portrait.code, "FROG");
 	assert.match(portrait.body, /还没有留下/);
 	assert.doesNotMatch(portraitIntro(portrait), /超过|0 条|undefined/);
 });
@@ -79,12 +81,12 @@ test("校园动物徽章使用独立画面，网页支持减少动态效果，�
 			"/src/features/yearly-report/2026/PortraitArtwork.tsx",
 		);
 	const scenes = Object.entries({
-		SCHOLAR: "owl",
-		BRIDGE: "swans",
-		CHRONICLER: "pigeon",
-		VOICE: "frog",
-		REVIEWER: "squirrel",
-		REGULAR: "cat",
+		OWL: "owl",
+		SWAN: "swans",
+		PIGEON: "pigeon",
+		FROG: "frog",
+		SQUIRREL: "squirrel",
+		CAT: "cat",
 	}).map(([code, animal]) => {
 		const svg = decodeURIComponent(
 			renderPortraitArtworkDataUrl(code, 600, 720).split(",")[1],
@@ -110,7 +112,7 @@ test("校园动物徽章使用独立画面，网页支持减少动态效果，�
 	assert.equal(new Set(scenes).size, 6);
 	assert.equal(
 		portraitArtworkSvg('invalid" onload="alert(1)', 600, 720),
-		portraitArtworkSvg("VOICE", 600, 720),
+		portraitArtworkSvg("FROG", 600, 720),
 	);
 });
 
