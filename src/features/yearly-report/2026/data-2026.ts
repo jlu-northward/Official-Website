@@ -48,7 +48,7 @@ export interface YearlyReport {
 		followConnectedUserCount?: number;
 		messageConnectedUserCount?: number;
 	};
-	portrait: { code: string };
+	portrait: { code: string; exceededUserPercentage?: number | null };
 }
 
 export interface YearlyReportResponse {
@@ -69,67 +69,62 @@ export interface UserProfile {
 export interface PortraitInfo {
 	code: string;
 	name: string;
-	enTitle: string;
 	tagline: string;
 	body: string;
 	accent: string;
 	glow: string;
+	metricValue?: number;
+	exceededUserPercentage?: number | null;
 }
 
 export const portraitCopy: Record<string, PortraitInfo> = {
 	SCHOLAR: {
 		code: "SCHOLAR",
-		name: "铃声收藏家",
-		enTitle: "KEEPER OF THE BELL",
-		tagline: "一页课表，\n装下许多次奔赴。",
-		body: "课表上的课程，\n把这一年分成一堂又一堂。\n\n那些反复出现的名字，\n如今也是校园记忆的坐标。\n\n再看到熟悉的一门课，\n会想起哪一段日常？",
-		accent: "#5cd6ff",
-		glow: "rgba(92, 214, 255, 0.32)",
+		name: "课表猫头鹰",
+		tagline: "从第一节课，\n到最后一声铃。",
+		body: "翻开你在吉大的课表，\n这一年又从第一周开始了。\n\n有的课名只占一小格，\n却在一整个学期里反复出现。\n\n要是能回去旁听一次，\n你想坐进哪一堂课？",
+		accent: "#b2d8ef",
+		glow: "rgba(151, 196, 226, 0.14)",
 	},
 	BRIDGE: {
 		code: "BRIDGE",
-		name: "星桥编织者",
-		enTitle: "WEAVER OF STAR BRIDGES",
-		tagline: "星光从这里，\n把校园两端连在一起。",
-		body: "这一年，\n你与一些名字在向北有了连接。\n\n屏幕两端的日常，\n在同一处校园里短暂交会。\n\n后来再遇见熟悉的昵称，\n还记得第一次的来处吗？",
-		accent: "#f7c96e",
-		glow: "rgba(247, 201, 110, 0.34)",
+		name: "清湖天鹅",
+		tagline: "在同一片湖面，\n划出两道涟漪。",
+		body: "一个点赞，一句回复，\n都可能是你们第一次相遇。\n\n像清湖上相遇的天鹅，\n各自的水纹也会叠在一起。\n\n再看见一个熟悉的昵称，\n你还记得最初的交集吗？",
+		accent: "#b0dadb",
+		glow: "rgba(151, 196, 226, 0.14)",
 	},
 	REGULAR: {
 		code: "REGULAR",
-		name: "灯火守望者",
-		enTitle: "KEEPER OF CAMPUS LIGHTS",
-		tagline: "来过的日子，\n慢慢连成自己的节奏。",
-		body: "你来过的日子，\n在这一年的记录里亮着灯。\n\n日历翻过去，\n到访也留下自己的节奏。\n\n再回头看看，\n哪一天还记得格外清楚？",
-		accent: "#72f1b8",
-		glow: "rgba(114, 241, 184, 0.3)",
+		name: "向北橘猫",
+		tagline: "每次来向北，\n都留下一枚爪印。",
+		body: "你来向北的日子，\n在这一年的日历上留下了爪印。\n\n沿着这些印记往回走，\n又能从学期末走到开学那天。\n\n要是能在其中一天多待一会儿，\n你会停在哪一天？",
+		accent: "#dfd2c2",
+		glow: "rgba(151, 196, 226, 0.14)",
 	},
 	CHRONICLER: {
 		code: "CHRONICLER",
-		name: "雪夜记录员",
-		enTitle: "CHRONICLER OF SNOWFALL",
-		tagline: "写下的片段，\n后来有了回声。",
-		body: "当时想分享的事，\n后来留在了你写下的帖子里。\n\n同样的校园，\n每个人记住的片段并不一样。\n\n如今再翻到其中一篇，\n还记得那天为什么想写下它吗？",
-		accent: "#ffb578",
-		glow: "rgba(255, 181, 120, 0.32)",
+		name: "吉大信鸽",
+		tagline: "吉大的日常，\n由你投递。",
+		body: "你在向北发出的帖子，\n像一封封写给吉大同学的信。\n\n收件人那一栏空着，\n谁路过，都可以拆开读一读。\n\n如果要寄一封给明年的自己，\n你会选哪一篇？",
+		accent: "#c2daee",
+		glow: "rgba(151, 196, 226, 0.14)",
 	},
 	VOICE: {
 		code: "VOICE",
-		name: "回声拾音者",
-		enTitle: "KEEPER OF ECHOES",
-		tagline: "一句评论，\n也能留在日常里。",
-		body: "你留下的评论，\n也是这一年校园日常的一部分。\n\n一个话题之下，\n有过你写下的那句话。\n\n如今再读到那里，\n会想起当时正在聊什么吗？",
-		accent: "#a78bfa",
-		glow: "rgba(167, 139, 250, 0.34)",
+		name: "接话小蛙",
+		tagline: "话题一开，\n你也来接一句。",
+		body: "这一年，吉大同学的帖子下，\n有你写下的评论。\n\n顺着那句话往上翻，\n还能看见当时聊到哪儿了。\n\n如果今天再读到那篇帖子，\n你会怎么接话？",
+		accent: "#acd7da",
+		glow: "rgba(151, 196, 226, 0.14)",
 	},
 	REVIEWER: {
 		code: "REVIEWER",
-		name: "校园品鉴家",
-		enTitle: "CAMPUS CONNOISSEUR",
-		tagline: "每一次打分，\n都是认真的停留。",
-		body: "这一年，\n你为校园里的事物留下了评分。\n\n分数记录的是那时的看法，\n也留下了自己的参照。\n\n如今再看到那些名字，\n你还会给出同样的分数吗？",
-		accent: "#fb8fbd",
-		glow: "rgba(251, 143, 189, 0.32)",
+		name: "打分松鼠",
+		tagline: "几颗星合适？\n你有自己的标准。",
+		body: "你在向北留下的评分，\n攒成了一份吉大校园笔记。\n\n每个分数旁边，\n都可以补上一句当时的理由。\n\n如果有新同学来问，\n你最想先聊哪一项？",
+		accent: "#c3d6ed",
+		glow: "rgba(151, 196, 226, 0.14)",
 	},
 };
 
@@ -142,16 +137,49 @@ const portraitMetric: Record<string, (report: YearlyReport) => number> = {
 	REGULAR: (report) => report.footprint.activeDays,
 };
 
+export function portraitIntro(portrait: PortraitInfo): string {
+	const { metricValue: value, exceededUserPercentage: percentage } = portrait;
+	const reveal = "你的年度画像是：";
+	if (value === undefined) return `${portrait.tagline}\n${reveal}`;
+	const actions: Record<string, string> = {
+		SCHOLAR: `今年，你的课表里\n有 ${value} 小时的课程`,
+		BRIDGE: `今年，你在向北上\n和 ${value} 位同学有了交集`,
+		CHRONICLER: `今年，你在向北上\n公开发帖 ${value} 篇`,
+		VOICE: `今年，你在向北上\n写下了 ${value} 条评论`,
+		REVIEWER: `今年，你在向北上\n留下了 ${value} 次评分`,
+		REGULAR: `今年，你有 ${value} 天\n来向北看了看`,
+	};
+	const comparison =
+		percentage == null ? "" : `，\n超过了 ${percentage}% 的同学`;
+	return `${actions[portrait.code]}${comparison}。\n${reveal}`;
+}
+
 export function portraitFor(
 	code?: string,
 	report?: YearlyReport,
 ): PortraitInfo {
-	const portrait = portraitCopy[code || ""] || portraitCopy.VOICE;
-	if (!report || (portraitMetric[portrait.code]?.(report) ?? 0) > 0)
-		return portrait;
+	const portrait =
+		code && Object.prototype.hasOwnProperty.call(portraitCopy, code)
+			? portraitCopy[code]
+			: portraitCopy.VOICE;
+	if (!report) return portrait;
+	const value = portraitMetric[portrait.code](report);
+	if (value > 0) {
+		const percentage =
+			report.portrait?.exceededUserPercentage ??
+			(portrait.code === "SCHOLAR"
+				? report.study.classMinutesExceededUserPercentage
+				: null);
+		return {
+			...portrait,
+			metricValue:
+				portrait.code === "SCHOLAR" ? Number(studyHoursText(value)) : value,
+			exceededUserPercentage: percentage,
+		};
+	}
 	return {
 		...portrait,
-		tagline: "这一页暂时安静，\n留白也是记录的一部分。",
+		tagline: "今年，给下一段\n校园故事留点空白。",
 		body: "这一项还没有留下可回看的记录。\n\n留在屏幕之外的日常，\n不必用一个数字概括。\n\n这一页安静地留在这里，\n下一段故事，仍由你来写。",
 	};
 }
@@ -454,6 +482,6 @@ export const DEV_PREVIEW_DATA: {
 			followConnectedUserCount: 19,
 			messageConnectedUserCount: 11,
 		},
-		portrait: { code: "CHRONICLER" },
+		portrait: { code: "CHRONICLER", exceededUserPercentage: 76 },
 	},
 };

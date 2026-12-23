@@ -4,6 +4,8 @@ import { test } from "node:test";
 import {
 	connectionBreakdown,
 	periodVisualFor,
+	portraitIntro,
+	DEV_PREVIEW_DATA,
 	portraitFor,
 	safeImageUrl,
 	studyHoursText,
@@ -12,7 +14,7 @@ import {
 
 test("年度画像映射支持全部已知画像代码并回退到默认画像", () => {
 	const scholar = portraitFor("SCHOLAR");
-	assert.equal(scholar.name, "铃声收藏家");
+	assert.equal(scholar.name, "课表猫头鹰");
 	assert.ok(scholar.accent.startsWith("#"));
 	assert.deepEqual(
 		["SCHOLAR", "BRIDGE", "CHRONICLER", "VOICE", "REVIEWER", "REGULAR"].map(
@@ -24,6 +26,35 @@ test("年度画像映射支持全部已知画像代码并回退到默认画像",
 	assert.equal(portraitFor(undefined).code, "VOICE");
 });
 
+test("六种画像按实际行为介绍，百分比缺失时省略比较", () => {
+	const samples = {
+		SCHOLAR: "你的课表里有 440 小时的课程",
+		BRIDGE: "你在向北上和 128 位同学有了交集",
+		CHRONICLER: "你在向北上公开发帖 14 篇",
+		VOICE: "你在向北上写下了 64 条评论",
+		REVIEWER: "你在向北上留下了 19 次评分",
+		REGULAR: "你有 186 天来向北看了看",
+	};
+	for (const [code, action] of Object.entries(samples)) {
+		const report = {
+			...DEV_PREVIEW_DATA.report,
+			portrait: { code, exceededUserPercentage: 82 },
+		};
+		assert.equal(
+			portraitIntro(portraitFor(code, report)).replaceAll("\n", ""),
+			`今年，${action}，超过了 82% 的同学。你的年度画像是：`,
+		);
+	}
+	const legacy = {
+		...DEV_PREVIEW_DATA.report,
+		portrait: { code: "CHRONICLER" },
+	};
+	assert.equal(
+		portraitIntro(portraitFor("CHRONICLER", legacy)),
+		"今年，你在向北上\n公开发帖 14 篇。\n你的年度画像是：",
+	);
+});
+
 test("所选画像指标为零时使用不虚构行为的留白文案", () => {
 	const portrait = portraitFor("VOICE", {
 		study: { totalClassMinutes: 0 },
@@ -33,9 +64,10 @@ test("所选画像指标为零时使用不虚构行为的留白文案", () => {
 	});
 	assert.equal(portrait.code, "VOICE");
 	assert.match(portrait.body, /还没有留下/);
+	assert.doesNotMatch(portraitIntro(portrait), /超过|0 条|undefined/);
 });
 
-test("六种人物画像均可导出完整矢量画面并保留独立人物姿态", async (t) => {
+test("校园动物徽章使用独立画面，网页支持减少动态效果，海报只导出静帧", async (t) => {
 	const { createServer } = await import("vite");
 	const server = await createServer({
 		configFile: false,
@@ -46,26 +78,32 @@ test("六种人物画像均可导出完整矢量画面并保留独立人物姿�
 		await server.ssrLoadModule(
 			"/src/features/yearly-report/2026/PortraitArtwork.tsx",
 		);
-	const scenes = [
-		"SCHOLAR",
-		"BRIDGE",
-		"CHRONICLER",
-		"VOICE",
-		"REVIEWER",
-		"REGULAR",
-	].map((code) => {
+	const scenes = Object.entries({
+		SCHOLAR: "owl",
+		BRIDGE: "swans",
+		CHRONICLER: "pigeon",
+		VOICE: "frog",
+		REVIEWER: "squirrel",
+		REGULAR: "cat",
+	}).map(([code, animal]) => {
 		const svg = decodeURIComponent(
 			renderPortraitArtworkDataUrl(code, 600, 720).split(",")[1],
 		);
 		assert.match(svg, /width="600"/);
-		assert.match(svg, /class="portrait-character"/);
-		assert.match(svg, /class="portrait-hair"/);
-		assert.match(svg, /class="portrait-cape"/);
-		assert.match(svg, /class="portrait-face"/);
-		assert.doesNotMatch(svg, /<style>/, "海报静帧不包含动画");
-		assert.match(
-			portraitArtworkSvg(code, 600, 720, true),
-			/prefers-reduced-motion/,
+		assert.ok(svg.includes(`class="animal-${animal}"`));
+		assert.match(svg, /viewBox="0 0 300 300"/);
+		assert.doesNotMatch(
+			svg,
+			/<style|<animate|animation:/,
+			"海报静帧不包含动画",
+		);
+		const live = portraitArtworkSvg(code, 600, 720, true);
+		assert.match(live, /prefers-reduced-motion/);
+		assert.equal(
+			live
+				.replace(/<style>[\s\S]*?<\/style>/, "")
+				.replace("yr-badge-live", "yr-badge"),
+			svg,
 		);
 		return svg;
 	});
@@ -303,7 +341,10 @@ test("海报绘制共享画像文案和完整品牌栏", async (t) => {
 	globalThis.document = {
 		createElement: () => ({
 			getContext: () => context,
-			toDataURL: () => "data:image/png;base64,test",
+			toDataURL: (mime) => {
+				assert.equal(mime, "image/png");
+				return "data:image/png;base64,test";
+			},
 		}),
 	};
 	globalThis.Image = class {
@@ -324,6 +365,10 @@ test("海报绘制共享画像文案和完整品牌栏", async (t) => {
 		avatar: "https://cdn.example/avatar.webp?signature=unchanged",
 	};
 	await renderPortraitPosterDataUrl(DEV_PREVIEW_DATA.report, profile, 2026);
+	assert.ok(text.includes("向北2026年度画像"));
+	assert.ok(text.includes("真实用户"));
+	assert.ok(text.includes("76%"));
+	assert.ok(text.includes("吉大信鸽"));
 	assert.ok(drawn.includes(profile.avatar));
 	assert.ok(
 		drawn.includes(
@@ -347,4 +392,19 @@ test("海报绘制共享画像文案和完整品牌栏", async (t) => {
 		!text.some((value) => value.includes("\n")),
 		"Canvas 应按主动换行分别绘制短句",
 	);
+	for (const [length, expected] of [
+		[40, ["甲".repeat(20), "甲".repeat(20)]],
+		[41, ["甲".repeat(20), "甲".repeat(19) + "…"]],
+	]) {
+		text.length = 0;
+		await renderPortraitPosterDataUrl(
+			DEV_PREVIEW_DATA.report,
+			{ ...profile, nickname: "甲".repeat(length) },
+			2026,
+		);
+		assert.deepEqual(
+			text.filter((item) => item.startsWith("甲")),
+			expected,
+		);
+	}
 });

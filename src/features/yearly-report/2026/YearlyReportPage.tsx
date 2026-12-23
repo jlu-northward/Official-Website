@@ -49,6 +49,7 @@ import {
 	periodCopy,
 	periodVisualFor,
 	portraitFor,
+	portraitIntro,
 	safeImageUrl,
 	streakCopy,
 	studyHoursText,
@@ -407,7 +408,7 @@ function ReportExperience({
 							</div>
 						</div>
 						<div className="yr-top-actions">
-							{!exploreMode && (
+							{!exploreMode && activePage !== 9 && (
 								<div className="yr-chapter-badge">
 									<span>{currentMeta.chapter}</span>
 									<i>{String(activePage + 1).padStart(2, "0")}/10</i>
@@ -1137,19 +1138,9 @@ function ReportExperience({
 									}
 								>
 									<div className="yr-poster-card">
-										<div className="yr-poster-top">
-											<span>JLU 1946–{YEAR} · 80TH</span>
-											<span>{portrait.enTitle}</span>
-										</div>
+										<div className="yr-poster-top">向北{YEAR}年度画像</div>
 										<div className="yr-poster-intro">
-											<div
-												className="yr-poster-artwork"
-												style={
-													{
-														"--yr-persona-accent": portrait.accent,
-													} as React.CSSProperties
-												}
-											>
+											<div className="yr-poster-artwork">
 												<Suspense
 													fallback={
 														<div className="yr-poster-artwork-fallback" />
@@ -1161,41 +1152,36 @@ function ReportExperience({
 													/>
 												</Suspense>
 											</div>
-											<div className="yr-poster-user">
-												<img
-													src={avatar}
-													alt=""
-													onError={(e) => {
-														e.currentTarget.src = "/avatars/default.png";
-													}}
-												/>
-												<span>{name}</span>
+											<div className="yr-poster-copy">
+												<div className="yr-poster-user">
+													<img
+														src={avatar}
+														alt=""
+														onError={(e) => {
+															e.currentTarget.src = "/avatars/default.png";
+														}}
+													/>
+													<span title={name}>{name}</span>
+												</div>
+												<p className="yr-poster-intro-copy">
+													{portraitIntro(portrait)
+														.split(/(\d+(?:\.\d+)?%?)/g)
+														.filter(Boolean)
+														.map((part, index) =>
+															/\d/.test(part) ? (
+																<strong key={`${part}-${index}`}>{part}</strong>
+															) : (
+																part
+															),
+														)}
+												</p>
+												<h2 className="yr-poster-title">{portrait.name}</h2>
 											</div>
-											<h2 className="yr-poster-title">{portrait.name}</h2>
-											<p className="yr-poster-tagline">“{portrait.tagline}”</p>
 										</div>
 										<div className="yr-poster-body">
 											{portrait.body.split("\n\n").map((paragraph) => (
 												<p key={paragraph}>{paragraph}</p>
 											))}
-										</div>
-										<div className="yr-poster-stats">
-											<div>
-												<b>{report.footprint.activeDays}天</b>
-												<span>向北足迹</span>
-											</div>
-											<div>
-												<b>
-													{studyHasData
-														? `${studyHours}h`
-														: `${report.footprint.longestStreakDays}天`}
-												</b>
-												<span>{studyHasData ? "课表时光" : "最长连续"}</span>
-											</div>
-											<div>
-												<b>{report.connection.connectedUserCount}位</b>
-												<span>校园交集</span>
-											</div>
 										</div>
 										<div className="yr-poster-foot">
 											<div className="yr-poster-brand">

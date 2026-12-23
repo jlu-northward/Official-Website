@@ -1,7 +1,7 @@
 import {
 	portraitFor,
+	portraitIntro,
 	safeImageUrl,
-	studyHoursText,
 	type UserProfile,
 	type YearlyReport,
 } from "./data-2026";
@@ -71,6 +71,40 @@ function wrapText(
 	return lines;
 }
 
+function nicknameLines(
+	ctx: CanvasRenderingContext2D,
+	name: string,
+	maxWidth: number,
+): string[] {
+	// 按字素截断，避免把表情或组合字符拆成两半。
+	const text = name.replace(/\s+/g, " ");
+	const characters =
+		typeof Intl.Segmenter === "function"
+			? Array.from(
+					new Intl.Segmenter("zh", { granularity: "grapheme" }).segment(text),
+					(part) => part.segment,
+				)
+			: Array.from(text);
+	const lines: string[] = [];
+	let line: string[] = [];
+	for (const char of characters) {
+		if (line.length && ctx.measureText(line.join("") + char).width > maxWidth) {
+			if (lines.length) {
+				while (
+					line.length &&
+					ctx.measureText(line.join("") + "…").width > maxWidth
+				)
+					line.pop();
+				return [lines[0], line.join("") + "…"];
+			}
+			lines.push(line.join(""));
+			line = [];
+		}
+		line.push(char);
+	}
+	return [...lines, line.join("")];
+}
+
 function drawCoverImage(
 	ctx: CanvasRenderingContext2D,
 	image: HTMLImageElement,
@@ -85,19 +119,18 @@ function drawCoverImage(
 	ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-function drawCoverCircle(
+function drawCoverRoundedImage(
 	ctx: CanvasRenderingContext2D,
 	image: HTMLImageElement,
-	cx: number,
-	cy: number,
+	x: number,
+	y: number,
+	size: number,
 	radius: number,
 ) {
 	ctx.save();
-	ctx.beginPath();
-	ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-	ctx.closePath();
+	drawRoundedRect(ctx, x, y, size, size, radius);
 	ctx.clip();
-	drawCoverImage(ctx, image, cx - radius, cy - radius, radius * 2, radius * 2);
+	drawCoverImage(ctx, image, x, y, size, size);
 	ctx.restore();
 }
 
@@ -118,7 +151,7 @@ export async function renderPortraitPosterDataUrl(
 	const name = profile.nickname?.trim() || "同学";
 	const avatarSrc = safeImageUrl(profile.avatar) || "/avatars/default.png";
 	const { renderPortraitArtworkDataUrl } = await import("./PortraitArtwork");
-	const artworkDataUrl = renderPortraitArtworkDataUrl(portrait.code, 960, 1100);
+	const artworkDataUrl = renderPortraitArtworkDataUrl(portrait.code, 960, 960);
 
 	const [backdropImg, logoImg, portraitImg, avatarImg] = await Promise.all([
 		loadImage("/yearly-report/2026/jlu-qinghu-swan.webp"),
@@ -174,9 +207,9 @@ export async function renderPortraitPosterDataUrl(
 		cardX + cardW,
 		cardY + cardH,
 	);
-	cardBg.addColorStop(0, "rgba(10, 26, 48, 0.78)");
-	cardBg.addColorStop(0.5, "rgba(7, 20, 40, 0.7)");
-	cardBg.addColorStop(1, "rgba(9, 25, 46, 0.84)");
+	cardBg.addColorStop(0, "rgba(10, 26, 48, 0.4)");
+	cardBg.addColorStop(0.5, "rgba(7, 20, 40, 0.56)");
+	cardBg.addColorStop(1, "rgba(9, 25, 46, 0.72)");
 	ctx.fillStyle = cardBg;
 	ctx.fill();
 	ctx.lineWidth = 2.5;
@@ -186,9 +219,9 @@ export async function renderPortraitPosterDataUrl(
 		cardX + cardW,
 		cardY + cardH,
 	);
-	borderGrad.addColorStop(0, "rgba(253, 230, 138, 0.55)");
-	borderGrad.addColorStop(0.5, "rgba(114, 220, 255, 0.4)");
-	borderGrad.addColorStop(1, "rgba(253, 230, 138, 0.5)");
+	borderGrad.addColorStop(0, "rgba(211, 235, 250, 0.55)");
+	borderGrad.addColorStop(0.5, "rgba(164, 201, 230, 0.26)");
+	borderGrad.addColorStop(1, "rgba(211, 235, 250, 0.5)");
 	ctx.strokeStyle = borderGrad;
 	ctx.stroke();
 	ctx.restore();
@@ -197,11 +230,7 @@ export async function renderPortraitPosterDataUrl(
 	ctx.fillStyle = "rgba(220, 240, 255, 0.8)";
 	ctx.font = `600 23px ${SANS}`;
 	ctx.textAlign = "left";
-	ctx.fillText(`JLU 1946–${year} · 43°49′N`, cardX + 54, cardY + 76);
-
-	ctx.textAlign = "right";
-	ctx.fillStyle = portrait.accent;
-	ctx.fillText(portrait.enTitle, cardX + cardW - 54, cardY + 76);
+	ctx.fillText(`向北${year}年度画像`, cardX + 54, cardY + 76);
 
 	ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
 	ctx.lineWidth = 1.5;
@@ -210,88 +239,80 @@ export async function renderPortraitPosterDataUrl(
 	ctx.lineTo(cardX + cardW - 54, cardY + 110);
 	ctx.stroke();
 
-	// 与网页复用同一程序场景，绘图失败时明确报错，不导出空白牌面。
-	const artX = cardX + 76;
-	const artY = cardY + 142;
-	const artW = cardW - 152;
-	const artH = 900;
-	ctx.save();
-	drawRoundedRect(ctx, artX, artY, artW, artH, 32);
-	ctx.fillStyle = "rgba(4, 14, 28, 0.72)";
-	ctx.fill();
-	ctx.strokeStyle = portrait.accent;
-	ctx.globalAlpha = 0.5;
-	ctx.lineWidth = 2;
-	ctx.stroke();
-	ctx.globalAlpha = 1;
-	ctx.clip();
-	if (portraitImg) {
-		drawCoverImage(ctx, portraitImg, artX, artY, artW, artH);
-	}
-	const artFade = ctx.createLinearGradient(artX, artY, artX, artY + artH);
-	artFade.addColorStop(0, "rgba(5, 18, 34, 0.02)");
-	artFade.addColorStop(1, "rgba(5, 18, 34, 0.34)");
-	ctx.fillStyle = artFade;
-	ctx.fillRect(artX, artY, artW, artH);
-	ctx.restore();
+	// 透明徽章直接叠在年报底图上，使用完整静帧。
+	const diameter = cardW - 84;
+	ctx.drawImage(
+		portraitImg,
+		(W - diameter) / 2,
+		cardY + 160,
+		diameter,
+		diameter,
+	);
 
-	// User identity pill
-	const pillY = cardY + 1116;
-	ctx.font = `600 30px ${SANS}`;
-	const trimmedName = name.length > 14 ? `${name.slice(0, 13)}…` : name;
-	const nameWidth = ctx.measureText(trimmedName).width;
-	const pillW = Math.min(cardW - 120, nameWidth + 108);
-	const pillH = 68;
-	const pillX = (W - pillW) / 2;
-
-	drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 34);
-	ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
-	ctx.fill();
-	ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
-	ctx.lineWidth = 1.5;
-	ctx.stroke();
-
-	if (avatarImg) {
-		drawCoverCircle(ctx, avatarImg, pillX + 36, pillY + pillH / 2, 24);
-	}
+	// 头像与一至两行昵称整体居中。
+	const centerY = cardY + 1100;
+	ctx.font = `600 36px ${SANS}`;
+	const names = nicknameLines(ctx, name, 360);
+	const nameWidth = Math.max(
+		...names.map((line) => ctx.measureText(line).width),
+	);
+	const x = (W - nameWidth - (avatarImg ? 100 : 0)) / 2;
+	if (avatarImg) drawCoverRoundedImage(ctx, avatarImg, x, centerY - 40, 80, 16);
 	ctx.fillStyle = "#f4faff";
 	ctx.textAlign = "left";
 	ctx.textBaseline = "middle";
-	ctx.fillText(trimmedName, pillX + 74, pillY + pillH / 2 + 1);
-	ctx.textBaseline = "alphabetic";
-
-	// Portrait Title & Tagline
-	ctx.textAlign = "center";
-	const titleGrad = ctx.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0);
-	titleGrad.addColorStop(0, "#ffffff");
-	titleGrad.addColorStop(0.5, "#fef3c7");
-	titleGrad.addColorStop(1, "#bae6fd");
-	ctx.fillStyle = titleGrad;
-	ctx.font = `700 94px ${SERIF}`;
-	ctx.fillText(portrait.name, W / 2, cardY + 1312);
-
-	ctx.fillStyle = portrait.accent;
-	ctx.font = `500 34px ${SANS}`;
-	const taglineLines = wrapText(ctx, `“${portrait.tagline}”`, cardW - 156);
-	taglineLines.forEach((line, index) => {
+	names.forEach((line, index) => {
 		ctx.fillText(
 			line,
-			W / 2,
-			cardY + 1386 + (index - (taglineLines.length - 1) / 2) * 44,
+			x + (avatarImg ? 100 : 0),
+			centerY + (index - (names.length - 1) / 2) * 44,
 		);
 	});
+	ctx.textBaseline = "alphabetic";
+
+	// 与卡片按相同的语义断行，按实际字重测量各段。
+	const introLines = portraitIntro(portrait).split("\n");
+	introLines.forEach((line, index) => {
+		const parts = line
+			.split(/(\d+(?:\.\d+)?%?)/g)
+			.filter(Boolean)
+			.map((value) => {
+				const highlight = /\d/.test(value);
+				const font = highlight ? `800 46px ${SANS}` : `500 34px ${SANS}`;
+				ctx.font = font;
+				return { value, font, highlight, width: ctx.measureText(value).width };
+			});
+		let left = (W - parts.reduce((total, part) => total + part.width, 0)) / 2;
+		const y = cardY + 1280 + (index - (introLines.length - 1) / 2) * 56;
+		for (const part of parts) {
+			ctx.font = part.font;
+			ctx.fillStyle = part.highlight
+				? portrait.accent
+				: "rgba(232, 245, 255, 0.88)";
+			ctx.fillText(part.value, left, y);
+			left += part.width;
+		}
+	});
+	ctx.textAlign = "center";
+	const titleGrad = ctx.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0);
+	titleGrad.addColorStop(0, portrait.accent);
+	titleGrad.addColorStop(0.5, "#f8fbff");
+	titleGrad.addColorStop(1, portrait.accent);
+	ctx.fillStyle = titleGrad;
+	ctx.font = `700 104px ${SERIF}`;
+	ctx.fillText(portrait.name, W / 2, cardY + 1512);
 
 	ctx.strokeStyle = "rgba(247, 201, 110, 0.55)";
 	ctx.lineWidth = 2;
 	ctx.beginPath();
-	ctx.moveTo(W / 2 - 76, cardY + 1436);
-	ctx.lineTo(W / 2 + 76, cardY + 1436);
+	ctx.moveTo(W / 2 - 76, cardY + 1568);
+	ctx.lineTo(W / 2 + 76, cardY + 1568);
 	ctx.stroke();
 
 	// Body Copy
 	ctx.fillStyle = "rgba(232, 245, 255, 0.9)";
-	const maxBodyHeight = 290;
-	let bodyFontSize = 30;
+	const maxBodyHeight = 360;
+	let bodyFontSize = 33;
 	let bodyLines: string[] = [];
 	do {
 		ctx.font = `400 ${bodyFontSize}px ${SERIF}`;
@@ -300,60 +321,8 @@ export async function renderPortraitPosterDataUrl(
 		bodyFontSize--;
 	} while (bodyFontSize > 18);
 	bodyLines.forEach((line, index) =>
-		ctx.fillText(line, W / 2, cardY + 1490 + index * bodyFontSize * 1.35),
+		ctx.fillText(line, W / 2, cardY + 1640 + index * bodyFontSize * 1.35),
 	);
-
-	// 3-Column Summary Metrics Strip
-	const statsY = cardY + 1790;
-	const statsH = 168;
-	const statsX = cardX + 46;
-	const statsW = cardW - 92;
-	drawRoundedRect(ctx, statsX, statsY, statsW, statsH, 28);
-	ctx.fillStyle = "rgba(4, 14, 28, 0.62)";
-	ctx.fill();
-	ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
-	ctx.lineWidth = 1.5;
-	ctx.stroke();
-
-	const hasStudy = report.study.hasSchedule && report.study.courseCount > 0;
-	const summaryMetrics = [
-		{ value: `${report.footprint.activeDays}`, unit: "天", label: "向北足迹" },
-		hasStudy
-			? {
-					value: studyHoursText(report.study.totalClassMinutes),
-					unit: "h",
-					label: "课表时光",
-				}
-			: {
-					value: `${report.footprint.longestStreakDays}`,
-					unit: "天",
-					label: "最长连续",
-				},
-		{
-			value: `${report.connection.connectedUserCount}`,
-			unit: "位",
-			label: "校园交集",
-		},
-	];
-
-	const colW = statsW / 3;
-	summaryMetrics.forEach((metric, index) => {
-		const cx = statsX + colW * index + colW / 2;
-		if (index > 0) {
-			ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-			ctx.beginPath();
-			ctx.moveTo(statsX + colW * index, statsY + 36);
-			ctx.lineTo(statsX + colW * index, statsY + statsH - 36);
-			ctx.stroke();
-		}
-		ctx.textAlign = "center";
-		ctx.fillStyle = "#ffffff";
-		ctx.font = `700 48px ${SANS}`;
-		ctx.fillText(`${metric.value}${metric.unit}`, cx, statsY + 86);
-		ctx.fillStyle = "rgba(186, 220, 245, 0.78)";
-		ctx.font = `400 24px ${SANS}`;
-		ctx.fillText(metric.label, cx, statsY + 130);
-	});
 
 	// 3. Footer Brand Seal
 	const footY = 2300;
