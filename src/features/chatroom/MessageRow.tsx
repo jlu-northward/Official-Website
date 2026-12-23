@@ -200,7 +200,11 @@ const MessageRow = memo(
 									data-bubble-msg-id={
 										isConfirmed ? message.messageId : undefined
 									}
-									className={`flex min-w-0 max-w-full flex-col ${
+									className={`flex min-w-0 flex-col ${
+										message.type === "image"
+											? "max-w-[230px] sm:max-w-[280px]"
+											: "max-w-full"
+									} ${
 										message.mine ? "items-end" : "items-start"
 									} select-none [-webkit-touch-callout:none] sm:select-text`}
 								>
@@ -217,7 +221,7 @@ const MessageRow = memo(
 														e.stopPropagation();
 														onJumpToMessage(quoted.messageId);
 													}}
-													className={`flex max-w-[min(230px,100%)] items-center gap-1.5 overflow-hidden rounded-xl border border-border/60 bg-muted/75 px-2.5 py-1.5 text-left text-[11.5px] text-muted-foreground hover:bg-muted sm:max-w-[min(280px,100%)] ${
+													className={`flex max-w-full items-center gap-1.5 overflow-hidden rounded-xl border border-border/60 bg-muted/75 px-2.5 py-1.5 text-left text-[11.5px] text-muted-foreground hover:bg-muted ${
 														message.mine ? "self-end" : "self-start"
 													}`}
 												>
@@ -243,7 +247,7 @@ const MessageRow = memo(
 											<button
 												type="button"
 												onClick={() => onPreviewImage(message.content)}
-												className={`relative block max-w-full overflow-hidden rounded-2xl border border-border/70 bg-muted/60 outline-none active:scale-[0.99] ${
+												className={`relative block max-w-full overflow-hidden rounded-2xl border border-border/70 bg-muted/60 p-0 outline-none active:scale-[0.99] ${
 													message.localState === "sending"
 														? "opacity-80"
 														: "opacity-100"
@@ -258,7 +262,7 @@ const MessageRow = memo(
 													alt="聊天室图片"
 													loading="lazy"
 													decoding="async"
-													className="pointer-events-none max-h-60 min-h-[96px] min-w-[96px] max-w-[min(230px,100%)] object-cover sm:max-w-[min(280px,100%)]"
+													className="pointer-events-none block h-auto max-h-60 min-h-[96px] w-auto min-w-[96px] max-w-full object-cover"
 												/>
 												{message.localState === "sending" && (
 													<span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
@@ -313,7 +317,7 @@ const MessageRow = memo(
 														>
 															{quoted.senderNickname}
 														</div>
-														<div className="line-clamp-2 whitespace-normal break-words [overflow-wrap:anywhere] opacity-85">
+														<div className="line-clamp-2 whitespace-normal break-words opacity-85 [overflow-wrap:anywhere]">
 															{quoted.recalled ? (
 																<span className="italic">原消息已撤回</span>
 															) : quoted.type === "image" ? (
