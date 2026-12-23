@@ -159,12 +159,18 @@
 	z-index: 19;
 	left: 1.15rem;
 	right: 1.15rem;
-	top: calc(0.125rem + env(safe-area-inset-top));
+	top: calc(0.5rem + max(env(safe-area-inset-top), var(--nw-safe-top, 0px)));
+	min-height: 36px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.6rem;
 	pointer-events: none;
+}
+
+/* App 内全屏悬浮关闭按钮占位（仅在新版 App 启用 floating 模式时让出左侧空间，兼容旧版 App 与外部浏览器） */
+html[data-nw-toolbar="floating"] .yr-top-bar {
+	left: calc(6px + 44px + 4px);
 }
 
 .yr-brand {
@@ -392,8 +398,8 @@
 	z-index: 25;
 	display: grid;
 	place-items: center;
-	padding: calc(1.5rem + env(safe-area-inset-top)) 1.5rem
-		calc(1.5rem + env(safe-area-inset-bottom));
+	padding: calc(1.5rem + max(env(safe-area-inset-top), var(--nw-safe-top, 0px)))
+		1.5rem calc(1.5rem + env(safe-area-inset-bottom));
 	background: #040d1d;
 	overflow: hidden;
 }
@@ -648,8 +654,8 @@
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	padding: calc(4rem + env(safe-area-inset-top)) 1.35rem
-		calc(1.75rem + env(safe-area-inset-bottom));
+	padding: calc(4rem + max(env(safe-area-inset-top), var(--nw-safe-top, 0px)))
+		1.35rem calc(1.75rem + env(safe-area-inset-bottom));
 	background: linear-gradient(
 		180deg,
 		rgba(4, 12, 26, 0.02) 0%,
@@ -667,7 +673,9 @@
 
 .yr-slide--finale {
 	justify-content: center;
-	padding-top: calc(2.75rem + env(safe-area-inset-top));
+	padding-top: calc(
+		2.75rem + max(env(safe-area-inset-top), var(--nw-safe-top, 0px))
+	);
 	padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
 	background: radial-gradient(
 		circle at 50% 50%,
