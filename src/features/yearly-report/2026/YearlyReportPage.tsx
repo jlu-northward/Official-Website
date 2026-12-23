@@ -96,7 +96,7 @@ const SLIDE_META = [
 		landmark: "敬信教学楼 · 日新楼",
 	},
 	{
-		chapter: "03 · 唐敖庆东荣",
+		chapter: "03 · 唐楼东荣",
 		label: "回响光环",
 		landmark: "唐敖庆楼 · 东荣大厦",
 	},
