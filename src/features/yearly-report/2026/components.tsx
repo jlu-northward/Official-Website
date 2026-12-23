@@ -318,8 +318,8 @@ export function YearConstellationMatrix({
 			<div className="yr-matrix-head">
 				<span>2026 · 365 DAYS STARFIELD</span>
 				<span className="yr-matrix-legend">
-					<i className="is-cyan" /> 活跃
-					<i className="is-gold" /> 最长连续
+					<i className="is-cyan" /> 在线
+					<i className="is-gold" /> 最长连续在线
 				</span>
 			</div>
 			<div className={`yr-matrix-grid ${active ? "is-lit" : ""}`}>
@@ -457,7 +457,7 @@ export function CelestialAstrolabe({
 					)}
 				</motion.g>
 			</svg>
-			<div className="yr-period-pills" role="list" aria-label="活跃时段分布">
+			<div className="yr-period-pills" role="list" aria-label="在线时段分布">
 				{PERIOD_SLOTS.map((slot, index) => (
 					<span
 						key={slot}

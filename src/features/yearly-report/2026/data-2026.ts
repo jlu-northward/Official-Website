@@ -159,7 +159,9 @@ export function portraitIntro(portrait: PortraitInfo): string {
 		CAT: `今年，你有 ${value} 天\n来向北看了看`,
 	};
 	const comparison =
-		percentage == null ? "" : `，\n超过了 ${percentage}% 的同学`;
+		percentage == null
+			? ""
+			: `，\n超过了 ${percentageText(percentage)}% 的同学`;
 	return `${actions[portrait.code]}${comparison}。\n${reveal}`;
 }
 
@@ -337,6 +339,10 @@ export function connectionBreakdown(
 
 export function studyHoursText(totalClassMinutes: number): string {
 	return (Math.max(0, totalClassMinutes) / 60).toFixed(1);
+}
+
+export function percentageText(value?: number | null): string {
+	return value == null ? "" : Number(value).toFixed(2);
 }
 
 export function yearCoveragePercent(activeDays: number, year = 2026): number {

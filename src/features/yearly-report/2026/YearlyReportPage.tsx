@@ -48,6 +48,7 @@ import {
 	connectionBreakdown,
 	periodCopy,
 	periodVisualFor,
+	percentageText,
 	portraitFor,
 	portraitIntro,
 	safeImageUrl,
@@ -71,7 +72,7 @@ const SLIDE_META = [
 	},
 	{
 		chapter: "01 · 真实清湖",
-		label: "活跃星图",
+		label: "在线星图",
 		landmark: "清湖 · 湖畔餐厅 · 宋治平体育馆",
 	},
 	{
@@ -651,19 +652,22 @@ function ReportExperience({
 								{...reveal(activePage === 1, 0.16)}
 								className="yr-footprint-hero"
 							>
-								<div className="yr-mega-num">
-									<CountUpNumber
-										value={report.footprint.activeDays}
-										active={activePage === 1}
-									/>
-									<small>天</small>
+								<div className="yr-footprint-stat">
+									<span className="yr-footprint-stat-label">全年在线</span>
+									<div className="yr-mega-num">
+										<CountUpNumber
+											value={report.footprint.activeDays}
+											active={activePage === 1}
+										/>
+										<small>天</small>
+									</div>
 								</div>
 								<div className="yr-footprint-badges">
 									<span className="yr-pill-gold">
 										占 {YEAR} 全年 {coverage}%
 									</span>
-									<span className="yr-pill-cyan">
-										最长连续 {report.footprint.longestStreakDays} 天
+										<span className="yr-pill-cyan">
+											最长连续在线 {report.footprint.longestStreakDays} 天
 									</span>
 								</div>
 							</motion.div>
@@ -765,7 +769,7 @@ function ReportExperience({
 										<div className="yr-gauge-inline">
 											<div className="yr-gauge-head">
 												<span>
-													超过了 <strong>{studyPct}%</strong> 的同学
+												超过了 <strong>{percentageText(studyPct)}%</strong> 的同学
 												</span>
 											</div>
 											<div className="yr-gauge-track">

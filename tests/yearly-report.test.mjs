@@ -44,7 +44,7 @@ test("六种画像按实际行为介绍，百分比缺失时省略比较", () =>
 		};
 		assert.equal(
 			portraitIntro(portraitFor(code, report)).replaceAll("\n", ""),
-			`今年，${action}，超过了 82% 的同学。你的年度画像是：`,
+			`今年，${action}，超过了 82.00% 的同学。你的年度画像是：`,
 		);
 	}
 	const legacy = {
@@ -369,7 +369,7 @@ test("海报绘制共享画像文案和完整品牌栏", async (t) => {
 	await renderPortraitPosterDataUrl(DEV_PREVIEW_DATA.report, profile, 2026);
 	assert.ok(text.includes("向北2026年度画像"));
 	assert.ok(text.includes("真实用户"));
-	assert.ok(text.includes("76%"));
+	assert.ok(text.includes("76.00%"));
 	assert.ok(text.includes("吉大信鸽"));
 	assert.ok(drawn.includes(profile.avatar));
 	assert.ok(

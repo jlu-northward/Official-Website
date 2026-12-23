@@ -867,6 +867,20 @@ html[data-nw-toolbar="floating"] .yr-top-bar {
 	margin-bottom: 0.8rem;
 }
 
+.yr-footprint-stat {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.18rem;
+}
+
+.yr-footprint-stat-label {
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	color: var(--yr-ink-soft);
+}
+
 .yr-mega-num {
 	font-size: clamp(3rem, 13vw, 4.2rem);
 	font-weight: 800;
