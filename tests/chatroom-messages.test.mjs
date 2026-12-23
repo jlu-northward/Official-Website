@@ -417,3 +417,18 @@ test("formatQuotePreviewText collapses multiline breaks into single spaces for c
 		"https://example.com/" + "a".repeat(200),
 	);
 });
+
+test("MessageRow constrains image bubbles on the outer flex item instead of percentage min() on img", () => {
+	const source = readFileSync(
+		new URL("../src/features/chatroom/MessageRow.tsx", import.meta.url),
+		"utf8",
+	);
+	assert.equal(
+		source.includes("max-w-[min(230px,100%)]"),
+		false,
+		"avoid percentage min() inside shrink-to-fit button/flex item which causes trailing blank space",
+	);
+	assert.equal(source.includes("max-w-[min(280px,100%)]"), false);
+	assert.match(source, /max-w-\[230px\]\s+sm:max-w-\[280px\]/);
+	assert.match(source, /alt="聊天室图片"[\s\S]*?max-w-full/);
+});
