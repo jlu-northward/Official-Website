@@ -1,0 +1,23 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "88H84N7PBG.zone.northward.app"
+        ],
+        "components": [
+          { "/": "/.well-known/*", "exclude": true },
+          { "/": "/download-*", "exclude": true },
+          { "/": "/privacy*", "exclude": true },
+          { "/": "/terms*", "exclude": true },
+          { "/": "/campus/*", "exclude": true },
+          { "/": "/media/*", "exclude": true },
+          { "/": "/posts/*/cover.jpg", "exclude": true },
+          { "/": "/_astro/*", "exclude": true },
+          { "/": "/healthz", "exclude": true },
+          { "/": "/*" }
+        ]
+      }
+    ]
+  }
+}
