@@ -1,7 +1,8 @@
 [
   {
     "relation": [
-      "delegate_permission/common.handle_all_urls"
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
     ],
     "target": {
       "namespace": "android_app",
@@ -9,6 +10,15 @@
       "sha256_cert_fingerprints": [
         "ED:D7:81:AB:BF:D3:F9:CF:D0:08:63:DC:51:CF:72:4D:33:35:AA:85:D1:67:98:F6:CF:EE:64:0B:06:FD:B6:7E"
       ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "web",
+      "site": "https://northward.zone"
     }
   }
 ]
