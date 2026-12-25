@@ -1,0 +1,122 @@
+name: verify-build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: verify-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      SHARP_IGNORE_GLOBAL_LIBVIPS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install, check and build
+        run: |
+          echo "BUILD_NODE=$(node --version)" >> "$GITHUB_ENV"
+          npm ci --include=dev --no-audit --no-fund
+          npx --no-install astro check
+          npm run test:share
+          npm run test:tools
+          npm run build
+      - name: Prepare production package
+        run: |
+          test -s dist/client/index.html
+          test -s dist/server/entry.mjs
+          npm prune --omit=dev --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/website-package" artifacts
+          cp -a dist/client dist/server node_modules package.json package-lock.json "$RUNNER_TEMP/website-package/"
+          find "$RUNNER_TEMP/website-package/node_modules" -type d -name .bin -exec rm -rf {} +
+          if find "$RUNNER_TEMP/website-package" -type l | grep -q .; then
+            echo 'Production package contains symbolic links' >&2
+            exit 1
+          fi
+      - name: Use production Node.js major for runtime checks
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Verify Linux native dependency and packaged SSR
+        working-directory: ${{ runner.temp }}/website-package
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import sharp from 'sharp';
+          assert.equal(process.platform, 'linux');
+          assert.equal(process.arch, 'x64');
+          assert.ok(process.report.getReport().header.glibcVersionRuntime);
+          const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#fff' } }).png().toBuffer();
+          const metadata = await sharp(png).metadata();
+          assert.equal(metadata.format, 'png');
+          assert.equal(metadata.width, 2);
+          console.log('Linux sharp encode and decode passed');
+          JS
+          HOST=127.0.0.1 PORT=14321 node server/entry.mjs > "$GITHUB_WORKSPACE/artifacts/ssr.log" 2>&1 &
+          ssr_pid=$!
+          trap 'kill "$ssr_pid" 2>/dev/null || true; wait "$ssr_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for ((i=1; i<=30; i++)); do
+            kill -0 "$ssr_pid" 2>/dev/null || { echo 'SSR exited before becoming ready' >&2; exit 1; }
+            if curl --fail --silent --max-time 2 http://127.0.0.1:14321/healthz >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          [[ "$ready" == 1 ]]
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { writeFile } from 'node:fs/promises';
+          const checks = [
+            ['/healthz', ['ok']],
+            ['/privacy/', ['鸿蒙版的消息推送', '阿里云号码认证服务']],
+            ['/square/', ['广场正在搭建']],
+            ['/tools/', ['校园导航', '绩点计算', '教室查询']],
+          ];
+          for (const [path, markers] of checks) {
+            const response = await fetch(`http://127.0.0.1:14321${path}`, { signal: AbortSignal.timeout(10000) });
+            assert.equal(response.status, 200, path);
+            const body = await response.text();
+            for (const marker of markers) assert.ok(body.includes(marker), `${path}: ${marker}`);
+            if (path === '/healthz') assert.equal(body.trim(), 'ok');
+            console.log(`Packaged SSR passed: ${path}`);
+          }
+          await writeFile(`${process.env.GITHUB_WORKSPACE}/artifacts/manifest.json`, JSON.stringify({
+            source: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID,
+            buildNode: process.env.BUILD_NODE,
+            platform: process.platform, arch: process.arch, node: process.version,
+            glibc: process.report.getReport().header.glibcVersionRuntime,
+            checks: ['astro check', 'test:share', 'test:tools', 'astro build', 'Linux sharp encode/decode', ...checks.map(([path]) => path)],
+            deployed: false,
+          }, null, 2) + '\n');
+          JS
+      - name: Archive verified package
+        run: |
+          tar --hard-dereference -czf "artifacts/website-$GITHUB_SHA-linux-x64.tar.gz" -C "$RUNNER_TEMP/website-package" client server node_modules package.json package-lock.json
+          tar -tvzf "artifacts/website-$GITHUB_SHA-linux-x64.tar.gz" | awk '{c=substr($0,1,1); if(c!="-" && c!="d")exit 1}'
+          cd artifacts
+          sha256sum *.tar.gz manifest.json > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: website-${{ github.sha }}-linux-x64
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
