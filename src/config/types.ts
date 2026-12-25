@@ -20,6 +20,7 @@ export interface StoreLinks {
 	apple: string;
 	google: string;
 	google2: string;
+	googleTest: string;
 }
 
 export interface AndroidStore {

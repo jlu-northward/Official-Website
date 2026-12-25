@@ -18,6 +18,7 @@ import {
 } from "react-icons/fi";
 import PartnerMarquee from "@components/sections/PartnerMarquee";
 import CommentBarrage from "@components/ui/CommentBarrage";
+import { isEmbeddedEnvironment } from "@/lib/host-bridge";
 import { cn } from "@/lib/utils";
 import type { AppHeroProps, Feature, Partner } from "config";
 import {
@@ -113,12 +114,14 @@ const DownloadButton = ({
 	label,
 	icon: Icon,
 	primary = false,
+	embedded = false,
 }: {
 	href: string;
 	platform: string;
 	label: string;
 	icon: typeof FaApple;
 	primary?: boolean;
+	embedded?: boolean;
 }) => {
 	const reduceMotion = useReducedMotion();
 	const hasMotion = !reduceMotion;
@@ -126,8 +129,8 @@ const DownloadButton = ({
 	return (
 		<motion.a
 			href={href}
-			target="_blank"
-			rel="noopener noreferrer"
+			target={embedded ? undefined : "_blank"}
+			rel={embedded ? undefined : "noopener noreferrer"}
 			data-umami-event={`download-${platform.toLowerCase()}`}
 			initial={false}
 			animate="rest"
@@ -584,6 +587,17 @@ const LandingPage = ({
 	partners,
 }: LandingPageProps) => {
 	const reduceMotion = useReducedMotion();
+	const [embedded, setEmbedded] = useState(false);
+	useEffect(() => {
+		const sync = () => setEmbedded(isEmbeddedEnvironment());
+		sync();
+		window.addEventListener("websiteThemeChanged", sync);
+		window.addEventListener("northwardThemeChanged", sync);
+		return () => {
+			window.removeEventListener("websiteThemeChanged", sync);
+			window.removeEventListener("northwardThemeChanged", sync);
+		};
+	}, []);
 	const heroRef = useRef<HTMLElement>(null);
 	const storyRef = useRef<HTMLElement>(null);
 	const { scrollY, scrollYProgress: pageProgress } = useScroll();
@@ -781,18 +795,20 @@ const LandingPage = ({
 									label="下载适用于"
 									icon={FaApple}
 									primary
+									embedded={embedded}
 								/>
 								<DownloadButton
 									href="/download-android/"
 									platform="Android"
 									label="下载适用于"
 									icon={FaGooglePlay}
+									embedded={embedded}
 								/>
 							</motion.div>
 							<motion.a
-								href={storeLinks.google2}
-								target="_blank"
-								rel="noopener noreferrer"
+								href={embedded ? "/download-android/" : storeLinks.google2}
+								target={embedded ? undefined : "_blank"}
+								rel={embedded ? undefined : "noopener noreferrer"}
 								initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
 								animate={{ opacity: 1 }}
 								transition={{ ...springGentle, delay: reduceMotion ? 0 : 0.32 }}
@@ -1014,12 +1030,14 @@ const LandingPage = ({
 								label="下载适用于"
 								icon={FaApple}
 								primary
+								embedded={embedded}
 							/>
 							<DownloadButton
 								href="/download-android/"
 								platform="Android"
 								label="下载适用于"
 								icon={FaGooglePlay}
+								embedded={embedded}
 							/>
 						</div>
 					</motion.div>

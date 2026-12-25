@@ -1,4 +1,5 @@
 ---
+import AppBrowserGuide from "@components/ui/AppBrowserGuide.astro";
 import Layout from "@layouts/Layout.astro";
 import { appInfo } from "../config/appInfo";
 import { androidDownloadCopy, androidStores } from "../config/androidStores";
@@ -6,75 +7,209 @@ import { androidDownloadCopy, androidStores } from "../config/androidStores";
 const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 ---
 
-<Layout title={title} description={appInfo.description} showFooter={false}>
+<Layout
+	title={title}
+	description={appInfo.description}
+	showFooter={false}
+	openInBrowser={true}
+	refresh={false}
+>
+	<AppBrowserGuide
+		id="android-app-guide"
+		title="请在浏览器中打开"
+		showChannelToggle={true}
+	>
+		{androidDownloadCopy.embeddedReleaseDescription}
+	</AppBrowserGuide>
+
 	<section
 		class="flex min-h-screen flex-col items-center justify-center gap-4 px-6 py-12 text-center"
 	>
 		<div class="w-full max-w-md space-y-6">
-			<div class="space-y-4" aria-live="polite">
-				<h1
-					id="download-heading"
-					class="text-3xl font-semibold text-gray-900 dark:text-white"
+			<div data-embedded-only>
+				<span
+					class="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-700 dark:text-sky-300"
 				>
-					{androidDownloadCopy.heading}
-				</h1>
-				<p
-					id="download-description"
-					class="text-base leading-relaxed text-gray-600 dark:text-gray-300"
-				>
-					{androidDownloadCopy.description}
-				</p>
+					{androidDownloadCopy.embeddedBadge}
+				</span>
 			</div>
-			<a
-				id="download-primary"
-				class="card-lift inline-flex w-full items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 dark:bg-white dark:text-gray-900"
-				href={appInfo.storeLinks.google}
-				data-store-url
-			>
-				{androidDownloadCopy.download}
-			</a>
-			<div class="space-y-3">
-				<h2 class="text-sm text-gray-500 dark:text-gray-400">
-					{androidDownloadCopy.stores}
-				</h2>
-				<div class="flex flex-wrap justify-center gap-3">
-					{
-						androidStores.map((store) => (
-							<a
-								class="card-lift inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
-								href={store.url}
-								data-store-url
-							>
-								{store.name}
-							</a>
-						))
-					}
+
+			<div class="flex justify-center">
+				<div
+					role="tablist"
+					aria-label="选择 Android 下载版本"
+					class="inline-grid grid-cols-2 rounded-xl border border-gray-200 bg-gray-100/90 p-1 dark:border-white/10 dark:bg-white/[0.06]"
+				>
+					<button
+						type="button"
+						role="tab"
+						aria-selected="true"
+						data-channel="release"
+						class="channel-tab inline-flex items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:bg-white/15 dark:text-white"
+					>
+						{androidDownloadCopy.releaseTab}
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected="false"
+						data-channel="test"
+						class="channel-tab inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-gray-600 outline-none transition-colors hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:text-gray-300 dark:hover:text-white"
+					>
+						<span>{androidDownloadCopy.testTab}</span>
+						<span
+							class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-700 dark:text-amber-300"
+						>
+							Beta
+						</span>
+					</button>
 				</div>
 			</div>
-			<div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm">
+
+			<div data-browser-only class="space-y-6">
+				<div class="space-y-4" aria-live="polite">
+					<h1
+						id="download-heading"
+						class="text-3xl font-semibold text-gray-900 dark:text-white"
+					>
+						{androidDownloadCopy.heading}
+					</h1>
+					<p
+						id="download-description"
+						class="text-base leading-relaxed text-gray-600 dark:text-gray-300"
+					>
+						{androidDownloadCopy.description}
+					</p>
+				</div>
 				<a
-					class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
+					id="download-primary"
+					class="card-lift inline-flex w-full items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 dark:bg-white dark:text-gray-900"
 					href={appInfo.storeLinks.google}
 					data-store-url
 				>
-					{androidDownloadCopy.apk}
+					{androidDownloadCopy.download}
 				</a>
-				<a
-					class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
-					href={appInfo.storeLinks.google2}
-					data-store-url
+				<div id="android-stores-section" class="space-y-3">
+					<h2 class="text-sm text-gray-500 dark:text-gray-400">
+						{androidDownloadCopy.stores}
+					</h2>
+					<div class="flex flex-wrap justify-center gap-3">
+						{
+							androidStores.map((store) => (
+								<a
+									class="card-lift inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+									href={store.url}
+									data-store-url
+								>
+									{store.name}
+								</a>
+							))
+						}
+					</div>
+				</div>
+				<div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm">
+					<a
+						id="download-apk-link"
+						class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
+						href={appInfo.storeLinks.google}
+						data-store-url
+					>
+						{androidDownloadCopy.apk}
+					</a>
+					<a
+						id="download-backup-link"
+						class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
+						href={appInfo.storeLinks.google2}
+						data-store-url
+					>
+						{androidDownloadCopy.backup}
+					</a>
+					<a
+						class="text-gray-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-gray-300"
+						href="/"
+					>
+						{androidDownloadCopy.home}
+					</a>
+				</div>
+			</div>
+
+			<div data-embedded-only class="space-y-5">
+				<div class="space-y-3" aria-live="polite">
+					<h1
+						id="embedded-download-heading"
+						class="text-2xl font-semibold text-gray-900 dark:text-white"
+					>
+						{androidDownloadCopy.embeddedReleaseHeading}
+					</h1>
+					<p
+						id="embedded-download-description"
+						class="text-sm leading-relaxed text-gray-600 dark:text-gray-300"
+					>
+						{androidDownloadCopy.embeddedReleaseDescription}
+					</p>
+				</div>
+
+				<div class="flex flex-col gap-3">
+					<button
+						id="android-open-guide"
+						type="button"
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:bg-white dark:text-gray-900"
+					>
+						在浏览器中打开（查看指引）
+					</button>
+					<button
+						id="android-copy-page-link"
+						type="button"
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+					>
+						{androidDownloadCopy.copyPageLink}
+					</button>
+					<button
+						id="android-check-update"
+						type="button"
+						hidden
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+					>
+						{androidDownloadCopy.checkUpdate}
+					</button>
+				</div>
+
+				<p
+					id="android-copy-status"
+					class="min-h-5 text-xs text-gray-500 dark:text-gray-400"
+					aria-live="polite"
 				>
-					{androidDownloadCopy.backup}
-				</a>
-				<a
-					class="text-gray-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-gray-300"
-					href="/"
-				>
-					{androidDownloadCopy.home}
-				</a>
+				</p>
+
+				<div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm">
+					<button
+						id="android-copy-apk-link"
+						type="button"
+						class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
+					>
+						{androidDownloadCopy.copyApkLink}
+					</button>
+					<a
+						class="text-gray-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-gray-300"
+						href="/"
+					>
+						{androidDownloadCopy.home}
+					</a>
+				</div>
 			</div>
 		</div>
 	</section>
+
+	<style>
+		:global(html[data-embedded]) [data-browser-only],
+		:global(html[data-download-embedded]) [data-browser-only] {
+			display: none;
+		}
+		:global(html:not([data-embedded]):not([data-download-embedded]))
+			[data-embedded-only] {
+			display: none;
+		}
+	</style>
 
 	<script>
 		import { appInfo } from "../config/appInfo";
@@ -82,7 +217,24 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 			androidDownloadCopy,
 			androidStores,
 		} from "../config/androidStores";
-		import { resolveAndroidDownload } from "../lib/androidDownload";
+		import type { AndroidStore } from "../config/types";
+		import {
+			buildAndroidDownloadUrl,
+			parseAndroidChannel,
+			resolveAndroidDownload,
+			resolveAndroidTarget,
+			type AndroidChannel,
+		} from "../lib/androidDownload";
+		import {
+			copyDownloadLink,
+			shouldSkipAutoRedirect,
+			subscribeEmbeddedChange,
+		} from "../lib/downloadPage";
+		import {
+			isEmbeddedEnvironment,
+			openAppPage,
+			supportsAppPage,
+		} from "../lib/host-bridge";
 
 		const heading =
 			document.querySelector<HTMLHeadingElement>("#download-heading")!;
@@ -91,70 +243,337 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 		)!;
 		const primary =
 			document.querySelector<HTMLAnchorElement>("#download-primary")!;
+		const storesSection = document.querySelector<HTMLDivElement>(
+			"#android-stores-section",
+		)!;
+		const apkLink =
+			document.querySelector<HTMLAnchorElement>("#download-apk-link")!;
+		const backupLink = document.querySelector<HTMLAnchorElement>(
+			"#download-backup-link",
+		)!;
+
+		const appGuide =
+			document.querySelector<HTMLDivElement>("#android-app-guide");
+		const appGuideDescription = document.querySelector<HTMLParagraphElement>(
+			"#android-app-guide-description",
+		);
+		const openGuideButton = document.querySelector<HTMLButtonElement>(
+			"#android-open-guide",
+		);
+
+		const embeddedHeading = document.querySelector<HTMLHeadingElement>(
+			"#embedded-download-heading",
+		)!;
+		const embeddedDescription = document.querySelector<HTMLParagraphElement>(
+			"#embedded-download-description",
+		)!;
+		const copyPageButton = document.querySelector<HTMLButtonElement>(
+			"#android-copy-page-link",
+		);
+		const copyApkButton = document.querySelector<HTMLButtonElement>(
+			"#android-copy-apk-link",
+		);
+		const checkUpdateButton = document.querySelector<HTMLButtonElement>(
+			"#android-check-update",
+		);
+		const copyStatus = document.querySelector<HTMLParagraphElement>(
+			"#android-copy-status",
+		);
+		const channelTabs = Array.from(
+			document.querySelectorAll<HTMLButtonElement>(".channel-tab"),
+		);
+
+		const ACTIVE_TAB_CLASSES = [
+			"bg-white",
+			"font-semibold",
+			"text-gray-900",
+			"shadow-sm",
+			"dark:bg-white/15",
+			"dark:text-white",
+		];
+		const INACTIVE_TAB_CLASSES = [
+			"font-medium",
+			"text-gray-600",
+			"hover:text-gray-900",
+			"dark:text-gray-300",
+			"dark:hover:text-white",
+		];
+
+		let currentChannel: AndroidChannel = parseAndroidChannel(
+			window.location.search,
+		);
+		let detectedStore: AndroidStore | undefined;
+		let isWeChat = false;
 		let autoRedirectCancelled = false;
 		let redirectTimer: number | undefined;
-		// 包括等待 Client Hints 期间的点击，手动选择始终优先。
-		document.addEventListener("click", (event) => {
-			if (event.target instanceof Element && event.target.closest("a[href]")) {
-				autoRedirectCancelled = true;
-				window.clearTimeout(redirectTimer);
-			}
-		});
+		let statusTimer: number | undefined;
 
-		async function startDownload() {
-			const userAgent = navigator.userAgent;
-			let { store, isWeChat } = resolveAndroidDownload(
-				userAgent,
-				androidStores,
-			);
-			if (isWeChat) {
-				description.textContent = androidDownloadCopy.wechat;
+		function setGuideVisible(visible: boolean) {
+			if (!appGuide) return;
+			if (visible) {
+				delete appGuide.dataset.dismissed;
+				document.body.style.overflow = "hidden";
+			} else {
+				appGuide.dataset.dismissed = "true";
+				document.body.style.overflow = "";
+			}
+		}
+
+		function cancelAutoRedirect() {
+			autoRedirectCancelled = true;
+			window.clearTimeout(redirectTimer);
+		}
+
+		function showStatus(message: string) {
+			if (!copyStatus) return;
+			copyStatus.textContent = message;
+			window.clearTimeout(statusTimer);
+			statusTimer = window.setTimeout(() => {
+				copyStatus.textContent = "";
+			}, 2600);
+		}
+
+		function syncTabStyles() {
+			for (const tab of channelTabs) {
+				const selected = tab.dataset.channel === currentChannel;
+				tab.setAttribute("aria-selected", selected ? "true" : "false");
+				tab.classList.remove(
+					...(selected ? INACTIVE_TAB_CLASSES : ACTIVE_TAB_CLASSES),
+				);
+				tab.classList.add(
+					...(selected ? ACTIVE_TAB_CLASSES : INACTIVE_TAB_CLASSES),
+				);
+			}
+		}
+
+		function syncUrlWithChannel() {
+			try {
+				const nextUrl = buildAndroidDownloadUrl(
+					window.location.href,
+					currentChannel,
+				);
+				if (nextUrl !== window.location.href) {
+					window.history.replaceState(null, "", nextUrl);
+				}
+			} catch {
+				// 忽略不支持 history.replaceState 的受限环境
+			}
+		}
+
+		function renderChannelUI(options?: { openingStore?: boolean }) {
+			syncTabStyles();
+			const isTest = currentChannel === "test";
+
+			embeddedHeading.textContent = isTest
+				? androidDownloadCopy.embeddedTestHeading
+				: androidDownloadCopy.embeddedReleaseHeading;
+			const embeddedCopy = isTest
+				? androidDownloadCopy.embeddedTestDescription
+				: androidDownloadCopy.embeddedReleaseDescription;
+			embeddedDescription.textContent = embeddedCopy;
+			if (appGuideDescription) {
+				appGuideDescription.textContent = embeddedCopy;
+			}
+			if (copyApkButton) {
+				copyApkButton.textContent = isTest
+					? androidDownloadCopy.copyTestApkLink
+					: androidDownloadCopy.copyApkLink;
+			}
+
+			storesSection.hidden = isTest;
+			backupLink.hidden = isTest;
+
+			if (isTest) {
+				heading.textContent = androidDownloadCopy.testHeading;
+				description.textContent = isWeChat
+					? androidDownloadCopy.wechat
+					: androidDownloadCopy.testDescription;
+				primary.href = appInfo.storeLinks.googleTest;
+				primary.textContent = androidDownloadCopy.testDownload;
+				apkLink.href = appInfo.storeLinks.googleTest;
+				apkLink.textContent = androidDownloadCopy.testApk;
 				return;
 			}
 
-			// Chrome 可能隐藏 UA 中的机型；补充 Client Hints，超时或拒绝则使用 APK。
-			const userAgentData = (
-				navigator as Navigator & {
-					userAgentData?: {
-						getHighEntropyValues?: (
-							hints: string[],
-						) => Promise<{ model?: string }>;
-					};
-				}
-			).userAgentData;
+			const targetUrl = detectedStore?.url ?? appInfo.storeLinks.google;
+			primary.href = targetUrl;
+			apkLink.href = appInfo.storeLinks.google;
+			apkLink.textContent = androidDownloadCopy.apk;
+			if (detectedStore && !isWeChat) {
+				heading.textContent = options?.openingStore
+					? `${androidDownloadCopy.opening} ${detectedStore.name}…`
+					: androidDownloadCopy.heading;
+				description.textContent = androidDownloadCopy.description;
+				primary.textContent = detectedStore.name;
+			} else {
+				heading.textContent = androidDownloadCopy.heading;
+				description.textContent = isWeChat
+					? androidDownloadCopy.wechat
+					: androidDownloadCopy.description;
+				primary.textContent = androidDownloadCopy.download;
+			}
+		}
+
+		function enterEmbeddedMode() {
+			cancelAutoRedirect();
+			document.documentElement.setAttribute("data-download-embedded", "");
+			if (checkUpdateButton) {
+				checkUpdateButton.hidden = !supportsAppPage("about");
+			}
+			if (appGuide?.dataset.dismissed !== "true") {
+				document.body.style.overflow = "hidden";
+			}
+			renderChannelUI();
+		}
+
+		function selectChannel(channel: AndroidChannel) {
+			if (channel === currentChannel) return;
+			cancelAutoRedirect();
+			currentChannel = channel;
+			syncUrlWithChannel();
+			renderChannelUI();
+		}
+
+		for (const tab of channelTabs) {
+			tab.addEventListener("click", () => {
+				const channel = tab.dataset.channel === "test" ? "test" : "release";
+				selectChannel(channel);
+			});
+		}
+
+		appGuide?.addEventListener("click", (event) => {
 			if (
-				!store &&
-				/Android/i.test(userAgent) &&
-				userAgentData?.getHighEntropyValues
+				event.target === appGuide ||
+				(event.target instanceof Element &&
+					event.target.closest("[data-close-app-guide]"))
 			) {
-				try {
-					const hints = await Promise.race([
-						userAgentData.getHighEntropyValues(["model"]),
-						new Promise<{ model?: string }>((resolve) =>
-							setTimeout(() => resolve({}), 500),
-						),
-					]);
-					({ store } = resolveAndroidDownload(
-						userAgent,
-						androidStores,
-						hints.model,
-					));
-				} catch {
-					// 浏览器不提供机型时，继续使用 APK 入口。
+				setGuideVisible(false);
+			}
+		});
+
+		openGuideButton?.addEventListener("click", () => {
+			setGuideVisible(true);
+		});
+
+		copyPageButton?.addEventListener("click", async () => {
+			const pageUrl = buildAndroidDownloadUrl(
+				window.location.href,
+				currentChannel,
+			);
+			const ok = await copyDownloadLink(pageUrl);
+			showStatus(
+				ok ? androidDownloadCopy.copied : androidDownloadCopy.copyFailed,
+			);
+		});
+
+		copyApkButton?.addEventListener("click", async () => {
+			const apkUrl =
+				currentChannel === "test"
+					? appInfo.storeLinks.googleTest
+					: appInfo.storeLinks.google;
+			const ok = await copyDownloadLink(apkUrl);
+			showStatus(
+				ok ? androidDownloadCopy.copied : androidDownloadCopy.copyFailed,
+			);
+		});
+
+		checkUpdateButton?.addEventListener("click", () => {
+			void openAppPage("about");
+		});
+
+		// 包括等待 Client Hints 期间的点击，手动选择始终优先。
+		document.addEventListener("click", (event) => {
+			const anchor =
+				event.target instanceof Element
+					? event.target.closest("a[href]")
+					: null;
+			if (!anchor) return;
+			cancelAutoRedirect();
+			if (isEmbeddedEnvironment() && anchor.hasAttribute("data-store-url")) {
+				event.preventDefault();
+				enterEmbeddedMode();
+				setGuideVisible(true);
+			}
+		});
+
+		subscribeEmbeddedChange(enterEmbeddedMode);
+
+		async function startDownload() {
+			const userAgent = navigator.userAgent;
+			const initial = resolveAndroidTarget({
+				channel: currentChannel,
+				userAgent,
+				stores: androidStores,
+				releaseApkUrl: appInfo.storeLinks.google,
+				testApkUrl: appInfo.storeLinks.googleTest,
+			});
+			isWeChat = initial.isWeChat;
+			detectedStore = initial.store;
+
+			if (isEmbeddedEnvironment()) {
+				enterEmbeddedMode();
+				return;
+			}
+
+			renderChannelUI();
+
+			if (shouldSkipAutoRedirect(userAgent, false)) {
+				return;
+			}
+
+			if (currentChannel === "release") {
+				// Chrome 可能隐藏 UA 中的机型；补充 Client Hints，超时或拒绝则使用 APK。
+				const userAgentData = (
+					navigator as Navigator & {
+						userAgentData?: {
+							getHighEntropyValues?: (
+								hints: string[],
+							) => Promise<{ model?: string }>;
+						};
+					}
+				).userAgentData;
+				if (
+					!detectedStore &&
+					/Android/i.test(userAgent) &&
+					userAgentData?.getHighEntropyValues
+				) {
+					try {
+						const hints = await Promise.race([
+							userAgentData.getHighEntropyValues(["model"]),
+							new Promise<{ model?: string }>((resolve) =>
+								setTimeout(() => resolve({}), 500),
+							),
+						]);
+						({ store: detectedStore } = resolveAndroidDownload(
+							userAgent,
+							androidStores,
+							hints.model,
+						));
+					} catch {
+						// 浏览器不提供机型时，继续使用 APK 入口。
+					}
 				}
 			}
 
-			if (autoRedirectCancelled) return;
-			const targetUrl = store?.url ?? appInfo.storeLinks.google;
-			primary.href = targetUrl;
-			if (store) {
-				heading.textContent = `${androidDownloadCopy.opening} ${store.name}…`;
-				primary.textContent = store.name;
-			}
-			redirectTimer = window.setTimeout(
-				() => window.location.replace(targetUrl),
-				400,
-			);
+			if (autoRedirectCancelled || isEmbeddedEnvironment()) return;
+
+			const resolved = resolveAndroidTarget({
+				channel: currentChannel,
+				userAgent,
+				stores: androidStores,
+				releaseApkUrl: appInfo.storeLinks.google,
+				testApkUrl: appInfo.storeLinks.googleTest,
+			});
+			const targetUrl =
+				currentChannel === "release"
+					? (detectedStore?.url ?? resolved.targetUrl)
+					: resolved.targetUrl;
+
+			renderChannelUI({ openingStore: Boolean(detectedStore) });
+			redirectTimer = window.setTimeout(() => {
+				if (autoRedirectCancelled || isEmbeddedEnvironment()) return;
+				window.location.replace(targetUrl);
+			}, 400);
 		}
 
 		void startDownload();
