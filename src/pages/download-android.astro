@@ -1,4 +1,5 @@
 ---
+import AppBrowserGuide from "@components/ui/AppBrowserGuide.astro";
 import Layout from "@layouts/Layout.astro";
 import { appInfo } from "../config/appInfo";
 import { androidDownloadCopy, androidStores } from "../config/androidStores";
@@ -13,6 +14,14 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 	openInBrowser={true}
 	refresh={false}
 >
+	<AppBrowserGuide
+		id="android-app-guide"
+		title="请在浏览器中打开"
+		showChannelToggle={true}
+	>
+		{androidDownloadCopy.embeddedReleaseDescription}
+	</AppBrowserGuide>
+
 	<section
 		class="flex min-h-screen flex-col items-center justify-center gap-4 px-6 py-12 text-center"
 	>
@@ -140,39 +149,18 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 					</p>
 				</div>
 
-				<div
-					class="rounded-xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-xs leading-relaxed text-gray-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300"
-				>
-					点击右上角
-					<span
-						class="mx-1 inline-flex items-center gap-1 rounded-md bg-white px-1.5 py-0.5 align-middle font-semibold text-gray-800 shadow-sm dark:bg-white/10 dark:text-white"
-					>
-						<svg
-							class="h-3.5 w-3.5"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<circle cx="12" cy="12" r="10"></circle>
-							<path d="M2 12h20"></path>
-							<path
-								d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
-							></path>
-						</svg>
-						在浏览器打开
-					</span>
-					后，将自动保留当前所选版本并开始下载。
-				</div>
-
 				<div class="flex flex-col gap-3">
+					<button
+						id="android-open-guide"
+						type="button"
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:bg-white dark:text-gray-900"
+					>
+						在浏览器中打开（查看指引）
+					</button>
 					<button
 						id="android-copy-page-link"
 						type="button"
-						class="card-lift inline-flex w-full items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:bg-white dark:text-gray-900"
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
 					>
 						{androidDownloadCopy.copyPageLink}
 					</button>
@@ -264,6 +252,15 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 			"#download-backup-link",
 		)!;
 
+		const appGuide =
+			document.querySelector<HTMLDivElement>("#android-app-guide");
+		const appGuideDescription = document.querySelector<HTMLParagraphElement>(
+			"#android-app-guide-description",
+		);
+		const openGuideButton = document.querySelector<HTMLButtonElement>(
+			"#android-open-guide",
+		);
+
 		const embeddedHeading = document.querySelector<HTMLHeadingElement>(
 			"#embedded-download-heading",
 		)!;
@@ -310,6 +307,17 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 		let autoRedirectCancelled = false;
 		let redirectTimer: number | undefined;
 		let statusTimer: number | undefined;
+
+		function setGuideVisible(visible: boolean) {
+			if (!appGuide) return;
+			if (visible) {
+				delete appGuide.dataset.dismissed;
+				document.body.style.overflow = "hidden";
+			} else {
+				appGuide.dataset.dismissed = "true";
+				document.body.style.overflow = "";
+			}
+		}
 
 		function cancelAutoRedirect() {
 			autoRedirectCancelled = true;
@@ -359,9 +367,13 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 			embeddedHeading.textContent = isTest
 				? androidDownloadCopy.embeddedTestHeading
 				: androidDownloadCopy.embeddedReleaseHeading;
-			embeddedDescription.textContent = isTest
+			const embeddedCopy = isTest
 				? androidDownloadCopy.embeddedTestDescription
 				: androidDownloadCopy.embeddedReleaseDescription;
+			embeddedDescription.textContent = embeddedCopy;
+			if (appGuideDescription) {
+				appGuideDescription.textContent = embeddedCopy;
+			}
 			if (copyApkButton) {
 				copyApkButton.textContent = isTest
 					? androidDownloadCopy.copyTestApkLink
@@ -408,6 +420,9 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 			if (checkUpdateButton) {
 				checkUpdateButton.hidden = !supportsAppPage("about");
 			}
+			if (appGuide?.dataset.dismissed !== "true") {
+				document.body.style.overflow = "hidden";
+			}
 			renderChannelUI();
 		}
 
@@ -425,6 +440,20 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 				selectChannel(channel);
 			});
 		}
+
+		appGuide?.addEventListener("click", (event) => {
+			if (
+				event.target === appGuide ||
+				(event.target instanceof Element &&
+					event.target.closest("[data-close-app-guide]"))
+			) {
+				setGuideVisible(false);
+			}
+		});
+
+		openGuideButton?.addEventListener("click", () => {
+			setGuideVisible(true);
+		});
 
 		copyPageButton?.addEventListener("click", async () => {
 			const pageUrl = buildAndroidDownloadUrl(
@@ -463,6 +492,7 @@ const title = `${appInfo.title} - ${androidDownloadCopy.title}`;
 			if (isEmbeddedEnvironment() && anchor.hasAttribute("data-store-url")) {
 				event.preventDefault();
 				enterEmbeddedMode();
+				setGuideVisible(true);
 			}
 		});
 
