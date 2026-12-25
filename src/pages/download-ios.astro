@@ -6,54 +6,243 @@ const targetUrl = appInfo.storeLinks.apple;
 const title = `${appInfo.title} - iOS 下载`;
 ---
 
-<Layout title={title} description={appInfo.description} showFooter={false}>
+<Layout
+	title={title}
+	description={appInfo.description}
+	showFooter={false}
+	openInBrowser={true}
+	refresh={false}
+>
 	<section
-		class="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center"
+		class="flex min-h-screen flex-col items-center justify-center gap-4 px-6 py-12 text-center"
 	>
-		<div class="max-w-md space-y-4">
-			<h1
-				class="animate-fade-up text-3xl font-semibold text-gray-900 dark:text-white"
-			>
-				正在跳转到 iOS 下载...
-			</h1>
-			<p
-				class="animate-fade-up animate-fade-up-1 text-base text-gray-600 dark:text-gray-300"
-			>
-				如果没有自动跳转，请
-				<a
-					class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
-					href={targetUrl}
-					rel="noreferrer"
-					target="_blank"
+		<div class="w-full max-w-md space-y-5">
+			<div data-browser-only class="space-y-4">
+				<h1
+					class="animate-fade-up text-3xl font-semibold text-gray-900 dark:text-white"
 				>
-					点击这里直接前往 App Store
-				</a>
-				。
-			</p>
-			<div
-				class="animate-fade-up animate-fade-up-2 flex flex-col gap-3 sm:flex-row sm:justify-center"
-			>
-				<a
-					class="card-lift inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
-					href={targetUrl}
-					target="_blank"
-					rel="noreferrer"
+					正在跳转到 iOS 下载...
+				</h1>
+				<p
+					id="ios-browser-description"
+					class="animate-fade-up animate-fade-up-1 text-base text-gray-600 dark:text-gray-300"
 				>
-					立即前往 App Store
-				</a>
-				<a
-					class="card-lift inline-flex items-center justify-center rounded-xl border border-transparent bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:bg-white/10 dark:text-white"
-					href="/"
+					如果没有自动跳转，请
+					<a
+						class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
+						href={targetUrl}
+						rel="noreferrer"
+						target="_blank"
+						data-store-url
+					>
+						点击这里直接前往 App Store
+					</a>
+					。
+				</p>
+				<div
+					class="animate-fade-up animate-fade-up-2 flex flex-col gap-3 sm:flex-row sm:justify-center"
 				>
-					返回首页
-				</a>
+					<a
+						class="card-lift inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+						href={targetUrl}
+						target="_blank"
+						rel="noreferrer"
+						data-store-url
+					>
+						立即前往 App Store
+					</a>
+					<a
+						class="card-lift inline-flex items-center justify-center rounded-xl border border-transparent bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:bg-white/10 dark:text-white"
+						href="/"
+					>
+						返回首页
+					</a>
+				</div>
+			</div>
+
+			<div data-embedded-only class="space-y-5">
+				<div class="space-y-3">
+					<span
+						class="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-700 dark:text-sky-300"
+					>
+						当前已在向北 App 内
+					</span>
+					<h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+						前往 App Store 下载或评分
+					</h1>
+					<p class="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+						应用内无法直接跳转 App Store。请点击右上角
+						<span
+							class="mx-1 inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 align-middle text-xs font-semibold text-gray-800 dark:bg-white/10 dark:text-white"
+						>
+							<svg
+								class="h-3.5 w-3.5"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<circle cx="12" cy="12" r="10"></circle>
+								<path d="M2 12h20"></path>
+								<path
+									d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+								></path>
+							</svg>
+							在浏览器打开
+						</span>
+						，进入系统浏览器后会自动前往 App Store。
+					</p>
+				</div>
+
+				<div class="flex flex-col gap-3">
+					<button
+						id="ios-copy-link"
+						type="button"
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:bg-white dark:text-gray-900"
+					>
+						复制下载页链接
+					</button>
+					<button
+						id="ios-check-update"
+						type="button"
+						hidden
+						class="card-lift inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm outline-none hover:shadow-md focus-visible:ring-4 focus-visible:ring-blue-500/25 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+					>
+						前往关于页检查更新
+					</button>
+				</div>
+
+				<p
+					id="ios-copy-status"
+					class="min-h-5 text-xs text-gray-500 dark:text-gray-400"
+					aria-live="polite"
+				>
+				</p>
+
+				<div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm">
+					<button
+						id="ios-copy-store-link"
+						type="button"
+						class="text-blue-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-blue-400"
+					>
+						复制 App Store 链接
+					</button>
+					<a
+						class="text-gray-600 underline outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:text-gray-300"
+						href="/"
+					>
+						返回首页
+					</a>
+				</div>
 			</div>
 		</div>
 	</section>
 
-	<script is:inline define:vars={{ targetUrl }}>
-		setTimeout(() => {
-			window.location.href = targetUrl;
-		}, 400);
+	<style>
+		:global(html[data-embedded]) [data-browser-only],
+		:global(html[data-download-embedded]) [data-browser-only] {
+			display: none;
+		}
+		:global(html:not([data-embedded]):not([data-download-embedded]))
+			[data-embedded-only] {
+			display: none;
+		}
+	</style>
+
+	<script>
+		import { appInfo } from "../config/appInfo";
+		import {
+			copyDownloadLink,
+			shouldSkipAutoRedirect,
+			subscribeEmbeddedChange,
+		} from "../lib/downloadPage";
+		import {
+			isEmbeddedEnvironment,
+			openAppPage,
+			supportsAppPage,
+		} from "../lib/host-bridge";
+
+		const targetUrl = appInfo.storeLinks.apple;
+		const copyPageButton =
+			document.querySelector<HTMLButtonElement>("#ios-copy-link");
+		const copyStoreButton = document.querySelector<HTMLButtonElement>(
+			"#ios-copy-store-link",
+		);
+		const checkUpdateButton =
+			document.querySelector<HTMLButtonElement>("#ios-check-update");
+		const copyStatus =
+			document.querySelector<HTMLParagraphElement>("#ios-copy-status");
+
+		let redirectCancelled = false;
+		let redirectTimer: number | undefined;
+		let statusTimer: number | undefined;
+
+		function showStatus(message: string) {
+			if (!copyStatus) return;
+			copyStatus.textContent = message;
+			window.clearTimeout(statusTimer);
+			statusTimer = window.setTimeout(() => {
+				copyStatus.textContent = "";
+			}, 2600);
+		}
+
+		function enterEmbeddedMode() {
+			redirectCancelled = true;
+			window.clearTimeout(redirectTimer);
+			document.documentElement.setAttribute("data-download-embedded", "");
+			if (checkUpdateButton) {
+				checkUpdateButton.hidden = !supportsAppPage("about");
+			}
+		}
+
+		copyPageButton?.addEventListener("click", async () => {
+			const ok = await copyDownloadLink(window.location.href);
+			showStatus(
+				ok
+					? "已复制下载页链接，请粘贴到浏览器打开"
+					: "复制失败，请点击右上角「在浏览器打开」",
+			);
+		});
+
+		copyStoreButton?.addEventListener("click", async () => {
+			const ok = await copyDownloadLink(targetUrl);
+			showStatus(
+				ok
+					? "已复制 App Store 链接，请粘贴到浏览器打开"
+					: "复制失败，请点击右上角「在浏览器打开」",
+			);
+		});
+
+		checkUpdateButton?.addEventListener("click", () => {
+			void openAppPage("about");
+		});
+
+		document.addEventListener("click", (event) => {
+			const anchor =
+				event.target instanceof Element
+					? event.target.closest("a[href]")
+					: null;
+			if (!anchor) return;
+			redirectCancelled = true;
+			window.clearTimeout(redirectTimer);
+			if (isEmbeddedEnvironment() && anchor.hasAttribute("data-store-url")) {
+				event.preventDefault();
+				enterEmbeddedMode();
+			}
+		});
+
+		subscribeEmbeddedChange(enterEmbeddedMode);
+
+		if (isEmbeddedEnvironment()) {
+			enterEmbeddedMode();
+		} else if (!shouldSkipAutoRedirect(navigator.userAgent, false)) {
+			redirectTimer = window.setTimeout(() => {
+				if (redirectCancelled || isEmbeddedEnvironment()) return;
+				window.location.href = targetUrl;
+			}, 400);
+		}
 	</script>
 </Layout>
