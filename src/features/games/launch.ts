@@ -13,7 +13,11 @@ declare global {
 function readAuth(): Promise<AppAuth> {
 	if (window.northwardAuth) return Promise.resolve(window.northwardAuth);
 	// 原生在文档启动时注入主题标记；普通浏览器没有 App 登录态，直接走游客。
-	if (!("northwardTheme" in window) && !("flutter_inappwebview" in window)) {
+	if (
+		!("northwardTheme" in window) &&
+		!("flutter_inappwebview" in window) &&
+		!("northwardCapabilities" in window)
+	) {
 		return Promise.resolve({});
 	}
 	return new Promise((resolve, reject) => {
@@ -39,7 +43,7 @@ export async function launchGame() {
 	const game = params.get("game") ?? "",
 		state = params.get("state") ?? "";
 	const challenge = params.get("challenge") ?? "";
-	const target = targets[game];
+	const target = Object.hasOwn(targets, game) && targets[game];
 	if (
 		!target ||
 		!/^[A-Za-z0-9_-]{32,128}$/.test(state) ||
@@ -63,7 +67,14 @@ export async function launchGame() {
 			},
 			body: JSON.stringify({ game, state, codeChallenge: challenge }),
 		});
+		if (response.status === 401) {
+			throw new Error("登录已过期，请回到向北恢复登录后再进入游戏");
+		}
 		const body = await response.json();
+		// 签发期间现有宿主可能重新注入登录态，不能继续使用旧账号的登录码。
+		if (window.northwardAuth?.accessToken !== accessToken) {
+			throw new Error("账号已变化，请重新进入游戏");
+		}
 		if (
 			response.ok &&
 			body.success === true &&

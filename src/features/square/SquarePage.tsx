@@ -274,7 +274,7 @@ export default function SquarePage({
 								<a
 									key={game.id}
 									href={game.href}
-									aria-labelledby={`${game.id}-title`}
+									aria-labelledby={`${game.id}-title ${game.id}-play`}
 									aria-describedby={`${game.id}-description`}
 									className="group flex flex-col overflow-hidden rounded-[24px] border border-border/70 bg-card outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background motion-safe:transition-[box-shadow,transform] motion-safe:active:scale-[0.99]"
 								>
@@ -304,7 +304,7 @@ export default function SquarePage({
 										<span className="mt-auto flex items-center justify-between border-t border-border/65 pt-4 text-sm font-medium text-primary">
 											<span className="inline-flex items-center gap-2">
 												<FiPlay className="h-3.5 w-3.5" aria-hidden="true" />
-												{squareContent.play}
+												<span id={`${game.id}-play`}>{game.play}</span>
 											</span>
 											<FiArrowRight
 												className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"

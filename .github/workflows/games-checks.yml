@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Chlx42/sling-hockey
-          ref: 0a4032d4cc8a43b25ebacb8ae13b9928fd250448
+          ref: 8fd4bd50fcd4d54f35542a1698f1de875aabe84e
           path: sling-hockey
           persist-credentials: false
       - uses: actions/setup-node@v4

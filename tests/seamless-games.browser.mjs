@@ -20,12 +20,14 @@ let account = { uid: "42", nickname: "甲同学" },
 const availableGames = [
 	{
 		id: "hockey",
+		entry: "client/enter.html",
 		module: "client/northward-login.mjs",
 		repo: "sling-hockey",
 		script: "northward-login.mjs",
 	},
 	{
 		id: "perfect-match",
+		entry: "public/enter.html",
 		module: "src/northward-login.js",
 		repo: "perfect-match",
 		script: "src/northward-login.js",
@@ -45,6 +47,9 @@ const context = await browser.newContext();
 let activeGame = games[0];
 let failStatus = false;
 let failCode = false;
+let expireToken = false;
+let changeAccount = false;
+let gameLoads = 0;
 let injectAuth = true;
 let nativePending = false;
 const mime = (p) =>
@@ -103,6 +108,15 @@ await context.route("**/*", async (route) => {
 					"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=28800",
 			});
 		}
+		if (url.pathname === `/${activeGame.id}/enter.html`)
+			return route.fulfill({
+				contentType: "text/html",
+				body: await fs.readFile(
+					path.join(root, activeGame.repo, activeGame.entry),
+					"utf8",
+				),
+			});
+		if (url.pathname === `/${activeGame.id}/`) gameLoads++;
 		if (url.pathname === `/${activeGame.id}/${activeGame.script}`)
 			return route.fulfill({
 				contentType: "application/javascript",
@@ -118,6 +132,16 @@ await context.route("**/*", async (route) => {
 	}
 	if (url.host === "northward.zone") {
 		if (url.pathname === "/games/session/code") {
+			if (expireToken) return reply({ success: false }, 401);
+			if (changeAccount)
+				await page.evaluate(() => {
+					window.northwardAuth = { accessToken: "changed" };
+					window.dispatchEvent(
+						new CustomEvent("northwardAuthChanged", {
+							detail: window.northwardAuth,
+						}),
+					);
+				});
 			if (failCode) return reply({ success: false }, 503);
 			assert.equal(request.headers().authorization, "Bearer fixture-access");
 			const body = request.postDataJSON();
@@ -301,6 +325,44 @@ for (activeGame of games) {
 	console.log(
 		`PASS ${activeGame.id} 原生延迟登录、45 秒超时保持阻断、重新进入恢复账号`,
 	);
+}
+// 只模拟已发布 WebView 的官网注入。点击卡片后，先交接账号，再加载一次游戏。
+if (gamesEnabled) {
+	for (activeGame of games) {
+		account = { uid: "46", nickname: "广场同学" };
+		await page.goto("https://northward.zone/square/");
+		const link = page.locator(
+			`a[href^="https://games.northward.zone/${activeGame.id}/"]`,
+		);
+		const url = await link.getAttribute("href");
+		assert.equal(new URL(url).pathname, `/${activeGame.id}/enter.html`);
+		const before = gameLoads;
+		await link.click();
+		await page.waitForFunction(() => document.body.dataset.ready === "true");
+		assert.equal(gameLoads, before + 1);
+		assert.equal(await page.getAttribute("body", "data-user"), "46");
+		assert.equal(new URL(page.url()).pathname, `/${activeGame.id}/`);
+		assert.equal(
+			new URL(page.url()).searchParams.get("match"),
+			activeGame.id === "hockey" ? "1" : null,
+		);
+		assert.equal(await page.evaluate(() => window.northwardAuth), undefined);
+		await page.goBack();
+		assert.equal(new URL(page.url()).pathname, "/square/");
+		expireToken = true;
+		await page.goto(url);
+		await page.getByText(/登录已过期/).waitFor();
+		expireToken = false;
+		changeAccount = true;
+		await page.getByRole("button", { name: "重新进入", exact: true }).click();
+		await page.getByText(/暂时无法确认账号/).waitFor();
+		changeAccount = false;
+		assert.equal(current, null);
+		assert.equal(gameLoads, before + 1);
+		console.log(
+			`PASS ${activeGame.id} 从广场单击进入、单次加载、返回广场、失效与换号阻断`,
+		);
+	}
 }
 await page.setViewportSize({ width: 1440, height: 1000 });
 await page.goto("https://northward.zone/square/");

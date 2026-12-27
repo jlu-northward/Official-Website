@@ -41,9 +41,11 @@
 			import { launchGame } from "../../features/games/launch";
 			const retry = document.getElementById("retry")!;
 			retry.addEventListener("click", () => location.reload());
-			launchGame().catch(() => {
+			launchGame().catch((error) => {
 				document.getElementById("message")!.textContent =
-					"登录信息暂时无法确认，请重试；仍失败时请返回广场重新进入";
+					error instanceof Error && error.message.startsWith("登录已过期")
+						? error.message
+						: "暂时无法确认账号，请重试或返回广场重新进入";
 				retry.hidden = false;
 			});
 		</script>
