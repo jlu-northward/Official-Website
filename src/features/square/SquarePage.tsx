@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
 	FiArrowLeft,
+	FiPlay,
+	FiArrowRight,
 	FiCompass,
 	FiBookOpen,
 	FiMessageCircle,
@@ -13,7 +15,11 @@ import PublicChatRoomCard from "./PublicChatRoomCard";
 import { squareContent } from "./content/square";
 import "./square.css";
 
-export default function SquarePage() {
+export default function SquarePage({
+	gamesEnabled = false,
+}: {
+	gamesEnabled?: boolean;
+}) {
 	const [devPreview, setDevPreview] = useState(false);
 	useEffect(() => {
 		if (
@@ -250,6 +256,67 @@ export default function SquarePage() {
 					</section>
 				</nav>
 
+				{gamesEnabled && (
+					<section className="mt-8" aria-labelledby="games-title">
+						<div className="mb-4 flex items-center justify-between gap-3">
+							<h2
+								id="games-title"
+								className="text-base font-semibold tracking-tight"
+							>
+								{squareContent.gamesHeading}
+							</h2>
+							<p className="text-xs text-muted-foreground">
+								{squareContent.gamesNote}
+							</p>
+						</div>
+						<div className="grid gap-5 sm:grid-cols-2">
+							{squareContent.games.map((game) => (
+								<a
+									key={game.id}
+									href={game.href}
+									aria-labelledby={`${game.id}-title`}
+									aria-describedby={`${game.id}-description`}
+									className="group flex flex-col overflow-hidden rounded-[24px] border border-border/70 bg-card outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background motion-safe:transition-[box-shadow,transform] motion-safe:active:scale-[0.99]"
+								>
+									<img
+										src={game.cover}
+										alt=""
+										width="640"
+										height="360"
+										className="aspect-[16/9] w-full object-cover"
+									/>
+									<div className="flex flex-1 flex-col p-5 sm:p-6">
+										<h3
+											id={`${game.id}-title`}
+											className="text-xl font-semibold tracking-tight"
+										>
+											{game.name}
+										</h3>
+										<p
+											id={`${game.id}-description`}
+											className="mt-2 text-sm leading-6 text-muted-foreground"
+										>
+											{game.description}
+										</p>
+										<p className="mb-5 mt-3 text-[11px] leading-5 text-muted-foreground">
+											{game.modes}
+										</p>
+										<span className="mt-auto flex items-center justify-between border-t border-border/65 pt-4 text-sm font-medium text-primary">
+											<span className="inline-flex items-center gap-2">
+												<FiPlay className="h-3.5 w-3.5" aria-hidden="true" />
+												{squareContent.play}
+											</span>
+											<FiArrowRight
+												className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+												aria-hidden="true"
+											/>
+										</span>
+									</div>
+								</a>
+							))}
+						</div>
+					</section>
+				)}
 				<footer className="mt-10 text-center">
 					<p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/55">
 						{squareContent.footerNote}

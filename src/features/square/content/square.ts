@@ -16,6 +16,28 @@ export const squareContent = {
 	heading: "校园广场",
 	body: "评分、社团、校园工具与向北社群，一处直达。",
 	backHome: "返回官网",
+	gamesHeading: "玩一会儿",
+	gamesNote: "即点即玩",
+	play: "开始玩",
+
+	games: [
+		{
+			id: "hockey",
+			name: "弹射冰球",
+			description: "拉住、瞄准、松手。把冰球送过中线，先清空自己的半场。",
+			modes: "人机练习 · 在线匹配 · 好友对战",
+			href: "https://games.northward.zone/hockey/?northward=1",
+			cover: "/assets/games/hockey.svg",
+		},
+		{
+			id: "perfect-match",
+			name: "恰好合拍",
+			description: "移动、旋转、微调。让彩色形状与轮廓，恰好合拍。",
+			modes: "每日挑战 · 无尽连击 · 慢慢拼",
+			href: "https://games.northward.zone/perfect-match/?northward=1",
+			cover: "/assets/games/perfect-match.svg",
+		},
+	],
 	quickTools: [
 		{ name: "空教室", href: "/tools/#classrooms" },
 		{ name: "绩点计算", href: "/tools/#gpa" },

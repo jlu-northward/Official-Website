@@ -2,6 +2,7 @@
 import SquarePage from "../features/square/SquarePage";
 import ReactPageLayout from "@layouts/ReactPageLayout.astro";
 import { squareContent } from "../features/square/content/square";
+const gamesEnabled = process.env.SQUARE_GAMES_ENABLED === "true";
 ---
 
 <ReactPageLayout
@@ -10,5 +11,5 @@ import { squareContent } from "../features/square/content/square";
 	clientPalette
 	pageClass="page-square"
 >
-	<SquarePage client:load />
+	<SquarePage client:load gamesEnabled={gamesEnabled} />
 </ReactPageLayout>
