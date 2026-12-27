@@ -46,11 +46,13 @@ import {
 	SLIDE_TO_DRONE,
 	activeDaysCopy,
 	connectionBreakdown,
+	formatRegistrationDate,
 	periodCopy,
 	periodVisualFor,
 	percentageText,
 	portraitFor,
 	portraitIntro,
+	registrationDays,
 	safeImageUrl,
 	streakCopy,
 	studyHoursText,
@@ -69,6 +71,11 @@ const SLIDE_META = [
 		chapter: "序幕 · 前卫南区",
 		label: "封面",
 		landmark: "校园微缩沙盘 · 吉林大学",
+	},
+	{
+		chapter: "序幕 · 初见向北",
+		label: "第一次来到向北",
+		landmark: "清湖之畔 · 向北初见",
 	},
 	{
 		chapter: "01 · 真实清湖",
@@ -240,9 +247,11 @@ function RatingCollectorCard({
 function ReportExperience({
 	report,
 	profile,
+	periodEnd,
 }: {
 	report: YearlyReport;
 	profile: UserProfile;
+	periodEnd?: string | null;
 }) {
 	const [entered, setEntered] = useState(false);
 	const [activePage, setActivePage] = useState(0);
@@ -272,6 +281,13 @@ function ReportExperience({
 	);
 	const studyPct = report.study.classMinutesExceededUserPercentage;
 	const connBreakdown = connectionBreakdown(report.connection);
+	const registrationDateLabel = formatRegistrationDate(
+		report.footprint.registrationDate,
+	);
+	const registrationDayCount = registrationDays(
+		report.footprint.registrationDate,
+		periodEnd,
+	);
 
 	const jumpTo = useCallback((index: number) => {
 		const clamped = Math.max(0, Math.min(PAGE_COUNT - 1, index));
@@ -626,70 +642,54 @@ function ReportExperience({
 						</button>
 					</section>
 
-					{/* Slide 1: Footprint over 3D Qinghu Lake & Swimming Swans */}
+					{/* Slide 1: First arrival at Northward */}
 					<section
 						ref={setSlideRef(1)}
 						data-slide-index={1}
-						className="yr-slide yr-slide--stage"
+						className="yr-slide yr-slide--stage yr-slide--registration"
 					>
-						<div className="yr-content yr-editorial">
+						<div className="yr-content yr-content-center yr-registration-stage">
 							<motion.span
 								{...reveal(activePage === 1, 0.04)}
 								className="yr-kicker"
 							>
-								QINGHU LAKE · {SLIDE_META[1].landmark}
+								FIRST ARRIVAL · NORTHWARD
 							</motion.span>
+							<motion.p
+								{...reveal(activePage === 1, 0.12)}
+								className="yr-registration-date"
+							>
+								{registrationDateLabel || "向北初见"}
+							</motion.p>
 							<motion.h2
-								{...reveal(activePage === 1, 0.1)}
-								className="yr-title"
+								{...reveal(activePage === 1, 0.2)}
+								className="yr-registration-title"
 							>
-								那些来过的日子，
-								<br />
-								<em>你还记得吗？</em>
+								这一天很特别
 							</motion.h2>
-							<motion.div
-								{...reveal(activePage === 1, 0.16)}
-								className="yr-footprint-hero"
+							<motion.p
+								{...reveal(activePage === 1, 0.3)}
+								className="yr-registration-first-arrival"
 							>
-								<div className="yr-footprint-stat">
-									<span className="yr-footprint-stat-label">全年在线</span>
-									<div className="yr-mega-num">
-										<CountUpNumber
-											value={report.footprint.activeDays}
-											active={activePage === 1}
-										/>
-										<small>天</small>
-									</div>
-								</div>
-								<div className="yr-footprint-badges">
-									<span className="yr-pill-gold">
-										占 {YEAR} 全年 {coverage}%
-									</span>
-										<span className="yr-pill-cyan">
-											最长连续在线 {report.footprint.longestStreakDays} 天
-									</span>
-								</div>
-							</motion.div>
-							<motion.div {...reveal(activePage === 1, 0.24)}>
-								<YearConstellationMatrix
-									activeDays={report.footprint.activeDays}
-									longestStreak={report.footprint.longestStreakDays}
-									onlineDateBitmap={report.footprint.onlineDateBitmap}
-									active={activePage === 1}
-								/>
-							</motion.div>
-							<motion.p {...reveal(activePage === 1, 0.32)} className="yr-copy">
-								{activeDaysCopy(report.footprint.activeDays)}
-								{report.footprint.longestStreakDays > 2 && (
-									<span className="yr-copy-dim yr-streak-copy">
-										{streakCopy(report.footprint.longestStreakDays)}
-									</span>
-								)}
+								你第一次来到向北。
+							</motion.p>
+							<motion.p
+								{...reveal(activePage === 1, 0.38)}
+								className="yr-registration-days-copy"
+							>
+								到今天，向北已经陪伴了你{" "}
+								<strong>{registrationDayCount ?? "—"}</strong> 天了。
+							</motion.p>
+							<motion.p
+								{...reveal(activePage === 1, 0.48)}
+								className="yr-registration-caption"
+							>
+								从那天起，向北陪你走过了一段大学时光。
 							</motion.p>
 						</div>
 					</section>
 
-					{/* Slide 2: Active Period against Dynamic 3D Sky & Lighting */}
+					{/* Slide 2: Footprint over 3D Qinghu Lake & Swimming Swans */}
 					<section
 						ref={setSlideRef(2)}
 						data-slide-index={2}
@@ -700,29 +700,59 @@ function ReportExperience({
 								{...reveal(activePage === 2, 0.04)}
 								className="yr-kicker"
 							>
-								CHANGCHUN TIME · {periodVisual.timeRange}
+								QINGHU LAKE · {SLIDE_META[2].landmark}
 							</motion.span>
 							<motion.h2
 								{...reveal(activePage === 2, 0.1)}
 								className="yr-title"
 							>
-								你最常来的时候，
+								那些来过的日子，
 								<br />
-								<em>是{periodVisual.label}</em>
+								<em>你还记得吗？</em>
 							</motion.h2>
-							<motion.div {...reveal(activePage === 2, 0.18)}>
-								<CelestialAstrolabe
-									visual={periodVisual}
+							<motion.div
+								{...reveal(activePage === 2, 0.16)}
+								className="yr-footprint-hero"
+							>
+								<div className="yr-footprint-stat">
+									<span className="yr-footprint-stat-label">全年在线</span>
+									<div className="yr-mega-num">
+										<CountUpNumber
+											value={report.footprint.activeDays}
+											active={activePage === 2}
+										/>
+										<small>天</small>
+									</div>
+								</div>
+								<div className="yr-footprint-badges">
+									<span className="yr-pill-gold">
+										占 {YEAR} 全年 {coverage}%
+									</span>
+									<span className="yr-pill-cyan">
+										最长连续在线 {report.footprint.longestStreakDays} 天
+									</span>
+								</div>
+							</motion.div>
+							<motion.div {...reveal(activePage === 2, 0.24)}>
+								<YearConstellationMatrix
+									activeDays={report.footprint.activeDays}
+									longestStreak={report.footprint.longestStreakDays}
+									onlineDateBitmap={report.footprint.onlineDateBitmap}
 									active={activePage === 2}
 								/>
 							</motion.div>
-							<motion.p {...reveal(activePage === 2, 0.28)} className="yr-copy">
-								{periodCopy(report.footprint.frequentActivePeriod)}
+							<motion.p {...reveal(activePage === 2, 0.32)} className="yr-copy">
+								{activeDaysCopy(report.footprint.activeDays)}
+								{report.footprint.longestStreakDays > 2 && (
+									<span className="yr-copy-dim yr-streak-copy">
+										{streakCopy(report.footprint.longestStreakDays)}
+									</span>
+								)}
 							</motion.p>
 						</div>
 					</section>
 
-					{/* Slide 3: Study Hours below 3D Dingxin Tower */}
+					{/* Slide 3: Active Period against Dynamic 3D Sky & Lighting */}
 					<section
 						ref={setSlideRef(3)}
 						data-slide-index={3}
@@ -733,10 +763,43 @@ function ReportExperience({
 								{...reveal(activePage === 3, 0.04)}
 								className="yr-kicker"
 							>
-								DINGXIN TOWER · {SLIDE_META[3].landmark}
+								CHANGCHUN TIME · {periodVisual.timeRange}
 							</motion.span>
 							<motion.h2
 								{...reveal(activePage === 3, 0.1)}
+								className="yr-title"
+							>
+								你最常来的时候，
+								<br />
+								<em>是{periodVisual.label}</em>
+							</motion.h2>
+							<motion.div {...reveal(activePage === 3, 0.18)}>
+								<CelestialAstrolabe
+									visual={periodVisual}
+									active={activePage === 3}
+								/>
+							</motion.div>
+							<motion.p {...reveal(activePage === 3, 0.28)} className="yr-copy">
+								{periodCopy(report.footprint.frequentActivePeriod)}
+							</motion.p>
+						</div>
+					</section>
+
+					{/* Slide 4: Study Hours below 3D Dingxin Tower */}
+					<section
+						ref={setSlideRef(4)}
+						data-slide-index={4}
+						className="yr-slide yr-slide--stage"
+					>
+						<div className="yr-content yr-editorial">
+							<motion.span
+								{...reveal(activePage === 4, 0.04)}
+								className="yr-kicker"
+							>
+								DINGXIN TOWER · {SLIDE_META[4].landmark}
+							</motion.span>
+							<motion.h2
+								{...reveal(activePage === 4, 0.1)}
 								className="yr-title"
 							>
 								一堂又一堂课，
@@ -745,7 +808,7 @@ function ReportExperience({
 							</motion.h2>
 							{studyHasData ? (
 								<motion.div
-									{...reveal(activePage === 3, 0.18)}
+									{...reveal(activePage === 4, 0.18)}
 									className="yr-ticket-inner"
 								>
 									<div className="yr-ticket-top">
@@ -758,7 +821,7 @@ function ReportExperience({
 										<CountUpNumber
 											value={studyHours}
 											decimals={1}
-											active={activePage === 3}
+											active={activePage === 4}
 										/>
 										<small>小时</small>
 									</div>
@@ -769,7 +832,8 @@ function ReportExperience({
 										<div className="yr-gauge-inline">
 											<div className="yr-gauge-head">
 												<span>
-												超过了 <strong>{percentageText(studyPct)}%</strong> 的同学
+													超过了 <strong>{percentageText(studyPct)}%</strong>{" "}
+													的同学
 												</span>
 											</div>
 											<div className="yr-gauge-track">
@@ -778,7 +842,7 @@ function ReportExperience({
 													initial={{ width: 0 }}
 													animate={{
 														width:
-															activePage === 3
+															activePage === 4
 																? `${Math.max(4, Math.min(100, studyPct))}%`
 																: 0,
 													}}
@@ -790,7 +854,7 @@ function ReportExperience({
 								</motion.div>
 							) : (
 								<motion.div
-									{...reveal(activePage === 3, 0.18)}
+									{...reveal(activePage === 4, 0.18)}
 									className="yr-empty-glass"
 								>
 									<FiBookOpen aria-hidden="true" />
@@ -809,21 +873,21 @@ function ReportExperience({
 						</div>
 					</section>
 
-					{/* Slide 4: Campus Waypoints below 3D Geoscience Palace */}
+					{/* Slide 5: Campus Waypoints below 3D Geoscience Palace */}
 					<section
-						ref={setSlideRef(4)}
-						data-slide-index={4}
+						ref={setSlideRef(5)}
+						data-slide-index={5}
 						className="yr-slide yr-slide--stage"
 					>
 						<div className="yr-content yr-editorial">
 							<motion.span
-								{...reveal(activePage === 4, 0.04)}
+								{...reveal(activePage === 5, 0.04)}
 								className="yr-kicker"
 							>
 								GEOSCIENCE PALACE · 长春坐落在吉林大学里
 							</motion.span>
 							<motion.h2
-								{...reveal(activePage === 4, 0.1)}
+								{...reveal(activePage === 5, 0.1)}
 								className="yr-title"
 							>
 								那些熟悉的名字，
@@ -831,7 +895,7 @@ function ReportExperience({
 								<em>也留在了课表里。</em>
 							</motion.h2>
 							<motion.div
-								{...reveal(activePage === 4, 0.18)}
+								{...reveal(activePage === 5, 0.18)}
 								className="yr-waypoint-list"
 							>
 								<div className="yr-waypoint-item">
@@ -872,27 +936,27 @@ function ReportExperience({
 									</div>
 								</div>
 							</motion.div>
-							<motion.div {...reveal(activePage === 4, 0.26)}>
+							<motion.div {...reveal(activePage === 5, 0.26)}>
 								<JluCampusMarquee />
 							</motion.div>
 						</div>
 					</section>
 
-					{/* Slide 5: Creation Posts along 3D Golden Ginkgo Avenue */}
+					{/* Slide 6: Creation Posts along 3D Golden Ginkgo Avenue */}
 					<section
-						ref={setSlideRef(5)}
-						data-slide-index={5}
+						ref={setSlideRef(6)}
+						data-slide-index={6}
 						className="yr-slide yr-slide--stage"
 					>
 						<div className="yr-content yr-editorial">
 							<motion.span
-								{...reveal(activePage === 5, 0.04)}
+								{...reveal(activePage === 6, 0.04)}
 								className="yr-kicker"
 							>
-								GINKGO AVENUE · {SLIDE_META[5].landmark}
+								GINKGO AVENUE · {SLIDE_META[6].landmark}
 							</motion.span>
 							<motion.h2
-								{...reveal(activePage === 5, 0.1)}
+								{...reveal(activePage === 6, 0.1)}
 								className="yr-title"
 							>
 								写下当时的想法，
@@ -900,7 +964,7 @@ function ReportExperience({
 								<em>也留住了那一刻。</em>
 							</motion.h2>
 							<motion.div
-								{...reveal(activePage === 5, 0.16)}
+								{...reveal(activePage === 6, 0.16)}
 								className="yr-glass-grid yr-glass-grid--2"
 							>
 								<div className="yr-glass-stat">
@@ -908,7 +972,7 @@ function ReportExperience({
 									<strong>
 										<CountUpNumber
 											value={report.creation.postCount}
-											active={activePage === 5}
+											active={activePage === 6}
 										/>
 										<small>篇帖子</small>
 									</strong>
@@ -921,7 +985,7 @@ function ReportExperience({
 												report.creation.postLikeReceived +
 												report.creation.postFavoriteReceived
 											}
-											active={activePage === 5}
+											active={activePage === 6}
 										/>
 										<small>次点赞与收藏</small>
 									</strong>
@@ -933,7 +997,7 @@ function ReportExperience({
 							</motion.div>
 							{topPost ? (
 								<motion.article
-									{...reveal(activePage === 5, 0.26)}
+									{...reveal(activePage === 6, 0.26)}
 									className="yr-quote-card"
 								>
 									<p className="yr-quote-intro">还记得你发表的那篇</p>
@@ -963,7 +1027,7 @@ function ReportExperience({
 								</motion.article>
 							) : (
 								<motion.div
-									{...reveal(activePage === 5, 0.26)}
+									{...reveal(activePage === 6, 0.26)}
 									className="yr-empty-glass"
 								>
 									<strong>这一年还没有发表帖子</strong>
@@ -977,48 +1041,7 @@ function ReportExperience({
 						</div>
 					</section>
 
-					{/* Slide 6: Echo Activity Rings over 3D Campus Plaza */}
-					<section
-						ref={setSlideRef(6)}
-						data-slide-index={6}
-						className="yr-slide yr-slide--stage"
-					>
-						<div className="yr-content yr-editorial">
-							<motion.span
-								{...reveal(activePage === 6, 0.04)}
-								className="yr-kicker"
-							>
-								RESONANCE · {SLIDE_META[6].landmark}
-							</motion.span>
-							<motion.h2
-								{...reveal(activePage === 6, 0.1)}
-								className="yr-title"
-							>
-								你曾留下的话，
-								<br />
-								<em>也等来过回应。</em>
-							</motion.h2>
-							<motion.div {...reveal(activePage === 6, 0.18)}>
-								<EchoActivityRings
-									comments={report.creation.commentCount}
-									likes={report.creation.commentLikeReceived}
-									replies={report.connection.replyReceivedCount}
-									rateLikes={report.creation.rateCommentLikeReceived ?? 0}
-									active={activePage === 6}
-								/>
-							</motion.div>
-							<motion.p {...reveal(activePage === 6, 0.28)} className="yr-copy">
-								{report.creation.commentCount ||
-								report.connection.replyReceivedCount ||
-								report.creation.commentLikeReceived ||
-								report.creation.rateCommentLikeReceived
-									? "一句评论，一次回复，\n现在回头看，也是一段有来有往。"
-									: "这一年，还没有记下这些互动。\n下次看到想回应的话题，再聊一聊。"}
-							</motion.p>
-						</div>
-					</section>
-
-					{/* Slide 7: Ratings Collector Showcase against 3D Skyline */}
+					{/* Slide 7: Echo Activity Rings over 3D Campus Plaza */}
 					<section
 						ref={setSlideRef(7)}
 						data-slide-index={7}
@@ -1029,10 +1052,51 @@ function ReportExperience({
 								{...reveal(activePage === 7, 0.04)}
 								className="yr-kicker"
 							>
-								NORTHWARD RATING · {SLIDE_META[7].landmark}
+								RESONANCE · {SLIDE_META[7].landmark}
 							</motion.span>
 							<motion.h2
 								{...reveal(activePage === 7, 0.1)}
+								className="yr-title"
+							>
+								你曾留下的话，
+								<br />
+								<em>也等来过回应。</em>
+							</motion.h2>
+							<motion.div {...reveal(activePage === 7, 0.18)}>
+								<EchoActivityRings
+									comments={report.creation.commentCount}
+									likes={report.creation.commentLikeReceived}
+									replies={report.connection.replyReceivedCount}
+									rateLikes={report.creation.rateCommentLikeReceived ?? 0}
+									active={activePage === 7}
+								/>
+							</motion.div>
+							<motion.p {...reveal(activePage === 7, 0.28)} className="yr-copy">
+								{report.creation.commentCount ||
+								report.connection.replyReceivedCount ||
+								report.creation.commentLikeReceived ||
+								report.creation.rateCommentLikeReceived
+									? "一句评论，一次回复，\n现在回头看，也是一段有来有往。"
+									: "这一年，还没有记下这些互动。\n下次看到想回应的话题，再聊一聊。"}
+							</motion.p>
+						</div>
+					</section>
+
+					{/* Slide 8: Ratings Collector Showcase against 3D Skyline */}
+					<section
+						ref={setSlideRef(8)}
+						data-slide-index={8}
+						className="yr-slide yr-slide--stage"
+					>
+						<div className="yr-content yr-editorial">
+							<motion.span
+								{...reveal(activePage === 8, 0.04)}
+								className="yr-kicker"
+							>
+								NORTHWARD RATING · {SLIDE_META[8].landmark}
+							</motion.span>
+							<motion.h2
+								{...reveal(activePage === 8, 0.1)}
 								className="yr-title"
 							>
 								那些喜欢与不喜欢，
@@ -1040,7 +1104,7 @@ function ReportExperience({
 								<em>你都认真说过。</em>
 							</motion.h2>
 							<motion.p
-								{...reveal(activePage === 7, 0.16)}
+								{...reveal(activePage === 8, 0.16)}
 								className="yr-copy yr-rating-summary"
 							>
 								{report.creation.rateCount > 0 ? (
@@ -1055,7 +1119,7 @@ function ReportExperience({
 								)}
 							</motion.p>
 							<motion.div
-								{...reveal(activePage === 7, 0.24)}
+								{...reveal(activePage === 8, 0.24)}
 								className="yr-vinyl-stack"
 							>
 								<RatingCollectorCard
@@ -1082,36 +1146,36 @@ function ReportExperience({
 						</div>
 					</section>
 
-					{/* Slide 8: Connection over 3D Illuminated Landmark Light-Arcs */}
+					{/* Slide 9: Connection over 3D Illuminated Landmark Light-Arcs */}
 					<section
-						ref={setSlideRef(8)}
-						data-slide-index={8}
+						ref={setSlideRef(9)}
+						data-slide-index={9}
 						className="yr-slide yr-slide--stage"
 					>
 						<div className="yr-content yr-content-center yr-editorial">
 							<motion.span
-								{...reveal(activePage === 8, 0.04)}
+								{...reveal(activePage === 9, 0.04)}
 								className="yr-kicker"
 							>
-								CAMPUS NETWORK · {SLIDE_META[8].landmark}
+								CAMPUS NETWORK · {SLIDE_META[9].landmark}
 							</motion.span>
 							<motion.h2
-								{...reveal(activePage === 8, 0.1)}
+								{...reveal(activePage === 9, 0.1)}
 								className="yr-title yr-title-center"
 							>
 								从一个陌生的昵称，
 								<br />
 								<em>到一次有来有往。</em>
 							</motion.h2>
-							<motion.div {...reveal(activePage === 8, 0.16)}>
+							<motion.div {...reveal(activePage === 9, 0.16)}>
 								<ConstellationVisual
 									count={report.connection.connectedUserCount}
 									connections={connBreakdown}
-									active={activePage === 8}
+									active={activePage === 9}
 								/>
 							</motion.div>
 							<motion.p
-								{...reveal(activePage === 8, 0.24)}
+								{...reveal(activePage === 9, 0.24)}
 								className="yr-copy yr-connection-copy"
 							>
 								{report.connection.connectedUserCount > 0
@@ -1121,15 +1185,15 @@ function ReportExperience({
 						</div>
 					</section>
 
-					{/* Slide 9: Finale 3D Holographic Collector Card */}
+					{/* Slide 10: Finale 3D Holographic Collector Card */}
 					<section
-						ref={setSlideRef(9)}
-						data-slide-index={9}
+						ref={setSlideRef(10)}
+						data-slide-index={10}
 						className="yr-slide yr-slide--finale"
 					>
 						<div className="yr-content yr-content-center yr-portrait-wrap">
 							<motion.div
-								{...reveal(activePage === 9, 0.08, 28)}
+								{...reveal(activePage === 10, 0.08, 28)}
 								style={{ width: "100%" }}
 							>
 								<HoloTiltCard
@@ -1152,7 +1216,7 @@ function ReportExperience({
 												>
 													<PortraitArtwork
 														code={portrait.code}
-														active={activePage === 9}
+														active={activePage === 10}
 													/>
 												</Suspense>
 											</div>
@@ -1207,7 +1271,7 @@ function ReportExperience({
 							</motion.div>
 
 							<motion.div
-								{...reveal(activePage === 9, 0.22)}
+								{...reveal(activePage === 10, 0.22)}
 								className="yr-poster-actions"
 							>
 								<button
@@ -1264,6 +1328,7 @@ export default function YearlyReportPage() {
 		kind: "loading" | "ready" | "empty" | "error";
 		report?: YearlyReport;
 		profile?: UserProfile;
+		periodEnd?: string | null;
 	}>({ kind: "loading" });
 	const [retry, setRetry] = useState(0);
 
@@ -1277,6 +1342,7 @@ export default function YearlyReportPage() {
 				kind: "ready",
 				report: DEV_PREVIEW_DATA.report,
 				profile: DEV_PREVIEW_DATA.profile,
+				periodEnd: "2026-12-28T00:00:00+08:00[Asia/Shanghai]",
 			});
 			return;
 		}
@@ -1287,7 +1353,12 @@ export default function YearlyReportPage() {
 				if (!response.available || !response.report) {
 					setState({ kind: "empty" });
 				} else {
-					setState({ kind: "ready", report: response.report, profile });
+					setState({
+						kind: "ready",
+						report: response.report,
+						profile,
+						periodEnd: response.periodEnd,
+					});
 				}
 			})
 			.catch(() => {
@@ -1307,5 +1378,11 @@ export default function YearlyReportPage() {
 			<ReportFallback error retry={() => setRetry((value) => value + 1)} />
 		);
 	}
-	return <ReportExperience report={state.report} profile={state.profile} />;
+	return (
+		<ReportExperience
+			report={state.report}
+			profile={state.profile}
+			periodEnd={state.periodEnd}
+		/>
+	);
 }

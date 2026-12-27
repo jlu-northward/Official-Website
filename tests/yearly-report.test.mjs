@@ -6,6 +6,8 @@ import {
 	decodeOnlineDateBitmap,
 	periodVisualFor,
 	portraitIntro,
+	formatRegistrationDate,
+	registrationDays,
 	DEV_PREVIEW_DATA,
 	portraitFor,
 	safeImageUrl,
@@ -14,7 +16,12 @@ import {
 } from "../src/features/yearly-report/2026/data-2026.ts";
 
 test("年度在线日期 bitmap 按年初 bit 顺序解码", () => {
-	assert.deepEqual(decodeOnlineDateBitmap("BQ==", 4), [true, false, true, false]);
+	assert.deepEqual(decodeOnlineDateBitmap("BQ==", 4), [
+		true,
+		false,
+		true,
+		false,
+	]);
 	assert.deepEqual(decodeOnlineDateBitmap("", 4), [false, false, false, false]);
 });
 
@@ -165,6 +172,15 @@ test("年度覆盖率、课时小时与安全图片地址边界处理正确", ()
 	);
 	assert.equal(safeImageUrl("/avatars/default.png"), "/avatars/default.png");
 	assert.equal(safeImageUrl("javascript:alert(1)"), "");
+});
+
+test("序章在本地根据注册日期和年度截止日计算相处天数", () => {
+	assert.equal(formatRegistrationDate("2024-09-01"), "2024年9月1日");
+	assert.equal(
+		registrationDays("2024-09-01", "2026-12-28T00:00:00+08:00[Asia/Shanghai]"),
+		847,
+	);
+	assert.equal(registrationDays("2024-09-01", null), null);
 });
 
 test("年度回顾页面加载 ThemeScript 以正确识别 App 内嵌环境与原生交互", () => {

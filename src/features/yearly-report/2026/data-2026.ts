@@ -4,6 +4,7 @@ export interface YearlyReport {
 	footprint: {
 		activeDays: number;
 		longestStreakDays: number;
+		registrationDate?: string;
 		onlineDateBitmap?: string;
 		frequentActivePeriod?: string;
 	};
@@ -170,11 +171,13 @@ export function portraitFor(
 	code?: string,
 	report?: YearlyReport,
 ): PortraitInfo {
-	const requestedCode = code ? legacyPortraitCode[code] ?? code : "FROG";
-	const portrait =
-		Object.prototype.hasOwnProperty.call(portraitCopy, requestedCode)
-			? portraitCopy[requestedCode]
-			: portraitCopy.FROG;
+	const requestedCode = code ? (legacyPortraitCode[code] ?? code) : "FROG";
+	const portrait = Object.prototype.hasOwnProperty.call(
+		portraitCopy,
+		requestedCode,
+	)
+		? portraitCopy[requestedCode]
+		: portraitCopy.FROG;
 	const normalizedCode = legacyPortraitCode[portrait.code] ?? portrait.code;
 	const normalizedPortrait = portraitCopy[normalizedCode] ?? portraitCopy.FROG;
 	if (!report) return normalizedPortrait;
@@ -188,7 +191,9 @@ export function portraitFor(
 		return {
 			...normalizedPortrait,
 			metricValue:
-				normalizedPortrait.code === "OWL" ? Number(studyHoursText(value)) : value,
+				normalizedPortrait.code === "OWL"
+					? Number(studyHoursText(value))
+					: value,
 			exceededUserPercentage: percentage,
 		};
 	}
@@ -206,6 +211,34 @@ export function activeDaysCopy(days: number): string {
 	if (days <= 90)
 		return "这一年，你时常回来看看，\n熟悉的页面，陪你过了一段日常。";
 	return "翻过这一年的记录，\n许多日子里，都有你来过。";
+}
+
+export function formatRegistrationDate(value?: string | null): string {
+	const registration = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+	return registration
+		? `${registration[1]}年${Number(registration[2])}月${Number(registration[3])}日`
+		: "";
+}
+
+export function registrationDays(
+	registrationDate?: string | null,
+	periodEnd?: string | null,
+): number | null {
+	const registration = /^(\d{4})-(\d{2})-(\d{2})$/.exec(registrationDate || "");
+	const end = /^(\d{4})-(\d{2})-(\d{2})/.exec(periodEnd || "");
+	if (!registration || !end) return null;
+	const registrationTime = Date.UTC(
+		Number(registration[1]),
+		Number(registration[2]) - 1,
+		Number(registration[3]),
+	);
+	const periodEndTime =
+		Date.UTC(Number(end[1]), Number(end[2]) - 1, Number(end[3])) -
+		24 * 60 * 60 * 1000;
+	return Math.max(
+		0,
+		Math.floor((periodEndTime - registrationTime) / (24 * 60 * 60 * 1000)),
+	);
 }
 
 export function streakCopy(days: number): string {
@@ -367,7 +400,7 @@ export function decodeOnlineDateBitmap(
 		const days = Array.from({ length: totalDays }, () => false);
 		for (let index = 0; index < totalDays; index++) {
 			const byte = bytes.charCodeAt(Math.floor(index / 8));
-			days[index] = (byte & (1 << index % 8)) !== 0;
+			days[index] = (byte & (1 << (index % 8))) !== 0;
 		}
 		return days;
 	} catch {
@@ -458,7 +491,7 @@ export const JLU_DRONE_STOPS: JluDroneStop[] = [
 	},
 ];
 
-export const SLIDE_TO_DRONE: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0];
+export const SLIDE_TO_DRONE: number[] = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 0];
 
 export const DEV_PREVIEW_DATA: {
 	report: YearlyReport;
@@ -475,6 +508,7 @@ export const DEV_PREVIEW_DATA: {
 		footprint: {
 			activeDays: 186,
 			longestStreakDays: 29,
+			registrationDate: "2024-09-01",
 			frequentActivePeriod: "晚上",
 		},
 		study: {
