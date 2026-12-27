@@ -1,37 +1,52 @@
+import { useEffect, useState } from "react";
 import {
 	FiArrowLeft,
-	FiArrowRight,
 	FiPlay,
-	FiArrowUpRight,
+	FiArrowRight,
 	FiCompass,
-	FiGrid,
-	FiMapPin,
-	FiTool,
+	FiBookOpen,
+	FiMessageCircle,
+	FiStar,
+	FiUsers,
 } from "react-icons/fi";
-import type { IconType } from "react-icons";
+import AppLink from "@/components/ui/AppLink";
 import ThemeButton from "@/components/ui/ThemeButton";
-import { cn } from "@/lib/utils";
+import PublicChatRoomCard from "./PublicChatRoomCard";
 import { squareContent } from "./content/square";
-
-const featureIcons: Record<string, IconType> = {
-	compass: FiCompass,
-	grid: FiGrid,
-	pin: FiMapPin,
-};
-
-const enter =
-	"motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:fill-mode-backwards motion-safe:duration-500";
+import "./square.css";
 
 export default function SquarePage({
 	gamesEnabled = false,
 }: {
 	gamesEnabled?: boolean;
 }) {
-	const intro = gamesEnabled ? squareContent : squareContent.pending;
+	const [devPreview, setDevPreview] = useState(false);
+	useEffect(() => {
+		if (
+			import.meta.env.DEV &&
+			new URLSearchParams(window.location.search).get("preview") === "1"
+		) {
+			setDevPreview(true);
+		}
+	}, []);
+	const withPreview = (href: string) =>
+		devPreview && (href === "/rating/" || href === "/clubs/")
+			? `${href}?preview=1`
+			: href;
+
+	const spotlight = squareContent.shortcuts.find(
+		(item) => item.tier === "spotlight",
+	);
+	const clubs = squareContent.shortcuts.find((item) => item.icon === "people");
+	const tools = squareContent.shortcuts.find((item) => item.icon === "tools");
+	const listItems = squareContent.shortcuts.filter(
+		(item) => item.tier === "list",
+	);
+
 	return (
-		<div className="flex min-h-svh flex-col">
-			<header className="border-b border-border/65 bg-background/90 embedded:hidden">
-				<div className="mx-auto flex h-16 max-w-[1248px] items-center justify-between gap-3 px-4 sm:h-[76px] sm:px-7 lg:px-10">
+		<div className="flex min-h-svh flex-col bg-background text-foreground">
+			<header className="sticky top-0 z-20 border-b border-border/60 bg-background/85 backdrop-blur-md embedded:hidden">
+				<div className="mx-auto flex h-14 max-w-[960px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
 					<a
 						href="/"
 						className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -40,118 +55,209 @@ export default function SquarePage({
 						<img
 							src="/brand/logo.png"
 							alt=""
-							width="34"
-							height="34"
-							className="h-8 w-8 rounded-[10px] sm:h-[34px] sm:w-[34px]"
+							width="30"
+							height="30"
+							className="h-[30px] w-[30px] rounded-[8px]"
 						/>
-						<span className="hidden text-lg font-semibold tracking-tight sm:block">
+						<span className="hidden text-[15px] font-semibold tracking-tight sm:block">
 							向北
 						</span>
-						<span
-							className="mx-1 hidden text-border sm:block"
-							aria-hidden="true"
-						>
+						<span className="hidden text-border sm:block" aria-hidden="true">
 							/
 						</span>
-						<span className="text-base font-semibold sm:text-[13px] sm:font-normal sm:text-muted-foreground">
+						<span className="text-[15px] font-semibold tracking-tight sm:text-sm sm:font-medium sm:text-muted-foreground">
 							{squareContent.name}
 						</span>
 					</a>
-					<div className="flex items-center gap-2 sm:gap-5">
+					<div className="flex items-center gap-2 sm:gap-4">
 						<a
 							href="/"
-							className="hidden items-center gap-1.5 rounded-lg px-2 py-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex"
+							className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
 						>
-							<FiArrowLeft />
+							<FiArrowLeft className="h-3.5 w-3.5" />
 							{squareContent.backHome}
 						</a>
 						<ThemeButton />
 					</div>
 				</div>
 			</header>
-			<main className="mx-auto w-full max-w-4xl flex-1 px-5 pb-12 pt-8 sm:px-7 sm:pb-16 sm:pt-12">
-				<section className={enter} aria-labelledby="tools-title">
-					<h2
-						id="tools-title"
-						className="mb-4 text-base font-semibold tracking-tight"
-					>
-						{squareContent.toolsHeading}
-					</h2>
 
-					<a
-						href={squareContent.toolbox.href}
-						className={cn(
-							"group relative isolate block overflow-hidden rounded-[24px] bg-[#244e43] p-6 text-white outline-none transition-[box-shadow,transform] hover:shadow-[0_18px_40px_-20px_rgba(36,78,67,0.75)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background motion-safe:active:scale-[0.99] sm:p-7",
-							enter,
-						)}
-					>
-						<div className="tools-dot-grid pointer-events-none absolute inset-0 -z-10 text-white/10" />
-						<div className="pointer-events-none absolute -right-14 -top-20 -z-10 h-64 w-64 rounded-full border border-white/[0.07]" />
-						<div className="pointer-events-none absolute -right-3 -top-8 -z-10 h-44 w-44 rounded-full border border-white/[0.08]" />
-						<div className="pointer-events-none absolute -bottom-24 -left-16 -z-10 h-56 w-56 rounded-full bg-[#3b7a68]/40 blur-3xl" />
-						<span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-2.5 py-1 text-[11px] tracking-wide text-[#d5e8d9]">
-							<FiTool className="h-3 w-3" aria-hidden="true" />
-							{squareContent.toolbox.name}
-						</span>
-						<span className="mt-4 block whitespace-pre-line text-[24px] font-medium leading-snug tracking-tight sm:text-[28px]">
-							{squareContent.toolbox.tagline}
-						</span>
-						<span className="mt-7 flex items-end justify-between gap-4">
-							<span className="flex flex-wrap gap-1.5">
-								{squareContent.toolbox.features.map((feature) => {
-									const Icon = featureIcons[feature.icon] ?? FiGrid;
-									return (
-										<span
-											key={feature.name}
-											className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/85"
-										>
-											<Icon
-												className="h-3 w-3 text-[#d7ebc2]"
-												aria-hidden="true"
-											/>
-											{feature.name}
-										</span>
-									);
-								})}
-							</span>
-							<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/30 transition-colors group-hover:bg-white/10">
-								<FiArrowUpRight className="h-4 w-4" aria-hidden="true" />
-							</span>
-						</span>
-					</a>
-				</section>
-
-				<section
-					className={cn("relative isolate mt-10 sm:mt-12", enter)}
-					aria-labelledby="square-title"
-				>
-					{/* 宽度不超过视口：iOS WebKit 不会用 body 的 overflow-x 拦住横向拖动，超宽会让整页可被横移。 */}
-					<div
-						className="pointer-events-none absolute -top-28 left-1/2 -z-10 hidden h-64 w-[min(36rem,100vw)] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,hsl(var(--primary)/0.12),transparent)] dark:block"
-						aria-hidden="true"
-					/>
-					<div className="flex items-center justify-between gap-3">
-						<p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-primary sm:text-[11px]">
-							<span className="h-1.5 w-1.5 rounded-full bg-primary" />
+			<main className="mx-auto w-full max-w-[600px] flex-1 px-4 pb-14 pt-6 embedded:pt-5 sm:px-6 sm:pt-10">
+				{/* Editorial Masthead */}
+				<section className="pb-5" aria-labelledby="square-title">
+					<div className="flex items-baseline justify-between gap-3">
+						<h1
+							id="square-title"
+							className="text-[26px] font-bold leading-none tracking-[-0.035em] text-foreground sm:text-[30px]"
+						>
+							{squareContent.heading}
+						</h1>
+						<span className="font-mono text-[10px] font-medium tracking-[0.18em] text-muted-foreground/80">
 							{squareContent.eyebrow}
-						</p>
+						</span>
 					</div>
-					<h1
-						id="square-title"
-						className="mt-5 text-[28px] font-semibold leading-tight tracking-[-0.04em] sm:text-4xl"
-					>
-						{intro.heading}
-					</h1>
-					<p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">
-						{intro.body}
+					<p className="mt-2 text-[13px] text-muted-foreground">
+						{squareContent.body}
 					</p>
 				</section>
 
+				<nav aria-label="广场快捷入口" className="space-y-3">
+					{/* 0. Live Public Chatroom Entry */}
+					<PublicChatRoomCard />
+
+					{/* 1. Dark-Ink Editorial Spotlight: Rating Board */}
+					{spotlight && (
+						<AppLink
+							href={withPreview(spotlight.href)}
+							className="group relative isolate block overflow-hidden rounded-xl border border-amber-400/40 bg-amber-50 p-5 text-foreground outline-none transition-[transform,opacity,background-color] duration-200 hover:bg-amber-100/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] dark:border-amber-300/20 dark:bg-amber-200/[0.08] dark:hover:bg-amber-200/[0.12]"
+						>
+							{/* Subtle warm hairline grid */}
+							<span
+								aria-hidden="true"
+								className="pointer-events-none absolute inset-0 -z-10 opacity-[0.25] [background-image:linear-gradient(to_right,rgba(180,83,9,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(180,83,9,0.08)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(135deg,transparent_25%,black)]"
+							/>
+							<div className="flex items-center">
+								<span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+									<FiStar className="h-3.5 w-3.5 fill-amber-500 dark:fill-amber-300" />
+									CAMPUS RATING
+								</span>
+							</div>
+
+							<h2 className="mt-3.5 text-[22px] font-bold leading-snug tracking-[-0.025em] text-foreground sm:text-[24px]">
+								{spotlight.name}
+							</h2>
+							<p className="mt-1.5 max-w-[34ch] text-[13px] leading-relaxed text-muted-foreground">
+								{spotlight.subtitle}
+							</p>
+
+							{spotlight.meta && (
+								<div className="mt-4 flex items-center justify-between gap-3 border-t border-amber-900/10 pt-3 text-[11.5px] text-muted-foreground dark:border-amber-200/10">
+									<span>{spotlight.meta}</span>
+									<span className="font-mono text-[11px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+										TOP 5 榜单
+									</span>
+								</div>
+							)}
+						</AppLink>
+					)}
+
+					{/* 2. Asymmetric 7:5 Split: Clubs & Toolbox */}
+					<div className="grid grid-cols-12 gap-3">
+						{clubs && (
+							<AppLink
+								href={withPreview(clubs.href)}
+								className="group col-span-7 flex min-h-[136px] flex-col justify-between rounded-xl border border-emerald-400/35 bg-emerald-50 p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-emerald-500/50 hover:bg-emerald-100/80 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:border-emerald-300/20 dark:bg-emerald-200/[0.08] dark:hover:bg-emerald-200/[0.12]"
+							>
+								<div className="flex items-center">
+									<span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+										<FiUsers className="h-4 w-4" aria-hidden="true" />
+										<span>CLUBS</span>
+									</span>
+								</div>
+								<div className="mt-4">
+									<h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
+										{clubs.name}
+									</h2>
+									<p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+										{clubs.subtitle}
+									</p>
+								</div>
+							</AppLink>
+						)}
+
+						{tools && (
+							<AppLink
+								href={withPreview(tools.href)}
+								className="group col-span-5 flex min-h-[136px] flex-col justify-between rounded-xl border border-violet-300/70 bg-violet-50 p-4 outline-none transition-[transform,border-color,background-color] duration-200 hover:border-violet-400 hover:bg-violet-100/80 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] dark:border-violet-300/20 dark:bg-violet-200/[0.08] dark:hover:bg-violet-200/[0.12]"
+							>
+								<div className="flex items-center">
+									<FiCompass
+										className="h-[18px] w-[18px] text-violet-700 dark:text-violet-300"
+										aria-hidden="true"
+									/>
+								</div>
+								<div className="mt-4">
+									<h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
+										{tools.name}
+									</h2>
+									<p className="mt-1 text-[11.5px] leading-snug text-muted-foreground">
+										{tools.subtitle}
+									</p>
+								</div>
+							</AppLink>
+						)}
+					</div>
+
+					{/* 3. Hairline 4-Column Quick Tools Index Strip */}
+					<div className="grid grid-cols-4 divide-x divide-border/60 border-y border-border/65 bg-card/50">
+						{squareContent.quickTools.map((tool) => (
+							<AppLink
+								key={tool.name}
+								href={tool.href}
+								className="py-2.5 text-center text-[12px] font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-primary active:bg-muted"
+							>
+								{tool.name}
+							</AppLink>
+						))}
+					</div>
+
+					{/* Optional Yearly Report */}
+					{squareContent.yearlyReport.enabled && (
+						<AppLink
+							href={squareContent.yearlyReport.href}
+							className="group flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/[0.06] px-4 py-3.5 outline-none transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+						>
+							<div className="min-w-0">
+								<strong className="block text-[14.5px] font-semibold tracking-tight text-foreground">
+									{squareContent.yearlyReport.title}
+								</strong>
+								<span className="mt-0.5 block text-xs text-muted-foreground">
+									{squareContent.yearlyReport.description}
+								</span>
+							</div>
+							<span className="shrink-0 text-xs font-semibold text-primary">
+								{squareContent.yearlyReport.action}
+							</span>
+						</AppLink>
+					)}
+
+					{/* 4. Borderless Numbered Editorial Service Rows */}
+					<section aria-label="官方服务" className="pt-4">
+						<div className="mb-1 flex items-center justify-between">
+							<h2 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+								MORE · 官方与服务
+							</h2>
+						</div>
+						<div className="divide-y divide-border/65 border-b border-t border-border/65">
+							{listItems.map((item) => (
+								<AppLink
+									key={item.href}
+									href={withPreview(item.href)}
+									className="group flex items-center gap-3.5 py-3.5 outline-none transition-colors hover:bg-muted/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted/60"
+								>
+									<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/[0.08] text-primary dark:bg-primary/[0.16]">
+										{item.icon === "comments" ? (
+											<FiMessageCircle className="h-4 w-4" aria-hidden="true" />
+										) : (
+											<FiBookOpen className="h-4 w-4" aria-hidden="true" />
+										)}
+									</span>
+									<div className="min-w-0 flex-1">
+										<h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+											{item.name}
+										</h3>
+										<p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+											{item.subtitle}
+										</p>
+									</div>
+								</AppLink>
+							))}
+						</div>
+					</section>
+				</nav>
+
 				{gamesEnabled && (
-					<section
-						className={cn("mt-8 sm:mt-10", enter)}
-						aria-labelledby="games-title"
-					>
+					<section className="mt-8" aria-labelledby="games-title">
 						<div className="mb-4 flex items-center justify-between gap-3">
 							<h2
 								id="games-title"
@@ -211,6 +317,11 @@ export default function SquarePage({
 						</div>
 					</section>
 				)}
+				<footer className="mt-10 text-center">
+					<p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/55">
+						{squareContent.footerNote}
+					</p>
+				</footer>
 			</main>
 		</div>
 	);

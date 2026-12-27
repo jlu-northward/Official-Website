@@ -1,21 +1,25 @@
+export interface SquareShortcut {
+	name: string;
+	subtitle: string;
+	meta?: string;
+	icon: "ranking" | "people" | "tools" | "comments" | "tutoring";
+	href: string;
+	tier: "spotlight" | "split" | "list";
+}
+
 export const squareContent = {
 	title: "向北广场｜吉林大学校园社区",
-	description: "在向北广场玩弹射冰球、恰好合拍，也能找到校园日常用得上的工具。",
+	description:
+		"在向北广场发现校园新鲜事，探索评分榜、社团、社群、学伴家教和校园工具箱。新的内容和玩法持续上新。",
 	name: "广场",
 	eyebrow: "NORTHWARD · SQUARE",
-	heading: "课间，来点好玩的。",
-	body: "和朋友来一局，或安静拼一会儿。",
-	pending: {
-		description:
-			"向北广场正在建设中，这里会是吉大同学交流与分享的新去处。现在可以先用校园工具箱：绩点计算、空教室查询和校园网站导航。",
-		heading: "广场正在搭建",
-		body: "这里会是向北的新去处。\n更多内容还在准备，敬请期待。",
-	},
+	heading: "校园广场",
+	body: "评分、社团、校园工具与向北社群，一处直达。",
 	backHome: "返回官网",
 	gamesHeading: "玩一会儿",
 	gamesNote: "即点即玩",
 	play: "开始玩",
-	toolsHeading: "校园日常",
+
 	games: [
 		{
 			id: "hockey",
@@ -34,14 +38,59 @@ export const squareContent = {
 			cover: "/assets/games/perfect-match.svg",
 		},
 	],
-	toolbox: {
-		name: "校园工具箱",
-		tagline: "校园日常，\n一处就好。",
-		href: "/tools/",
-		features: [
-			{ name: "校园导航", icon: "compass" },
-			{ name: "绩点计算", icon: "grid" },
-			{ name: "教室查询", icon: "pin" },
-		],
+	quickTools: [
+		{ name: "空教室", href: "/tools/#classrooms" },
+		{ name: "绩点计算", href: "/tools/#gpa" },
+		{ name: "蹭课查询", href: "/tools/#courses" },
+		{ name: "校园导航", href: "/tools/#navigation" },
+	],
+	footerNote: "NORTHWARD · 吉林大学校园社区",
+	yearlyReport: {
+		// 年度报告入口开关；修改后重新构建、发布官网生效。
+		enabled: false,
+		title: "你的向北年度回顾",
+		description: "看看这一年，你在向北留下的足迹",
+		action: "查看报告",
+		href: "/2026-yearly-report",
 	},
+	shortcuts: [
+		{
+			name: "向北评分榜",
+			subtitle: "美食、风景、自习与课程，来自吉大同学的真实锐评",
+			meta: "美食 · 风景 · 运动 · 自习 · 课程",
+			icon: "ranking",
+			href: "/rating/",
+			tier: "spotlight",
+		},
+		{
+			name: "社团大厅",
+			subtitle: "发现志趣相投的吉大社团",
+			meta: "兴趣 · 招新 · 组织",
+			icon: "people",
+			href: "/clubs/",
+			tier: "split",
+		},
+		{
+			name: "工具箱",
+			subtitle: "高频校园效率工具",
+			meta: "日常必备",
+			icon: "tools",
+			href: "/tools/",
+			tier: "split",
+		},
+		{
+			name: "向北社群",
+			subtitle: "官网、微信公众号、小红书与抖音",
+			icon: "comments",
+			href: "/official/",
+			tier: "list",
+		},
+		{
+			name: "学伴家教",
+			subtitle: "吉大学子自研家教互助平台",
+			icon: "tutoring",
+			href: "/tutoring/",
+			tier: "list",
+		},
+	] as SquareShortcut[],
 };

@@ -311,9 +311,14 @@ assert.equal(
 );
 await page
 	.getByRole("heading", {
-		name: gamesEnabled ? "课间，来点好玩的。" : "广场正在搭建",
+		name: "校园广场",
+		exact: true,
 	})
 	.waitFor();
+assert.equal(
+	await page.getByRole("heading", { name: "玩一会儿" }).count(),
+	gamesEnabled ? 1 : 0,
+);
 assert.equal(await page.locator('a[href="/tools/"]').count(), 1);
 await page.screenshot({
 	path: path.join(
