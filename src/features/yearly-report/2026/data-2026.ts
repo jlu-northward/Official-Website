@@ -5,6 +5,9 @@ export interface YearlyReport {
 		activeDays: number;
 		longestStreakDays: number;
 		registrationDate?: string;
+		activeWeekday?: number;
+		latestActiveHour?: number;
+		latestActiveDayOfYear?: number;
 		onlineDateBitmap?: string;
 		frequentActivePeriod?: string;
 	};
@@ -213,6 +216,50 @@ export function activeDaysCopy(days: number): string {
 	return "翻过这一年的记录，\n许多日子里，都有你来过。";
 }
 
+export function weekdayName(value?: number | null): string {
+	return value != null && value >= 1 && value <= 7
+		? ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][value - 1]
+		: "";
+}
+
+export function weekdayReflection(value?: number | null): string {
+	const weekday = weekdayName(value);
+	return weekday ? `翻过这一年的日历，${weekday}常常见到你。` : "";
+}
+
+export function latestActiveHourLabel(value?: number | null): string {
+	if (value == null || value < 0 || value > 23) return "";
+	if (value >= 20) return `晚上${value - 12}点多`;
+	return `凌晨${value === 0 ? 12 : value}点多`;
+}
+
+export function latestActiveHourReflection(value?: number | null): string {
+	if (value == null || value < 0 || value > 23) return "";
+	return value < 5
+		? "天还没亮，你也来向北看过一眼"
+		: "夜色落下以后，你也来向北看过一眼";
+}
+
+export function dateFromDayOfYear(
+	dayOfYear?: number | null,
+	year = 2026,
+): string {
+	if (dayOfYear == null || dayOfYear < 1) return "";
+	const date = new Date(Date.UTC(year, 0, dayOfYear));
+	if (date.getUTCFullYear() !== year) return "";
+	return `${year}年${date.getUTCMonth() + 1}月${date.getUTCDate()}日`;
+}
+
+export function latestActiveMoment(
+	dayOfYear?: number | null,
+	hour?: number | null,
+	year = 2026,
+): string {
+	const date = dateFromDayOfYear(dayOfYear, year);
+	const time = latestActiveHourLabel(hour);
+	return date && time ? `${date}${time}` : "";
+}
+
 export function formatRegistrationDate(value?: string | null): string {
 	const registration = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
 	return registration
@@ -271,8 +318,6 @@ export interface PeriodVisual {
 	isMoon: boolean;
 	slotIndex: number;
 }
-
-export const PERIOD_SLOTS = ["上午", "中午", "下午", "傍晚", "晚上"] as const;
 
 export function periodVisualFor(period?: string): PeriodVisual {
 	switch (period) {
@@ -509,6 +554,9 @@ export const DEV_PREVIEW_DATA: {
 			activeDays: 186,
 			longestStreakDays: 29,
 			registrationDate: "2024-09-01",
+			activeWeekday: 5,
+			latestActiveHour: 4,
+			latestActiveDayOfYear: 235,
 			frequentActivePeriod: "晚上",
 		},
 		study: {

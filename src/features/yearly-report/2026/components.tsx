@@ -15,7 +15,6 @@ import {
 	useTransform,
 } from "framer-motion";
 import {
-	PERIOD_SLOTS,
 	decodeOnlineDateBitmap,
 	type PeriodVisual,
 	type ConnectionDetailItem,
@@ -491,16 +490,8 @@ export function CelestialAstrolabe({
 					)}
 				</motion.g>
 			</svg>
-			<div className="yr-period-pills" role="list" aria-label="在线时段分布">
-				{PERIOD_SLOTS.map((slot, index) => (
-					<span
-						key={slot}
-						role="listitem"
-						className={`yr-period-pill ${index === visual.slotIndex ? "is-active" : ""}`}
-					>
-						{slot}
-					</span>
-				))}
+			<div className="yr-celestial-copy">
+				你常在<em>{visual.label}</em>来到向北
 			</div>
 		</div>
 	);
@@ -851,37 +842,6 @@ export function ConstellationVisual({
 				<span>同学联系在一起</span>
 			</div>
 		</div>
-	);
-}
-
-export function JluSwanMark({ className = "" }: { className?: string }) {
-	return (
-		<svg
-			className={className}
-			viewBox="0 0 64 28"
-			fill="none"
-			aria-hidden="true"
-		>
-			<path
-				d="M21 20C21 15.6 24.4 13.5 27.6 13.5C30.4 13.5 32.2 15.2 33.4 16.8C31.8 12.2 29.4 9.5 28.4 7.4C27.7 5.9 28.6 4.2 30.3 4.2C31.8 4.2 32.8 5.2 33 6.5"
-				stroke="currentColor"
-				strokeWidth="1.6"
-				strokeLinecap="round"
-			/>
-			<path
-				d="M43 20C43 15.6 39.6 13.5 36.4 13.5C33.6 13.5 31.8 15.2 30.6 16.8C32.2 12.2 34.6 9.5 35.6 7.4C36.3 5.9 35.4 4.2 33.7 4.2C32.2 4.2 31.2 5.2 31 6.5"
-				stroke="currentColor"
-				strokeWidth="1.6"
-				strokeLinecap="round"
-			/>
-			<path
-				d="M8 22.5C15 20.8 23 20.8 32 22.5C41 24.2 49 24.2 56 22.5"
-				stroke="currentColor"
-				strokeOpacity="0.65"
-				strokeWidth="1.2"
-				strokeLinecap="round"
-			/>
-		</svg>
 	);
 }
 

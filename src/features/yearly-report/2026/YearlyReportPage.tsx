@@ -35,7 +35,6 @@ import {
 	EchoActivityRings,
 	HoloTiltCard,
 	JluCampusMarquee,
-	JluSwanMark,
 	StarSnowCanvas,
 	YearConstellationMatrix,
 	fireReportConfetti,
@@ -47,6 +46,8 @@ import {
 	activeDaysCopy,
 	connectionBreakdown,
 	formatRegistrationDate,
+	latestActiveHourReflection,
+	latestActiveMoment,
 	periodCopy,
 	periodVisualFor,
 	percentageText,
@@ -56,6 +57,8 @@ import {
 	safeImageUrl,
 	streakCopy,
 	studyHoursText,
+	weekdayName,
+	weekdayReflection,
 	yearCoveragePercent,
 	type UserProfile,
 	type YearlyReport,
@@ -287,6 +290,11 @@ function ReportExperience({
 	const registrationDayCount = registrationDays(
 		report.footprint.registrationDate,
 		periodEnd,
+	);
+	const latestMoment = latestActiveMoment(
+		report.footprint.latestActiveDayOfYear,
+		report.footprint.latestActiveHour,
+		YEAR,
 	);
 
 	const jumpTo = useCallback((index: number) => {
@@ -531,24 +539,20 @@ function ReportExperience({
 									</div>
 								</div>
 								<span className="yr-gate-hello">
-									{name} · 专属微缩吉大 3D 雪岛已点亮
+									你的专属 3D 吉大雪岛已点亮
 								</span>
 								<h1>
 									清湖雪落
 									<br />
 									<em>星河向北</em>
 								</h1>
-								<p className="yr-gate-desc">
-									求实创新 · 励志图强
-									<br />
-									启封你的 {YEAR} 吉大记忆
-								</p>
+								<p className="yr-gate-desc">求实创新 · 励志图强</p>
 								<button
 									type="button"
 									className="yr-btn-primary yr-btn-shimmer"
 									onClick={handleEnter}
 								>
-									<span>启封我的 {YEAR}</span>
+									<span>启封我的 {YEAR} 吉大记忆</span>
 									<FiArrowRight aria-hidden="true" />
 								</button>
 							</div>
@@ -597,13 +601,6 @@ function ReportExperience({
 									}}
 								/>
 								<span>{name}</span>
-							</motion.div>
-							<motion.div
-								{...reveal(entered && activePage === 0, 0.12)}
-								className="yr-jlu-stamp"
-							>
-								<JluSwanMark className="yr-swan-icon" />
-								<span>吉林大学 · 1946–{YEAR} · 43°49′N</span>
 							</motion.div>
 							<motion.h1
 								{...reveal(entered && activePage === 0, 0.2)}
@@ -656,35 +653,25 @@ function ReportExperience({
 								FIRST ARRIVAL · NORTHWARD
 							</motion.span>
 							<motion.p
-								{...reveal(activePage === 1, 0.12)}
-								className="yr-registration-date"
+								{...reveal(activePage === 1, 0.14)}
+								className="yr-registration-intro"
 							>
-								{registrationDateLabel || "向北初见"}
-							</motion.p>
-							<motion.h2
-								{...reveal(activePage === 1, 0.2)}
-								className="yr-registration-title"
-							>
-								这一天很特别
-							</motion.h2>
-							<motion.p
-								{...reveal(activePage === 1, 0.3)}
-								className="yr-registration-first-arrival"
-							>
-								你第一次来到向北。
+								<strong>{registrationDateLabel || "那一天"}</strong>
+								<br />
+								这一天很特别，你第一次来到向北
 							</motion.p>
 							<motion.p
 								{...reveal(activePage === 1, 0.38)}
 								className="yr-registration-days-copy"
 							>
 								到今天，向北已经陪伴了你{" "}
-								<strong>{registrationDayCount ?? "—"}</strong> 天了。
+								<strong>{registrationDayCount ?? "—"}</strong> 天了
 							</motion.p>
 							<motion.p
 								{...reveal(activePage === 1, 0.48)}
 								className="yr-registration-caption"
 							>
-								从那天起，向北陪你走过了一段大学时光。
+								从那天起，向北一直陪伴着你度过大学时光
 							</motion.p>
 						</div>
 					</section>
@@ -759,19 +746,18 @@ function ReportExperience({
 						className="yr-slide yr-slide--stage"
 					>
 						<div className="yr-content yr-editorial">
-							<motion.span
-								{...reveal(activePage === 3, 0.04)}
-								className="yr-kicker"
-							>
-								CHANGCHUN TIME · {periodVisual.timeRange}
-							</motion.span>
 							<motion.h2
 								{...reveal(activePage === 3, 0.1)}
 								className="yr-title"
 							>
-								你最常来的时候，
-								<br />
-								<em>是{periodVisual.label}</em>
+								{weekdayReflection(report.footprint.activeWeekday) && (
+									<span className="yr-weekday-note">
+										翻过这一年的日历
+										<br />
+										<em>{weekdayName(report.footprint.activeWeekday)}</em>
+										常常见到你
+									</span>
+								)}
 							</motion.h2>
 							<motion.div {...reveal(activePage === 3, 0.18)}>
 								<CelestialAstrolabe
@@ -780,7 +766,20 @@ function ReportExperience({
 								/>
 							</motion.div>
 							<motion.p {...reveal(activePage === 3, 0.28)} className="yr-copy">
-								{periodCopy(report.footprint.frequentActivePeriod)}
+								{latestMoment ? (
+									<>
+										<span className="yr-latest-review-line">
+											<strong>{latestMoment}</strong>，你还来过向北
+										</span>
+										<span className="yr-copy-dim yr-streak-copy">
+											{latestActiveHourReflection(
+												report.footprint.latestActiveHour,
+											)}
+										</span>
+									</>
+								) : (
+									periodCopy(report.footprint.frequentActivePeriod)
+								)}
 							</motion.p>
 						</div>
 					</section>
@@ -802,9 +801,9 @@ function ReportExperience({
 								{...reveal(activePage === 4, 0.1)}
 								className="yr-title"
 							>
-								一堂又一堂课，
+								一堂又一堂课
 								<br />
-								<em>陪你走过这一年。</em>
+								<em>陪你走过这一年</em>
 							</motion.h2>
 							{studyHasData ? (
 								<motion.div
@@ -890,9 +889,9 @@ function ReportExperience({
 								{...reveal(activePage === 5, 0.1)}
 								className="yr-title"
 							>
-								那些熟悉的名字，
+								那些熟悉的名字
 								<br />
-								<em>也留在了课表里。</em>
+								<em>也留在了课表里</em>
 							</motion.h2>
 							<motion.div
 								{...reveal(activePage === 5, 0.18)}
@@ -959,9 +958,9 @@ function ReportExperience({
 								{...reveal(activePage === 6, 0.1)}
 								className="yr-title"
 							>
-								写下当时的想法，
+								写下当时的想法
 								<br />
-								<em>也留住了那一刻。</em>
+								<em>也留住了那一刻</em>
 							</motion.h2>
 							<motion.div
 								{...reveal(activePage === 6, 0.16)}
@@ -1017,7 +1016,8 @@ function ReportExperience({
 									)}
 									<p className="yr-quote-summary">
 										它被浏览了 <b>{topPost.pv.toLocaleString()}</b> 次，
-										这一年，你的帖子里，它被看见的次数最多。
+										<br />
+										这一年里，它被看见的次数最多。
 									</p>
 									<p className="yr-quote-reflection">
 										再读到这里，
@@ -1058,9 +1058,9 @@ function ReportExperience({
 								{...reveal(activePage === 7, 0.1)}
 								className="yr-title"
 							>
-								你曾留下的话，
+								你曾留下的话
 								<br />
-								<em>也等来过回应。</em>
+								<em>也等来过回应</em>
 							</motion.h2>
 							<motion.div {...reveal(activePage === 7, 0.18)}>
 								<EchoActivityRings
@@ -1076,8 +1076,8 @@ function ReportExperience({
 								report.connection.replyReceivedCount ||
 								report.creation.commentLikeReceived ||
 								report.creation.rateCommentLikeReceived
-									? "一句评论，一次回复，\n现在回头看，也是一段有来有往。"
-									: "这一年，还没有记下这些互动。\n下次看到想回应的话题，再聊一聊。"}
+									? "一句评论，一次回复，\n现在回头看，也是一段有来有往"
+									: "这一年，还没有记下这些互动。\n下次看到想回应的话题，再聊一聊"}
 							</motion.p>
 						</div>
 					</section>
@@ -1099,9 +1099,9 @@ function ReportExperience({
 								{...reveal(activePage === 8, 0.1)}
 								className="yr-title"
 							>
-								那些喜欢与不喜欢，
+								那些喜欢与不喜欢
 								<br />
-								<em>你都认真说过。</em>
+								<em>你都认真说过</em>
 							</motion.h2>
 							<motion.p
 								{...reveal(activePage === 8, 0.16)}
@@ -1110,12 +1110,12 @@ function ReportExperience({
 								{report.creation.rateCount > 0 ? (
 									<>
 										这一年，你为 <strong>{report.creation.rateCount}</strong>{" "}
-										个校园里的事物，
+										个校园里的事物
 										<br />
-										留下了自己的评价。
+										留下了自己的评价
 									</>
 								) : (
-									"这一年，还没有留下评分。\n下次遇到想分享的体验，\n再写下你的感受。"
+									"这一年，还没有留下评分\n下次遇到想分享的体验，\n再写下你的感受"
 								)}
 							</motion.p>
 							<motion.div
@@ -1163,9 +1163,9 @@ function ReportExperience({
 								{...reveal(activePage === 9, 0.1)}
 								className="yr-title yr-title-center"
 							>
-								从一个陌生的昵称，
+								从一个陌生的昵称
 								<br />
-								<em>到一次有来有往。</em>
+								<em>到一次有来有往</em>
 							</motion.h2>
 							<motion.div {...reveal(activePage === 9, 0.16)}>
 								<ConstellationVisual
@@ -1179,8 +1179,8 @@ function ReportExperience({
 								className="yr-copy yr-connection-copy"
 							>
 								{report.connection.connectedUserCount > 0
-									? "一次回应，一句问候，\n你们在向北，慢慢有了联系。"
-									: "有些相遇，还在路上。\n下次来时，也许就有了新的联系。"}
+									? "一次回应，一句问候，\n你们在向北，慢慢有了联系"
+									: "有些相遇，还在路上。\n下次来时，也许就有了新的联系"}
 							</motion.p>
 						</div>
 					</section>

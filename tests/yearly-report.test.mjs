@@ -7,11 +7,16 @@ import {
 	periodVisualFor,
 	portraitIntro,
 	formatRegistrationDate,
+	latestActiveHourLabel,
+	latestActiveHourReflection,
+	latestActiveMoment,
 	registrationDays,
 	DEV_PREVIEW_DATA,
 	portraitFor,
 	safeImageUrl,
 	studyHoursText,
+	weekdayName,
+	weekdayReflection,
 	yearCoveragePercent,
 } from "../src/features/yearly-report/2026/data-2026.ts";
 
@@ -181,6 +186,21 @@ test("序章在本地根据注册日期和年度截止日计算相处天数", ()
 		847,
 	);
 	assert.equal(registrationDays("2024-09-01", null), null);
+});
+
+test("星期数字映射为页面文案", () => {
+	assert.equal(weekdayName(5), "周五");
+	assert.equal(weekdayName(7), "周日");
+	assert.equal(weekdayName(0), "");
+	assert.equal(weekdayReflection(5), "翻过这一年的日历，周五常常见到你。");
+});
+
+test("夜间活跃小时按自然时间显示并生成回顾语", () => {
+	assert.equal(latestActiveHourLabel(4), "凌晨4点多");
+	assert.equal(latestActiveHourLabel(23), "晚上11点多");
+	assert.equal(latestActiveMoment(325, 4), "2026年11月21日凌晨4点多");
+	assert.match(latestActiveHourReflection(4), /天还没亮/);
+	assert.doesNotMatch(latestActiveHourReflection(4), /。/);
 });
 
 test("年度回顾页面加载 ThemeScript 以正确识别 App 内嵌环境与原生交互", () => {
