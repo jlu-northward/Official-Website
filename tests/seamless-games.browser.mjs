@@ -21,14 +21,16 @@ const availableGames = [
 	{
 		id: "hockey",
 		entry: "client/enter.html",
-		module: "client/northward-login.mjs",
+		identity: "js/identity.mjs",
+		base: "client",
 		repo: "sling-hockey",
 		script: "northward-login.mjs",
 	},
 	{
 		id: "perfect-match",
 		entry: "public/enter.html",
-		module: "src/northward-login.js",
+		identity: "src/identity.js",
+		base: "",
 		repo: "perfect-match",
 		script: "src/northward-login.js",
 	},
@@ -46,6 +48,8 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext();
 let activeGame = games[0];
 let failStatus = false;
+const sessionMethods = [];
+let legacySession = false;
 let failCode = false;
 let expireToken = false;
 let changeAccount = false;
@@ -81,16 +85,21 @@ await context.route("**/*", async (route) => {
 			"主 token 不得交给游戏",
 		);
 		if (url.pathname === `/${activeGame.id}/northward/session`) {
+			sessionMethods.push(request.method());
 			if (request.method() === "GET" && failStatus)
 				return reply({ message: "模拟弱网" }, 503);
 			if (request.method() === "GET")
 				return reply({ enabled: true, user: current });
 			if (request.method() === "DELETE") {
 				current = null;
-				return reply({ user: null }, 200, {
-					"Set-Cookie":
-						"nw_hockey=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
-				});
+				return reply(
+					legacySession ? { user: null } : { enabled: true, user: null },
+					200,
+					{
+						"Set-Cookie":
+							"nw_hockey=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
+					},
+				);
 			}
 			const body = request.postDataJSON();
 			assert.equal(body.state, pending.state);
@@ -117,17 +126,21 @@ await context.route("**/*", async (route) => {
 				),
 			});
 		if (url.pathname === `/${activeGame.id}/`) gameLoads++;
-		if (url.pathname === `/${activeGame.id}/${activeGame.script}`)
+		const files = [activeGame.script, activeGame.identity, "src/deployment.js"];
+		const script = files.find(
+			(file) => url.pathname === `/${activeGame.id}/${file}`,
+		);
+		if (script)
 			return route.fulfill({
 				contentType: "application/javascript",
 				body: await fs.readFile(
-					path.join(root, activeGame.repo, activeGame.module),
+					path.join(root, activeGame.repo, activeGame.base, script),
 					"utf8",
 				),
 			});
 		return route.fulfill({
 			contentType: "text/html",
-			body: `<!doctype html><html><body><script type="module">import {prepareNorthward} from './${activeGame.script}';const user=await prepareNorthward('${activeGame.id}','/${activeGame.id}/northward/session');document.body.dataset.user=user?.uid||'guest';document.body.dataset.ready='true';document.body.textContent=user?.nickname||'游客';</script></body></html>`,
+			body: `<!doctype html><html><body><script type="module" src="./${activeGame.identity}"></script><script type="module">import {northwardUser as user} from './${activeGame.identity}';document.body.dataset.user=user?.uid||'guest';document.body.dataset.ready='true';document.body.textContent=user?.nickname||'游客';</script></body></html>`,
 		});
 	}
 	if (url.host === "northward.zone") {
@@ -337,9 +350,11 @@ if (gamesEnabled) {
 		const url = await link.getAttribute("href");
 		assert.equal(new URL(url).pathname, `/${activeGame.id}/enter.html`);
 		const before = gameLoads;
+		sessionMethods.length = 0;
 		await link.click();
 		await page.waitForFunction(() => document.body.dataset.ready === "true");
 		assert.equal(gameLoads, before + 1);
+		assert.deepEqual(sessionMethods, ["DELETE", "POST"]);
 		assert.equal(await page.getAttribute("body", "data-user"), "46");
 		assert.equal(new URL(page.url()).pathname, `/${activeGame.id}/`);
 		assert.equal(
@@ -349,6 +364,14 @@ if (gamesEnabled) {
 		assert.equal(await page.evaluate(() => window.northwardAuth), undefined);
 		await page.goBack();
 		assert.equal(new URL(page.url()).pathname, "/square/");
+		// 旧服务的清除响应没有 enabled。只在这个兼容分支补查一次。
+		legacySession = true;
+		sessionMethods.length = 0;
+		await page.goto(url);
+		await page.waitForFunction(() => document.body.dataset.ready === "true");
+		assert.deepEqual(sessionMethods, ["DELETE", "GET", "POST"]);
+		assert.equal(await page.getAttribute("body", "data-user"), "46");
+		legacySession = false;
 		expireToken = true;
 		await page.goto(url);
 		await page.getByText(/登录已过期/).waitFor();
@@ -358,7 +381,7 @@ if (gamesEnabled) {
 		await page.getByText(/暂时无法确认账号/).waitFor();
 		changeAccount = false;
 		assert.equal(current, null);
-		assert.equal(gameLoads, before + 1);
+		assert.equal(gameLoads, before + 2);
 		console.log(
 			`PASS ${activeGame.id} 从广场单击进入、单次加载、返回广场、失效与换号阻断`,
 		);
