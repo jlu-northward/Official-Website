@@ -78,6 +78,11 @@ test("广场所有入口（含评分榜与社团大厅）统一作为普通网�
 	}
 });
 
+test("年度报告入口已启用并指向年度报告页面", () => {
+	assert.equal(squareContent.yearlyReport.enabled, true);
+	assert.equal(squareContent.yearlyReport.href, "/2026-yearly-report");
+});
+
 test("广场工具快捷栏分别直达对应功能模块与子模式", () => {
 	assert.deepEqual(
 		squareContent.quickTools.map((tool) => [tool.name, tool.href]),
