@@ -258,6 +258,7 @@ function ReportExperience({
 }) {
 	const [entered, setEntered] = useState(false);
 	const [activePage, setActivePage] = useState(0);
+	const [sceneReady, setSceneReady] = useState(false);
 	const [exploreMode, setExploreMode] = useState(false);
 	const [exploreStopIndex, setExploreStopIndex] = useState<number | null>(null);
 	const [exportState, setExportState] = useState<
@@ -411,7 +412,12 @@ function ReportExperience({
 	return (
 		<MotionConfig reducedMotion="user">
 			<main className={`yr-root yr-mood--${activePage}`}>
-				{/* Stylized 3D reconstruction of JLU Qianwei South Campus landmarks. */}
+				{/* 在 WebGL 合成层之外常驻校园底图，加载、丢帧或上下文丢失时仍可见。 */}
+				<img
+					className="yr-art-bg"
+					src="/yearly-report/2026/jlu-campus.webp"
+					alt=""
+				/>
 				<Suspense fallback={null}>
 					<Northward3DScene
 						activePage={activePage}
@@ -419,6 +425,7 @@ function ReportExperience({
 						exploreMode={exploreMode}
 						exploreStopIndex={exploreStopIndex}
 						periodId={periodVisual.id}
+						onReadyChange={setSceneReady}
 					/>
 				</Suspense>
 
@@ -440,6 +447,7 @@ function ReportExperience({
 							)}
 							<button
 								type="button"
+								disabled={!sceneReady && !exploreMode}
 								className={`yr-explore-btn ${exploreMode ? "is-active" : ""}`}
 								onClick={() => {
 									setExploreMode((prev) => {
@@ -469,7 +477,7 @@ function ReportExperience({
 
 				{/* Interactive Real JLU Landmark 3D Drone Jump HUD */}
 				<AnimatePresence>
-					{exploreMode && (
+					{exploreMode && sceneReady && (
 						<motion.div
 							className="yr-explore-hud"
 							initial={{ opacity: 0, y: 18 }}
@@ -577,7 +585,24 @@ function ReportExperience({
 					))}
 				</nav>
 
-				{/* 10-Slide Scroller Layer (STRICTLY ABOVE 3D Scene, Clean Lower-Anchored Editorial Cards!) */}
+				{/* 遮罩固定在视口，避免每页的深色底边随滚动扫过校园。 */}
+				<div
+					className="yr-reading-shade"
+					aria-hidden="true"
+					data-shade={
+						exploreMode
+							? "none"
+							: activePage === 1
+								? "registration"
+								: activePage === PAGE_COUNT - 1
+									? "finale"
+									: "stage"
+					}
+				>
+					<div className="yr-shade-stage" />
+					<div className="yr-shade-registration" />
+					<div className="yr-shade-finale" />
+				</div>
 				<div
 					ref={scrollerRef}
 					className={`yr-scroller ${exploreMode ? "is-hidden" : ""}`}
@@ -643,7 +668,7 @@ function ReportExperience({
 					<section
 						ref={setSlideRef(1)}
 						data-slide-index={1}
-						className="yr-slide yr-slide--stage yr-slide--registration"
+						className="yr-slide yr-slide--stage"
 					>
 						<div className="yr-content yr-content-center yr-registration-stage">
 							<motion.span

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { isEmbeddedEnvironment } from "@/lib/host-bridge";
 import { JLU_DRONE_STOPS, SLIDE_TO_DRONE } from "./data-2026";
 import {
 	boundsOf,
@@ -243,12 +244,14 @@ export default function Northward3DScene({
 	exploreMode,
 	exploreStopIndex,
 	periodId,
+	onReadyChange,
 }: {
 	activePage: number;
 	entered: boolean;
 	exploreMode: boolean;
 	exploreStopIndex: number | null;
 	periodId: string;
+	onReadyChange: (ready: boolean) => void;
 }) {
 	const hostRef = useRef<HTMLDivElement>(null);
 	const pageRef = useRef(activePage);
@@ -266,11 +269,19 @@ export default function Northward3DScene({
 		const container = hostRef.current;
 		if (!container || typeof window === "undefined") return;
 
+		const isMobile = window.innerWidth < 768;
+		const isConstrainedGpu =
+			isMobile ||
+			isEmbeddedEnvironment() ||
+			/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
 		let renderer: THREE.WebGLRenderer;
 		try {
 			renderer = new THREE.WebGLRenderer({
 				alpha: false,
 				antialias: true,
+				// 在移动端和内嵌页面保留最近一帧的绘制缓冲。
+				preserveDrawingBuffer: isConstrainedGpu,
 				powerPreference: "high-performance",
 			});
 		} catch {
@@ -282,18 +293,26 @@ export default function Northward3DScene({
 		const reducedMotion = window.matchMedia(
 			"(prefers-reduced-motion: reduce)",
 		).matches;
-		const isMobile = window.innerWidth < 768;
-		const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.65 : 2);
+		const dpr = Math.min(
+			window.devicePixelRatio || 1,
+			isConstrainedGpu ? 1.5 : 2,
+		);
 		renderer.setPixelRatio(dpr);
 		renderer.setSize(window.innerWidth, window.innerHeight);
-		renderer.setClearColor(0x050e1c, 1);
 		renderer.toneMapping = THREE.ACESFilmicToneMapping;
 		renderer.toneMappingExposure = 0.94;
 		renderer.shadowMap.enabled = true;
 		renderer.shadowMap.type = THREE.PCFShadowMap;
-		container.appendChild(renderer.domElement);
+		// 以建筑的静态阴影为准，避免每帧重绘阴影贴图。
+		renderer.shadowMap.autoUpdate = false;
+		renderer.shadowMap.needsUpdate = true;
+		const canvas = renderer.domElement;
+		canvas.hidden = true;
+		container.appendChild(canvas);
 
 		const scene = new THREE.Scene();
+		// 背景色跟随场景，WebGL 恢复并重建渲染器内部状态时仍然有效。
+		scene.background = new THREE.Color(0x050e1c);
 		scene.fog = new THREE.FogExp2(0x06101f, 0.011);
 
 		const computeFov = (w: number, h: number) =>
@@ -306,38 +325,40 @@ export default function Northward3DScene({
 		);
 		camera.position.set(14, 24, 34);
 
-		// Very restrained surgical bloom (threshold 0.92 so buildings NEVER wash out!)
+		// 移动端与内置 WebView 跳过多次离屏泛光渲染，降低显存和带宽开销。
 		let composer: EffectComposer | null = null;
 		let bloomPass: UnrealBloomPass | null = null;
-		try {
-			composer = new EffectComposer(renderer);
-			composer.setPixelRatio(dpr);
-			composer.setSize(window.innerWidth, window.innerHeight);
-			composer.addPass(new RenderPass(scene, camera));
-			bloomPass = new UnrealBloomPass(
-				new THREE.Vector2(window.innerWidth, window.innerHeight),
-				isMobile ? 0.14 : 0.18,
-				0.32,
-				0.92,
-			);
-			composer.addPass(bloomPass);
-		} catch {
-			composer = null;
+		if (!isConstrainedGpu) {
+			try {
+				composer = new EffectComposer(renderer);
+				composer.setPixelRatio(dpr);
+				composer.setSize(window.innerWidth, window.innerHeight);
+				composer.addPass(new RenderPass(scene, camera));
+				bloomPass = new UnrealBloomPass(
+					new THREE.Vector2(window.innerWidth, window.innerHeight),
+					0.18,
+					0.32,
+					0.92,
+				);
+				composer.addPass(bloomPass);
+			} catch {
+				composer = null;
+			}
 		}
 
 		let contextLost = false;
 		const onContextLost = (e: Event) => {
 			e.preventDefault();
 			contextLost = true;
+			canvas.hidden = true;
+			onReadyChange(false);
 		};
 		const onContextRestored = () => {
 			contextLost = false;
+			renderer.shadowMap.needsUpdate = true;
 		};
-		renderer.domElement.addEventListener("webglcontextlost", onContextLost);
-		renderer.domElement.addEventListener(
-			"webglcontextrestored",
-			onContextRestored,
-		);
+		canvas.addEventListener("webglcontextlost", onContextLost);
+		canvas.addEventListener("webglcontextrestored", onContextRestored);
 
 		// Sculptural 3-Point Architectural Lighting with Real Soft Cast Shadows!
 		const hemiLight = new THREE.HemisphereLight(0x6da6d8, 0x071222, 0.72);
@@ -844,8 +865,13 @@ export default function Northward3DScene({
 					arcMats.push(tubeMat);
 					disposables.push(tubeGeo, tubeMat);
 				}
+
+				// 校园模型就绪后再启动绘制，加载失败时保留静态校园图。
+				animate();
 			})
-			.catch(() => {});
+			.catch(() => {
+				if (!disposed) onReadyChange(false);
+			});
 
 		// Gentle Sparse Sky Snowflakes
 		const snowCount = isMobile ? 90 : 140;
@@ -1111,21 +1137,19 @@ export default function Northward3DScene({
 			} else {
 				renderer.render(scene, camera);
 			}
-		};
 
-		animate();
+			// 首次加载和上下文恢复均等到完整帧画好后才覆盖静态图。
+			if (canvas.hidden && !renderer.getContext().isContextLost()) {
+				canvas.hidden = false;
+				onReadyChange(true);
+			}
+		};
 
 		return () => {
 			disposed = true;
 			window.cancelAnimationFrame(raf);
-			renderer.domElement.removeEventListener(
-				"webglcontextlost",
-				onContextLost,
-			);
-			renderer.domElement.removeEventListener(
-				"webglcontextrestored",
-				onContextRestored,
-			);
+			canvas.removeEventListener("webglcontextlost", onContextLost);
+			canvas.removeEventListener("webglcontextrestored", onContextRestored);
 			window.removeEventListener("pointerdown", onPointerDown);
 			window.removeEventListener("pointermove", onPointerMove);
 			window.removeEventListener("pointerup", onPointerUp);
@@ -1138,9 +1162,9 @@ export default function Northward3DScene({
 			composer?.dispose();
 			for (const item of disposables) item.dispose();
 			renderer.dispose();
-			renderer.domElement.remove();
+			canvas.remove();
 		};
-	}, []);
+	}, [onReadyChange]);
 
 	return (
 		<div

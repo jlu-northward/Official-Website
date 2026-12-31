@@ -93,6 +93,11 @@
 	inset: 0;
 	z-index: 1;
 	pointer-events: none;
+	transform: translateZ(0);
+	-webkit-transform: translateZ(0);
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+	contain: strict;
 }
 
 .yr-webgl-stage.is-exploring {
@@ -106,10 +111,44 @@
 	cursor: grabbing;
 }
 
+.yr-webgl-stage canvas[hidden] {
+	visibility: hidden;
+}
+
 .yr-webgl-stage canvas {
 	display: block;
 	width: 100%;
 	height: 100%;
+	transform: translateZ(0);
+	-webkit-transform: translateZ(0);
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+}
+
+/* 内嵌页面减少 WebGL 上方的背景模糊合成，包括结尾海报。 */
+html:is([data-nw-toolbar], [data-embedded])
+	:is(
+		.yr-brand img,
+		.yr-chapter-badge,
+		.yr-explore-btn,
+		.yr-rail,
+		.yr-scenic-strip,
+		.yr-poster-shell,
+		.yr-btn-ghost
+	) {
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html:is([data-nw-toolbar], [data-embedded])
+	:is(
+		.yr-brand img,
+		.yr-chapter-badge,
+		.yr-explore-btn:not(.is-active),
+		.yr-rail,
+		.yr-scenic-strip
+	) {
+	background: rgba(5, 16, 32, 0.86);
 }
 
 /* Fallback Artwork & Particles (Loading / Gate / Error) */
@@ -245,6 +284,11 @@ html[data-nw-toolbar="floating"] .yr-top-bar {
 	transition:
 		transform 160ms ease,
 		background 200ms ease;
+}
+
+.yr-explore-btn:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 
 .yr-explore-btn:active {
@@ -608,10 +652,62 @@ html[data-nw-toolbar="floating"] .yr-top-bar {
 	box-shadow: 0 0 12px rgba(247, 201, 110, 0.75);
 }
 
+.yr-reading-shade,
+.yr-reading-shade > div {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.yr-reading-shade {
+	z-index: 2;
+}
+
+.yr-reading-shade > div {
+	opacity: 0;
+	transition: opacity 300ms ease;
+}
+
+.yr-reading-shade[data-shade="stage"] .yr-shade-stage,
+.yr-reading-shade[data-shade="registration"] .yr-shade-registration,
+.yr-reading-shade[data-shade="finale"] .yr-shade-finale {
+	opacity: 1;
+}
+
+.yr-shade-stage {
+	background: linear-gradient(
+		180deg,
+		rgba(4, 12, 26, 0.02) 0%,
+		rgba(4, 12, 26, 0.06) 36%,
+		rgba(4, 12, 26, 0.56) 56%,
+		rgba(4, 12, 26, 0.88) 78%,
+		rgba(4, 12, 26, 0.96) 100%
+	);
+}
+
+.yr-shade-registration {
+	background:
+		radial-gradient(
+			circle at 50% 38%,
+			rgba(77, 152, 190, 0.22),
+			transparent 42%
+		),
+		linear-gradient(180deg, rgba(4, 16, 35, 0.18), rgba(4, 12, 26, 0.72));
+}
+
+.yr-shade-finale {
+	background: radial-gradient(
+		circle at 50% 50%,
+		rgba(4, 12, 26, 0.32) 0%,
+		rgba(4, 12, 26, 0.78) 100%
+	);
+}
+
 /* Snap Scroller — Sits ABOVE Three.js 3D Stage */
 .yr-scroller {
 	position: relative;
 	z-index: 5;
+	isolation: isolate;
 	height: 100vh;
 	height: 100svh;
 	overflow-y: auto;
@@ -650,14 +746,6 @@ html[data-nw-toolbar="floating"] .yr-top-bar {
 	flex-direction: column;
 	padding: calc(4rem + max(env(safe-area-inset-top), var(--nw-safe-top, 0px)))
 		1.35rem calc(1.75rem + env(safe-area-inset-bottom));
-	background: linear-gradient(
-		180deg,
-		rgba(4, 12, 26, 0.02) 0%,
-		rgba(4, 12, 26, 0.06) 36%,
-		rgba(4, 12, 26, 0.56) 56%,
-		rgba(4, 12, 26, 0.88) 78%,
-		rgba(4, 12, 26, 0.96) 100%
-	);
 }
 
 .yr-slide--stage {
@@ -671,11 +759,6 @@ html[data-nw-toolbar="floating"] .yr-top-bar {
 		2.75rem + max(env(safe-area-inset-top), var(--nw-safe-top, 0px))
 	);
 	padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
-	background: radial-gradient(
-		circle at 50% 50%,
-		rgba(4, 12, 26, 0.32) 0%,
-		rgba(4, 12, 26, 0.78) 100%
-	);
 }
 
 /* Open Cardless Editorial Typography Zone — Airy & Ultra-Readable! */
@@ -757,16 +840,6 @@ html[data-nw-toolbar="floating"] .yr-top-bar {
 	line-height: 1.75;
 	color: rgba(240, 248, 255, 0.92);
 	text-shadow: 0 2px 14px rgba(3, 10, 22, 0.95);
-}
-
-.yr-slide--registration {
-	background:
-		radial-gradient(
-			circle at 50% 38%,
-			rgba(77, 152, 190, 0.22),
-			transparent 42%
-		),
-		linear-gradient(180deg, rgba(4, 16, 35, 0.18), rgba(4, 12, 26, 0.72));
 }
 
 .yr-registration-stage {
