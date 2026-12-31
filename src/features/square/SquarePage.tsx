@@ -4,6 +4,7 @@ import {
 	FiCompass,
 	FiBookOpen,
 	FiMessageCircle,
+	FiArrowRight,
 	FiStar,
 	FiUsers,
 } from "react-icons/fi";
@@ -96,10 +97,33 @@ export default function SquarePage() {
 				</section>
 
 				<nav aria-label="广场快捷入口" className="space-y-3">
-					{/* 0. Live Public Chatroom Entry */}
+					{/* 0. Annual report — the winter-night visual anchor */}
+					{squareContent.yearlyReport.enabled && (
+						<AppLink
+							href={squareContent.yearlyReport.href}
+							className="yearly-report-card group relative isolate flex min-h-[116px] items-center justify-between gap-4 overflow-hidden rounded-xl border px-4 py-5 outline-none transition-[border-color,background-color,transform] duration-300 hover:border-[#f7c96e]/70 hover:bg-[#0b2342] focus-visible:ring-2 focus-visible:ring-[#f7c96e] focus-visible:ring-offset-2 active:scale-[0.99]"
+						>
+							<span aria-hidden="true" className="yearly-report-card__halo" />
+							<span aria-hidden="true" className="yearly-report-card__stars" />
+							<div className="relative z-10 min-w-0">
+								<strong className="block whitespace-nowrap text-[16px] font-semibold tracking-tight text-[#f8fbff]">
+									{squareContent.yearlyReport.title}
+								</strong>
+								<span className="mt-1 block text-[13px] text-[#bedaf5]/75">
+									{squareContent.yearlyReport.description}
+								</span>
+							</div>
+							<span className="relative z-10 inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-semibold text-[#f7c96e]">
+								{squareContent.yearlyReport.action}
+								<FiArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true" />
+							</span>
+						</AppLink>
+					)}
+
+					{/* 1. Live Public Chatroom Entry */}
 					<PublicChatRoomCard />
 
-					{/* 1. Dark-Ink Editorial Spotlight: Rating Board */}
+					{/* 2. Dark-Ink Editorial Spotlight: Rating Board */}
 					{spotlight && (
 						<AppLink
 							href={withPreview(spotlight.href)}
@@ -135,7 +159,7 @@ export default function SquarePage() {
 						</AppLink>
 					)}
 
-					{/* 2. Asymmetric 7:5 Split: Clubs & Toolbox */}
+					{/* 3. Asymmetric 7:5 Split: Clubs & Toolbox */}
 					<div className="grid grid-cols-12 gap-3">
 						{clubs && (
 							<AppLink
@@ -182,40 +206,7 @@ export default function SquarePage() {
 						)}
 					</div>
 
-					{/* 3. Hairline 4-Column Quick Tools Index Strip */}
-					<div className="grid grid-cols-4 divide-x divide-border/60 border-y border-border/65 bg-card/50">
-						{squareContent.quickTools.map((tool) => (
-							<AppLink
-								key={tool.name}
-								href={tool.href}
-								className="py-2.5 text-center text-[12px] font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-primary active:bg-muted"
-							>
-								{tool.name}
-							</AppLink>
-						))}
-					</div>
-
-					{/* Optional Yearly Report */}
-					{squareContent.yearlyReport.enabled && (
-						<AppLink
-							href={squareContent.yearlyReport.href}
-							className="group flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/[0.06] px-4 py-3.5 outline-none transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
-						>
-							<div className="min-w-0">
-								<strong className="block text-[14.5px] font-semibold tracking-tight text-foreground">
-									{squareContent.yearlyReport.title}
-								</strong>
-								<span className="mt-0.5 block text-xs text-muted-foreground">
-									{squareContent.yearlyReport.description}
-								</span>
-							</div>
-							<span className="shrink-0 text-xs font-semibold text-primary">
-								{squareContent.yearlyReport.action}
-							</span>
-						</AppLink>
-					)}
-
-					{/* 4. Borderless Numbered Editorial Service Rows */}
+					{/* 3. Borderless Numbered Editorial Service Rows */}
 					<section aria-label="官方服务" className="pt-4">
 						<div className="mb-1 flex items-center justify-between">
 							<h2 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">

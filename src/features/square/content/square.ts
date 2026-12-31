@@ -16,17 +16,11 @@ export const squareContent = {
 	heading: "校园广场",
 	body: "评分、社团、校园工具与向北社群，一处直达。",
 	backHome: "返回官网",
-	quickTools: [
-		{ name: "空教室", href: "/tools/#classrooms" },
-		{ name: "绩点计算", href: "/tools/#gpa" },
-		{ name: "蹭课查询", href: "/tools/#courses" },
-		{ name: "校园导航", href: "/tools/#navigation" },
-	],
 	footerNote: "NORTHWARD · 吉林大学校园社区",
 	yearlyReport: {
 		// 年度报告入口开关；修改后重新构建、发布官网生效。
 		enabled: true,
-		title: "你的向北年度回顾",
+		title: "你的 2026 向北年度回顾",
 		description: "看看这一年，你在向北留下的足迹",
 		action: "查看报告",
 		href: "/2026-yearly-report",

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
+import { readFileSync } from "node:fs";
 import { createServer } from "vite";
 const server = await createServer({
 	configFile: false,
@@ -14,6 +15,10 @@ const { squareContent } = await server.ssrLoadModule(
 );
 const { resolveToolsHash, toolsHashFor } = await server.ssrLoadModule(
 	"/src/features/tools/tools-route.ts",
+);
+const squareSource = readFileSync(
+	new URL("../src/features/square/SquarePage.tsx", import.meta.url),
+	"utf8",
 );
 
 for (const [name, supported, handler, expected, expectedCalls] of [
@@ -80,19 +85,15 @@ test("广场所有入口（含评分榜与社团大厅）统一作为普通网�
 
 test("年度报告入口已启用并指向年度报告页面", () => {
 	assert.equal(squareContent.yearlyReport.enabled, true);
+	assert.equal(squareContent.yearlyReport.title, "你的 2026 向北年度回顾");
 	assert.equal(squareContent.yearlyReport.href, "/2026-yearly-report");
+	assert.ok(
+		squareSource.indexOf("yearly-report-card") <
+			squareSource.indexOf("<PublicChatRoomCard />"),
+	);
 });
 
-test("广场工具快捷栏分别直达对应功能模块与子模式", () => {
-	assert.deepEqual(
-		squareContent.quickTools.map((tool) => [tool.name, tool.href]),
-		[
-			["空教室", "/tools/#classrooms"],
-			["绩点计算", "/tools/#gpa"],
-			["蹭课查询", "/tools/#courses"],
-			["校园导航", "/tools/#navigation"],
-		],
-	);
+test("工具箱路径仍可解析到对应功能模块与子模式", () => {
 	assert.deepEqual(resolveToolsHash("#classrooms"), {
 		tab: "classrooms",
 		classroomMode: "rooms",
