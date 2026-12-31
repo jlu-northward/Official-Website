@@ -10,6 +10,7 @@ import {
 	buildLandmarkSuperstructures,
 	type BuildingBounds,
 } from "./jlu-landmarks";
+import { applyOfficialCampusCalibration } from "./jlu-campus-calibration";
 
 interface CampusBuilding {
 	n?: string;
@@ -58,6 +59,7 @@ const LABELED_LANDMARKS = [
 	"东荣大厦",
 	"李四光楼",
 	"宋治平体育馆",
+	"日新楼",
 	"法学楼",
 ];
 
@@ -409,6 +411,7 @@ export default function Northward3DScene({
 			.then((res) => res.json() as Promise<CampusMapData>)
 			.then((data) => {
 				if (disposed) return;
+				applyOfficialCampusCalibration(data);
 
 				// 1. Matte Architectural Snow-Slate Campus Base (receives real crisp building shadows!)
 				const groundShape = pointsToShape(data.campus);
