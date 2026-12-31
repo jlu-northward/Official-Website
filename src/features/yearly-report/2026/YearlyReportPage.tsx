@@ -1342,7 +1342,7 @@ export default function YearlyReportPage() {
 				kind: "ready",
 				report: DEV_PREVIEW_DATA.report,
 				profile: DEV_PREVIEW_DATA.profile,
-				periodEnd: "2026-12-28T00:00:00+08:00[Asia/Shanghai]",
+				periodEnd: "2027-01-01T00:00:00+08:00[Asia/Shanghai]",
 			});
 			return;
 		}

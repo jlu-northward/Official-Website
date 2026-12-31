@@ -182,8 +182,8 @@ test("年度覆盖率、课时小时与安全图片地址边界处理正确", ()
 test("序章在本地根据注册日期和年度截止日计算相处天数", () => {
 	assert.equal(formatRegistrationDate("2024-09-01"), "2024年9月1日");
 	assert.equal(
-		registrationDays("2024-09-01", "2026-12-28T00:00:00+08:00[Asia/Shanghai]"),
-		847,
+		registrationDays("2024-09-01", "2027-01-01T00:00:00+08:00[Asia/Shanghai]"),
+		851,
 	);
 	assert.equal(registrationDays("2024-09-01", null), null);
 });
