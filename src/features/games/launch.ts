@@ -38,54 +38,53 @@ function readAuth(): Promise<AppAuth> {
 	});
 }
 
+function updateSession(endpoint: URL, accessToken?: string | null) {
+	return fetch(endpoint, {
+		method: accessToken ? "POST" : "DELETE",
+		credentials: "include",
+		cache: "no-store",
+		redirect: "error",
+		referrerPolicy: "no-referrer",
+		signal: AbortSignal.timeout(10000),
+		headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+	});
+}
+
 export async function launchGame() {
 	const params = new URLSearchParams(location.search);
-	const game = params.get("game") ?? "",
-		state = params.get("state") ?? "";
-	const challenge = params.get("challenge") ?? "";
-	const target = Object.hasOwn(targets, game) && targets[game];
+	const game = params.get("game") ?? "";
 	if (
-		!target ||
-		!/^[A-Za-z0-9_-]{32,128}$/.test(state) ||
-		!/^[A-Za-z0-9_-]{43}$/.test(challenge)
+		window.top !== window ||
+		location.origin !== "https://northward.zone" ||
+		!Object.hasOwn(targets, game)
 	) {
 		throw new Error("无效游戏入口");
 	}
-	const callback = new URL(target);
-	const result = new URLSearchParams({ nw_state: state, nw_guest: "1" });
+	const target = new URL(targets[game]);
+	const endpoint = new URL("northward/session", target);
 	const { accessToken } = await readAuth();
-	if (accessToken) {
-		const response = await fetch("/games/session/code", {
-			method: "POST",
-			credentials: "omit",
-			cache: "no-store",
-			redirect: "error",
-			signal: AbortSignal.timeout(10000),
-			headers: {
-				Authorization: `Bearer ${accessToken}`,
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify({ game, state, codeChallenge: challenge }),
-		});
-		if (response.status === 401) {
-			throw new Error("登录已过期，请回到向北恢复登录后再进入游戏");
-		}
-		const body = await response.json();
-		// 签发期间现有宿主可能重新注入登录态，不能继续使用旧账号的登录码。
-		if (window.northwardAuth?.accessToken !== accessToken) {
-			throw new Error("账号已变化，请重新进入游戏");
-		}
-		if (
-			response.ok &&
-			body.success === true &&
-			/^[A-Za-z0-9_-]{43}$/.test(body.data?.code)
-		) {
-			result.delete("nw_guest");
-			result.set("nw_code", body.data.code);
-		} else {
-			throw new Error("账号交接暂不可用，请重试");
-		}
+	const response = await updateSession(endpoint, accessToken);
+	if (response.status === 401)
+		throw new Error("登录已过期，请回到向北恢复登录后再进入游戏");
+	if (!response.ok) throw new Error("账号交接暂不可用，请重试");
+	const body = await response.json();
+	if (window.northwardAuth?.accessToken !== accessToken) {
+		if (accessToken) await updateSession(endpoint);
+		throw new Error("账号已变化，请重新进入游戏");
 	}
-	callback.hash = result.toString();
-	location.replace(callback.href);
+	if (
+		accessToken
+			? !body.user || !/^[a-f0-9]{16}$/.test(body.tag)
+			: body.user !== null
+	) {
+		throw new Error("无法确认游戏身份");
+	}
+	// 仅转交玩法参数，不接受外部回调地址、服务器地址或任意查询串。
+	for (const key of ["room", "match", "r"]) {
+		const value = params.get(key);
+		if (value && /^[\w-]{1,128}$/.test(value))
+			target.searchParams.set(key, value);
+	}
+	target.hash = `nw=${accessToken ? body.tag : "guest"}`;
+	location.replace(target.href);
 }

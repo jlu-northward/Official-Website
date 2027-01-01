@@ -25,7 +25,7 @@ export const squareContent = {
 			name: "弹射冰球",
 			description: "拉住、瞄准、松手。把冰球送过中线，先清空自己的半场。",
 			modes: "人机练习 · 在线匹配 · 好友对战",
-			href: "https://games.northward.zone/hockey/enter.html?northward=1&match=1",
+			href: "/games/launch/?game=hockey&match=1",
 			cover: "/assets/games/hockey.svg",
 		},
 		{
@@ -34,7 +34,7 @@ export const squareContent = {
 			name: "恰好合拍",
 			description: "移动、旋转、微调。让彩色形状与轮廓，恰好合拍。",
 			modes: "每日挑战 · 无尽连击 · 慢慢拼",
-			href: "https://games.northward.zone/perfect-match/enter.html?northward=1",
+			href: "/games/launch/?game=perfect-match",
 			cover: "/assets/games/perfect-match.svg",
 		},
 	],
