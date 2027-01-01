@@ -229,6 +229,16 @@ export function StarSnowCanvas({ celebrate = false }: { celebrate?: boolean }) {
 	);
 }
 
+/** Clamp rAF count-up progress to [0, 1] so an earlier rAF timestamp never flashes negative numbers. */
+export function countUpProgress(
+	now: number,
+	start: number,
+	duration: number,
+): number {
+	if (duration <= 0) return 1;
+	return Math.max(0, Math.min(1, (now - start) / duration));
+}
+
 /** Smooth easeOutExpo animated counter triggered when slide becomes active. */
 export function CountUpNumber({
 	value,
@@ -260,7 +270,7 @@ export function CountUpNumber({
 		let raf = 0;
 		const start = performance.now();
 		const step = (now: number) => {
-			const progress = Math.min(1, (now - start) / duration);
+			const progress = countUpProgress(now, start, duration);
 			const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
 			const current = value * eased;
 			setDisplay(

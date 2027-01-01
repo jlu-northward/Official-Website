@@ -452,3 +452,21 @@ test("海报绘制共享画像文案和完整品牌栏", async (t) => {
 		);
 	}
 });
+
+test("CountUpNumber 进度钳制在 [0, 1]，rAF 时间早于起点时不出现负数", async (t) => {
+	const { createServer } = await import("vite");
+	const server = await createServer({
+		configFile: false,
+		server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+		esbuild: { jsx: "automatic" },
+	});
+	t.after(() => server.close());
+	const { countUpProgress } = await server.ssrLoadModule(
+		"/src/features/yearly-report/2026/components.tsx",
+	);
+	assert.equal(countUpProgress(988, 1000, 950), 0);
+	assert.equal(countUpProgress(1000, 1000, 950), 0);
+	assert.equal(countUpProgress(1475, 1000, 950), 0.5);
+	assert.equal(countUpProgress(2500, 1000, 950), 1);
+	assert.equal(countUpProgress(1000, 1000, 0), 1);
+});

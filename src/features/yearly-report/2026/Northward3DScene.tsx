@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { isEmbeddedEnvironment } from "@/lib/host-bridge";
 import { JLU_DRONE_STOPS, SLIDE_TO_DRONE } from "./data-2026";
 import {
@@ -211,6 +212,72 @@ function pointsToShape(
 		}
 	}
 	return shape;
+}
+
+/**
+ * Split a non-indexed multi-material geometry (such as ExtrudeGeometry) into
+ * single-material slices so all static buildings sharing a material can be
+ * merged into one draw call.
+ */
+function collectGeometryByMaterial(
+	geo: THREE.BufferGeometry,
+	materials: THREE.Material[],
+	buckets: Map<THREE.Material, THREE.BufferGeometry[]>,
+) {
+	if (geo.index !== null || geo.groups.length === 0) return false;
+	for (const group of geo.groups) {
+		const mat = materials[group.materialIndex ?? 0];
+		if (!mat || group.count <= 0) continue;
+		const slice = new THREE.BufferGeometry();
+		for (const name of Object.keys(geo.attributes)) {
+			const attr = geo.attributes[name] as THREE.BufferAttribute;
+			const itemSize = attr.itemSize;
+			const start = group.start * itemSize;
+			const end = (group.start + group.count) * itemSize;
+			slice.setAttribute(
+				name,
+				new THREE.BufferAttribute(
+					(attr.array as Float32Array).slice(start, end),
+					itemSize,
+				),
+			);
+		}
+		const bucket = buckets.get(mat);
+		if (bucket) {
+			bucket.push(slice);
+		} else {
+			buckets.set(mat, [slice]);
+		}
+	}
+	return true;
+}
+
+function appendPolylineSegments(
+	target: number[],
+	pts: [number, number][],
+	y: number,
+	closed = false,
+) {
+	if (pts.length < 2) return;
+	for (let i = 0; i < pts.length - 1; i++) {
+		target.push(pts[i][0], y, pts[i][1], pts[i + 1][0], y, pts[i + 1][1]);
+	}
+	if (closed && pts.length >= 3) {
+		const last = pts[pts.length - 1];
+		target.push(last[0], y, last[1], pts[0][0], y, pts[0][1]);
+	}
+}
+
+function createBatchedLineSegments(
+	positions: number[],
+	material: THREE.LineBasicMaterial,
+	disposables: Array<{ dispose(): void }>,
+): THREE.LineSegments | null {
+	if (positions.length === 0) return null;
+	const geo = new THREE.BufferGeometry();
+	geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+	disposables.push(geo);
+	return new THREE.LineSegments(geo, material);
 }
 
 const AURORA_VERT = /* glsl */ `
@@ -597,6 +664,12 @@ export default function Northward3DScene({
 					/逸夫|敬信|第三教学楼|法学|吕振羽|萃文|日新|文科|外语|音乐/;
 				const ARENA_RE = /体育馆/;
 				const heroBounds = new Map<string, BuildingBounds>();
+				const buildingBuckets = new Map<
+					THREE.Material,
+					THREE.BufferGeometry[]
+				>();
+				const heroEdgePositions: number[] = [];
+				const dormEdgePositions: number[] = [];
 
 				for (const b of data.buildings) {
 					const shape = pointsToShape(b.p, b.i);
@@ -628,22 +701,50 @@ export default function Northward3DScene({
 						mats = [campusRoof, campusSide];
 					}
 
-					const mesh = new THREE.Mesh(geo, mats);
+					// Crisp architectural contour wireframe edges on buildings (batched by material)
+					const edgesGeo = new THREE.EdgesGeometry(geo, 32);
+					const edgeArr = edgesGeo.attributes.position.array;
+					const edgeTarget =
+						b.k === "hero" ? heroEdgePositions : dormEdgePositions;
+					for (let i = 0; i < edgeArr.length; i++) {
+						edgeTarget.push(edgeArr[i]);
+					}
+					edgesGeo.dispose();
+
+					if (collectGeometryByMaterial(geo, mats, buildingBuckets)) {
+						geo.dispose();
+					} else {
+						const mesh = new THREE.Mesh(geo, mats);
+						mesh.castShadow = true;
+						mesh.receiveShadow = true;
+						campusRoot.add(mesh);
+						disposables.push(geo);
+					}
+				}
+
+				for (const [mat, geos] of buildingBuckets) {
+					const merged = mergeGeometries(geos, false);
+					for (const g of geos) g.dispose();
+					if (!merged) continue;
+					const mesh = new THREE.Mesh(merged, mat);
 					mesh.castShadow = true;
 					mesh.receiveShadow = true;
 					campusRoot.add(mesh);
-					disposables.push(geo);
-
-					// Crisp architectural contour wireframe edges on buildings
-					const edgesGeo = new THREE.EdgesGeometry(geo, 32);
-					campusRoot.add(
-						new THREE.LineSegments(
-							edgesGeo,
-							b.k === "hero" ? heroEdgeMat : dormEdgeMat,
-						),
-					);
-					disposables.push(edgesGeo);
+					disposables.push(merged);
 				}
+
+				const heroEdges = createBatchedLineSegments(
+					heroEdgePositions,
+					heroEdgeMat,
+					disposables,
+				);
+				if (heroEdges) campusRoot.add(heroEdges);
+				const dormEdges = createBatchedLineSegments(
+					dormEdgePositions,
+					dormEdgeMat,
+					disposables,
+				);
+				if (dormEdges) campusRoot.add(dormEdges);
 
 				// 2b. Sculpt Unmistakable Architectural Superstructures & Campus Forest
 				const superRes = buildLandmarkSuperstructures(
@@ -719,7 +820,7 @@ export default function Northward3DScene({
 				swanB = buildSwan();
 				campusRoot.add(swanA, swanB);
 
-				// 4. Real Sports Fields & Crimson 吉林大学体育场
+				// 4. Real Sports Fields & Crimson 吉林大学体育场 (batched by material)
 				const stadiumTrackMat = new THREE.MeshStandardMaterial({
 					color: "#8f3236",
 					roughness: 0.78,
@@ -728,35 +829,53 @@ export default function Northward3DScene({
 					color: "#1b5946",
 					roughness: 0.85,
 				});
-				disposables.push(stadiumTrackMat, turfMat);
+				const stadiumRimMat = new THREE.LineBasicMaterial({
+					color: 0xe6c89a,
+					transparent: true,
+					opacity: 0.6,
+				});
+				disposables.push(stadiumTrackMat, turfMat, stadiumRimMat);
+
+				const stadiumPitchGeos: THREE.BufferGeometry[] = [];
+				const turfPitchGeos: THREE.BufferGeometry[] = [];
+				const stadiumRimPositions: number[] = [];
 
 				for (const pitch of data.pitches) {
 					const shape = pointsToShape(pitch.p);
 					if (!shape) continue;
 					const geo = new THREE.ShapeGeometry(shape);
 					geo.rotateX(-Math.PI / 2);
-					const mesh = new THREE.Mesh(geo, pitch.m ? stadiumTrackMat : turfMat);
-					mesh.position.y = 0.05;
-					mesh.receiveShadow = true;
-					campusRoot.add(mesh);
-					disposables.push(geo);
-
+					geo.translate(0, 0.05, 0);
 					if (pitch.m) {
-						const rimPts = pitch.p.map(
-							([x, z]) => new THREE.Vector3(x, 0.08, z),
-						);
-						const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
-						const rimMat = new THREE.LineBasicMaterial({
-							color: 0xe6c89a,
-							transparent: true,
-							opacity: 0.6,
-						});
-						campusRoot.add(new THREE.LineLoop(rimGeo, rimMat));
-						disposables.push(rimGeo, rimMat);
+						stadiumPitchGeos.push(geo);
+						appendPolylineSegments(stadiumRimPositions, pitch.p, 0.08, true);
+					} else {
+						turfPitchGeos.push(geo);
 					}
 				}
 
-				// 5. Real Campus Roads + Delicate Thin Flowing Light Pulses
+				for (const [geos, mat] of [
+					[stadiumPitchGeos, stadiumTrackMat],
+					[turfPitchGeos, turfMat],
+				] as const) {
+					if (geos.length === 0) continue;
+					const merged = mergeGeometries(geos, false);
+					for (const g of geos) g.dispose();
+					if (!merged) continue;
+					const mesh = new THREE.Mesh(merged, mat);
+					mesh.receiveShadow = true;
+					campusRoot.add(mesh);
+					disposables.push(merged);
+				}
+
+				const stadiumRims = createBatchedLineSegments(
+					stadiumRimPositions,
+					stadiumRimMat,
+					disposables,
+				);
+				if (stadiumRims) campusRoot.add(stadiumRims);
+
+				// 5. Real Campus Roads + Delicate Thin Flowing Light Pulses (batched into 2 LineSegments)
 				const majorRoadMat = new THREE.LineBasicMaterial({
 					color: 0xd9b06c,
 					transparent: true,
@@ -769,15 +888,18 @@ export default function Northward3DScene({
 				});
 				disposables.push(majorRoadMat, minorRoadMat);
 
-				for (const r of data.roads) {
-					const vecs = r.p.map(([x, z]) => new THREE.Vector3(x, 0.06, z));
-					const geo = new THREE.BufferGeometry().setFromPoints(vecs);
-					campusRoot.add(
-						new THREE.Line(geo, r.m ? majorRoadMat : minorRoadMat),
-					);
-					disposables.push(geo);
+				const majorRoadPositions: number[] = [];
+				const minorRoadPositions: number[] = [];
 
-					if (r.m && vecs.length >= 3 && pulseParticles.length < 36) {
+				for (const r of data.roads) {
+					appendPolylineSegments(
+						r.m ? majorRoadPositions : minorRoadPositions,
+						r.p,
+						0.06,
+					);
+
+					if (r.m && r.p.length >= 3 && pulseParticles.length < 36) {
+						const vecs = r.p.map(([x, z]) => new THREE.Vector3(x, 0.06, z));
 						pulseParticles.push({
 							curve: new THREE.CatmullRomCurve3(vecs),
 							t: Math.random(),
@@ -785,6 +907,19 @@ export default function Northward3DScene({
 						});
 					}
 				}
+
+				const majorRoads = createBatchedLineSegments(
+					majorRoadPositions,
+					majorRoadMat,
+					disposables,
+				);
+				if (majorRoads) campusRoot.add(majorRoads);
+				const minorRoads = createBatchedLineSegments(
+					minorRoadPositions,
+					minorRoadMat,
+					disposables,
+				);
+				if (minorRoads) campusRoot.add(minorRoads);
 
 				if (pulseParticles.length > 0) {
 					const pGeo = new THREE.SphereGeometry(0.1, 8, 8);
@@ -956,9 +1091,14 @@ export default function Northward3DScene({
 			if (!exploreRef.current) return;
 			orbitDist = Math.max(12, Math.min(62, orbitDist + e.deltaY * 0.025));
 		};
+		let lastViewportW = window.innerWidth;
+		let lastViewportH = Math.max(1, window.innerHeight);
 		const onResize = () => {
 			const w = window.innerWidth;
 			const h = Math.max(1, window.innerHeight);
+			if (w === lastViewportW && h === lastViewportH) return;
+			lastViewportW = w;
+			lastViewportH = h;
 			camera.fov = computeFov(w, h);
 			camera.aspect = w / h;
 			camera.updateProjectionMatrix();
@@ -978,6 +1118,8 @@ export default function Northward3DScene({
 		const currentLook = new THREE.Vector3(0, 0, 0);
 		const targetPos = new THREE.Vector3();
 		const targetLook = new THREE.Vector3();
+		const warmKeyColor = new THREE.Color(0xffc682);
+		const coolKeyColor = new THREE.Color(0xd9ecff);
 		const dummy = new THREE.Object3D();
 		const startTime = performance.now();
 		let prevTime = startTime;
@@ -1011,7 +1153,7 @@ export default function Northward3DScene({
 					periodRef.current === "afternoon" ||
 					periodRef.current === "evening");
 			keyLight.color.lerp(
-				new THREE.Color(warmMood ? 0xffc682 : 0xd9ecff),
+				warmMood ? warmKeyColor : coolKeyColor,
 				Math.min(1, dt * 2.5),
 			);
 
