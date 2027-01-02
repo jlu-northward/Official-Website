@@ -337,10 +337,14 @@ export default function Northward3DScene({
 		if (!container || typeof window === "undefined") return;
 
 		const isMobile = window.innerWidth < 768;
+		const isEmbedded = isEmbeddedEnvironment();
+		const isIosWebView =
+			isEmbedded && /iPhone|iPad|iPod/i.test(navigator.userAgent);
 		const isConstrainedGpu =
 			isMobile ||
-			isEmbeddedEnvironment() ||
+			isEmbedded ||
 			/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+		container.classList.toggle("is-ios-webview", isIosWebView);
 
 		let renderer: THREE.WebGLRenderer;
 		try {
@@ -1305,6 +1309,7 @@ export default function Northward3DScene({
 			for (const item of disposables) item.dispose();
 			renderer.dispose();
 			canvas.remove();
+			container.classList.remove("is-ios-webview");
 		};
 	}, [onReadyChange]);
 

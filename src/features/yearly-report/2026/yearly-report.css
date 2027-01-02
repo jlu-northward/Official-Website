@@ -125,6 +125,24 @@
 	-webkit-backface-visibility: hidden;
 }
 
+/* iOS WKWebView can briefly drop overlapping fixed GPU layers during scroll-snap. */
+.yr-webgl-stage.is-ios-webview {
+	position: absolute;
+	isolation: auto;
+	transform: none;
+	-webkit-transform: none;
+	backface-visibility: visible;
+	-webkit-backface-visibility: visible;
+	contain: none;
+}
+
+.yr-webgl-stage.is-ios-webview canvas {
+	transform: none;
+	-webkit-transform: none;
+	backface-visibility: visible;
+	-webkit-backface-visibility: visible;
+}
+
 /* 内嵌页面与移动端减少 WebGL 上方的背景模糊合成，包括结尾海报。 */
 html:is([data-nw-toolbar], [data-embedded])
 	:is(
